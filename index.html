@@ -6617,14 +6617,9 @@
   }
 
   const KNOWN_KDRAMA_TITLES = [
-    'squid game', 'when life gives you tangerines', 'weak hero class 1', 'weak hero class 2',
-    'all of us are dead', 'the glory', 'moving', 'a shop for killers', 'marry my husband',
-    'lovely runner', 'queen of tears', 'crash landing on you', 'goblin', 'vincenzo',
-    'sweet home', 'signal', 'hospital playlist', 'business proposal', 'alchemy of souls',
-    'itaewon class', '100 days of deception', 'bloodhounds', 'gyeongseong creature',
-    'daily dose of sunshine', 'mask girl', 'd.p.', 'twenty-five twenty-one',
-    'our beloved summer', 'flower of evil', 'vagabond', 'stranger', 'happiness',
-    'extracurricular', 'move to heaven', 'mr. sunshine', 'reply 1988'
+    'when life gives you tangerines', 'weak hero class 2', 'squid game', 'a shop for killers',
+    '100 days of deception', 'gyeongseong creature', 'bloodhounds', 'sweet home',
+    'weak hero class 1', 'the glory', 'moving', 'marry my husband', 'daily dose of sunshine', 'mask girl'
   ];
 
   const NON_KDRAMA_BLACKLIST = [
@@ -6682,7 +6677,7 @@
     const mType = String(item.mediaType || '').toUpperCase();
     const yrMatch = String(item.year || '').match(/\b(20\d{2})\b/);
     const yr = yrMatch ? parseInt(yrMatch[1], 10) : NaN;
-    if (isNaN(yr) || yr < 2025) return false;
+    if (isNaN(yr) || yr !== 2026) return false;
 
     if (catKey === 'tv_my' || catKey === 'series') {
       return mType === 'SERIES';
@@ -6785,47 +6780,36 @@
     // If still below 10 items, generate clean catalog entries for this category/app
     const extraSeedsByCat = {
       kdrama: [
-        'Squid Game', 'When Life Gives You Tangerines', 'Weak Hero Class 2', '100 Days of Deception',
-        'The Remarried Empress', 'A Shop for Killers', 'All of Us Are Dead', 'The Glory',
-        'Moving', 'Queen of Tears', 'Lovely Runner', 'Bloodhounds'
+        'When Life Gives You Tangerines', 'Weak Hero Class 2', '100 Days of Deception',
+        'A Shop for Killers', 'Gyeongseong Creature', 'Bloodhounds'
       ],
       tv_my: [
-        'Stranger Things', 'Wednesday', 'Squid Game', 'All of Us Are Dead', 'When Life Gives You Tangerines',
-        'The Glory', 'Daredevil: Born Again', 'The Mandalorian', 'House of the Dragon', 'The Last of Us',
-        'The Boys', 'Reacher'
+        'When Life Gives You Tangerines', 'Weak Hero Class 2', '100 Days of Deception',
+        'Daredevil: Born Again', 'The Boys', 'Reacher', 'House of the Dragon', 'The Last of Us'
       ],
       movie_my: [
-        'Spider-Man: Brand New Day', 'Spider-Man: No Way Home', 'Spider-Man: Across the Spider-Verse',
-        'Avengers: Endgame', 'Avengers: Infinity War', 'Inside Out 2', 'Dune: Part Two', 'The Batman',
-        'Extraction 2', 'Captain America: Brave New World', 'Thunderbolts*', 'Stand by Me Doraemon'
+        'Spider-Man: Brand New Day', 'Captain America: Brave New World', 'Thunderbolts*', 'Zootopia 2'
       ],
       new_in: [
-        'Spider-Man: Brand New Day', 'Squid Game', 'Stranger Things', 'Wednesday', 'All of Us Are Dead',
-        'Daredevil: Born Again', 'House of the Dragon', 'The Last of Us', 'The Boys', 'Reacher',
-        'Captain America: Brave New World', 'Thunderbolts*'
+        'Spider-Man: Brand New Day', 'When Life Gives You Tangerines', 'Weak Hero Class 2',
+        '100 Days of Deception', 'Daredevil: Born Again', 'The Boys', 'Reacher', 'Thunderbolts*', 'Zootopia 2'
       ],
       popcorn: [
-        'Spider-Man: Brand New Day', 'Spider-Man: No Way Home', 'Avengers: Endgame', 'Avengers: Infinity War',
-        'Dune: Part Two', 'Inside Out 2', 'The Batman', 'Extraction 2', 'The Hobbit: The Desolation of Smaug',
-        'Captain America: The Winter Soldier', 'Spider-Man: Into the Spider-Verse', 'Devara: Part 1'
+        'Spider-Man: Brand New Day', 'Captain America: Brave New World', 'Thunderbolts*', 'Zootopia 2'
       ],
       rewatched: [
-        'Squid Game', 'Stranger Things', 'Wednesday', 'All of Us Are Dead', 'The Glory',
-        'Inside Out 2', 'The Mandalorian', 'Avengers: Endgame', 'House of the Dragon', 'The Last of Us',
-        'The Boys', 'Reacher'
+        'When Life Gives You Tangerines', 'Weak Hero Class 2', '100 Days of Deception',
+        'Daredevil: Born Again', 'The Boys', 'Reacher', 'House of the Dragon', 'The Last of Us'
       ],
       only_on: [
-        'Squid Game', 'Stranger Things', 'Wednesday', 'All of Us Are Dead', 'When Life Gives You Tangerines',
-        'Daredevil: Born Again', 'The Mandalorian', 'House of the Dragon', 'The Last of Us', 'The Boys',
-        'Reacher', 'The Idea of You'
+        'When Life Gives You Tangerines', 'Weak Hero Class 2', '100 Days of Deception',
+        'Daredevil: Born Again', 'The Boys', 'Reacher', 'House of the Dragon', 'The Last of Us'
       ]
     };
 
     const fresh2025_2026Seeds = [
-      'Spider-Man: Brand New Day', 'Squid Game', 'Stranger Things', 'Wednesday',
-      'When Life Gives You Tangerines', 'Weak Hero Class 2', 'Daredevil: Born Again',
-      'House of the Dragon', 'The Last of Us', 'The Boys', 'Reacher', 'A Shop for Killers',
-      'Invincible', 'Peacemaker', 'IT: Welcome to Derry', 'Zootopia 2'
+      'Spider-Man: Brand New Day', 'When Life Gives You Tangerines', 'Weak Hero Class 2',
+      '100 Days of Deception', 'Daredevil: Born Again', 'The Boys', 'Reacher', 'Thunderbolts*', 'Zootopia 2'
     ];
     const seeds = (extraSeedsByCat[catKey] || fresh2025_2026Seeds).filter(s => isFreshTrendingCandidate({ title: s, year: '2026' }));
     let seedIdx = 0;
@@ -6851,15 +6835,26 @@
       finalList = finalList.filter(it => isStrictKdramaCandidate(it));
       const prefOrder = KDRAMA_ORDER_BY_APP[appId] || [];
       if (prefOrder.length) {
-        finalList.sort((a, b) => {
-          const at = String(a.title || '').toLowerCase();
-          const bt = String(b.title || '').toLowerCase();
-          const ai = prefOrder.findIndex(k => at.includes(k));
-          const bi = prefOrder.findIndex(k => bt.includes(k));
-          const rankA = ai === -1 ? 999 : ai;
-          const rankB = bi === -1 ? 999 : bi;
-          return rankA - rankB;
+        const ordered = [];
+        const usedKeys = new Set();
+        prefOrder.forEach(k => {
+          const match = finalList.find(it => {
+            const key = normalizeSearchText(it.title);
+            return !usedKeys.has(key) && String(it.title || '').toLowerCase().includes(k);
+          });
+          if (match) {
+            usedKeys.add(normalizeSearchText(match.title));
+            ordered.push(match);
+          }
         });
+        finalList.forEach(it => {
+          const key = normalizeSearchText(it.title);
+          if (!usedKeys.has(key)) {
+            usedKeys.add(key);
+            ordered.push(it);
+          }
+        });
+        finalList = ordered;
       }
     }
 
@@ -6998,9 +6993,10 @@
       !posterUrl.includes('MarryMyHusband') &&
       !posterUrl.includes('1V4SPkV3bQTPju6t') &&
       !posterUrl.includes('fSbqVnUA6lE122') &&
-      !posterUrl.includes('c3e9l18VE4R222');
+      !posterUrl.includes('c3e9l18VE4R222') &&
+      !posterUrl.includes('jFuH0vh4i716n5152626953467');
     const srcToUse = isValidRemote ? posterUrl : inlineFallback;
-    return `<img src="${srcToUse}" alt="${safeAlt}" loading="eager" decoding="async" referrerpolicy="no-referrer" style="width:${wPx}px; height:${hPx}px; object-fit:cover; border-radius:10px; flex-shrink:0; border:1px solid rgba(255,255,255,0.16); background:#0f172a; box-shadow:0 6px 16px rgba(0,0,0,0.38);" onerror="if(this.dataset.fb !== '1'){ this.dataset.fb='1'; this.src='${inlineFallback.replace(/'/g, "\'")}'; }" />`;
+    return `<img src="${srcToUse}" alt="${safeAlt}" loading="eager" decoding="async" style="width:${wPx}px; height:${hPx}px; object-fit:cover; border-radius:10px; flex-shrink:0; border:1px solid rgba(255,255,255,0.16); background:#0f172a; box-shadow:0 6px 16px rgba(0,0,0,0.38);" onerror="if(this.dataset.fb !== '1'){ this.dataset.fb='1'; this.src='${inlineFallback.replace(/'/g, "\'")}'; }" />`;
   }
 
   function renderPosterOrFallback(item) {
