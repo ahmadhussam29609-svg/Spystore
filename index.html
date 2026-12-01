@@ -6621,15 +6621,16 @@
     'all of us are dead', 'the glory', 'moving', 'a shop for killers', 'marry my husband',
     'lovely runner', 'queen of tears', 'crash landing on you', 'goblin', 'vincenzo',
     'sweet home', 'signal', 'hospital playlist', 'business proposal', 'alchemy of souls',
-    'itaewon class', '100 days of deception', 'the remarried empress', 'hope', 'love in disguise',
-    'bloodhounds', 'gyeongseong creature', 'daily dose of sunshine', 'mask girl', 'd.p.',
-    'twenty-five twenty-one', 'our beloved summer', 'flower of evil', 'vagabond', 'stranger',
-    'happiness', 'extracurricular', 'move to heaven', 'mr. sunshine', 'reply 1988'
+    'itaewon class', '100 days of deception', 'bloodhounds', 'gyeongseong creature',
+    'daily dose of sunshine', 'mask girl', 'd.p.', 'twenty-five twenty-one',
+    'our beloved summer', 'flower of evil', 'vagabond', 'stranger', 'happiness',
+    'extracurricular', 'move to heaven', 'mr. sunshine', 'reply 1988'
   ];
 
   const NON_KDRAMA_BLACKLIST = [
     'spider-man', 'spiderman', 'street fighter', 'hexed', 'blade runner', 'whalefall',
     'holiday ever after', 'marshals', 'hunger games', 'clayface', 'you can see everything',
+    'the remarried empress', 'love in disguise', 'hope',
     'the boys', 'reacher', 'house of the dragon', 'the last of us', 'stranger things',
     'wednesday', 'thunderbolts', 'captain america', 'zootopia', 'invincible', 'peacemaker',
     'gen v', 'the mandalorian', 'daredevil', 'percy jackson', 'andor', 'it: welcome to derry',
@@ -6637,13 +6638,32 @@
     'avengers', 'the odyssey'
   ];
 
+  const KDRAMA_ORDER_BY_APP = {
+    netflix: [
+      'squid game', 'when life gives you tangerines', 'weak hero class 2', 'all of us are dead',
+      'the glory', 'bloodhounds', 'gyeongseong creature', 'sweet home', 'daily dose of sunshine', 'mask girl'
+    ],
+    disney: [
+      'a shop for killers', 'moving', 'weak hero class 2', 'squid game',
+      'when life gives you tangerines', 'all of us are dead', 'bloodhounds', 'the glory', 'sweet home', '100 days of deception'
+    ],
+    hbomax: [
+      '100 days of deception', 'weak hero class 2', 'squid game', 'when life gives you tangerines',
+      'all of us are dead', 'a shop for killers', 'moving', 'the glory', 'bloodhounds', 'sweet home'
+    ],
+    primevideo: [
+      'marry my husband', 'weak hero class 2', 'all of us are dead', 'squid game',
+      'when life gives you tangerines', 'a shop for killers', '100 days of deception', 'moving', 'the glory', 'bloodhounds'
+    ]
+  };
+
   function isStrictKdramaCandidate(item) {
     if (!item || !item.title) return false;
     const t = String(item.title || '').toLowerCase().trim();
     const ov = String(item.overview || '').toLowerCase();
     if (NON_KDRAMA_BLACKLIST.some(bad => t.includes(bad))) return false;
     if (KNOWN_KDRAMA_TITLES.some(k => t.includes(k))) return true;
-    const koreanSignals = /k-drama|kdrama|korean|seoul|jeju|gyeongseong|chaebol|joseon|hallyu|webtoon/i;
+    const koreanSignals = /k-drama|kdrama|korean drama|seoul|jeju|gyeongseong|chaebol|joseon/i;
     return koreanSignals.test(`${t} ${ov}`);
   }
 
@@ -6654,6 +6674,33 @@
     const yrMatch = String(item.year || '').match(/\b(20\d{2})\b/);
     const yr = yrMatch ? parseInt(yrMatch[1], 10) : NaN;
     if (isNaN(yr) || yr !== 2026) return false;
+    return true;
+  }
+
+  function isItemValidForCategory(item, catKey) {
+    if (!item || !item.title) return false;
+    const mType = String(item.mediaType || '').toUpperCase();
+    const yrMatch = String(item.year || '').match(/\b(20\d{2})\b/);
+    const yr = yrMatch ? parseInt(yrMatch[1], 10) : NaN;
+    if (isNaN(yr) || yr < 2025) return false;
+
+    if (catKey === 'tv_my' || catKey === 'series') {
+      return mType === 'SERIES';
+    }
+    if (catKey === 'movie_my' || catKey === 'movies' || catKey === 'popcorn') {
+      return mType === 'MOVIE';
+    }
+    if (catKey === 'kdrama') {
+      return mType === 'SERIES' && isStrictKdramaCandidate(item);
+    }
+    if (catKey === 'rewatched') {
+      return mType === 'SERIES';
+    }
+    if (catKey === 'new_in' || catKey === 'newMovies' || catKey === 'newSeries' || catKey === 'newReleases') {
+      if (catKey === 'newMovies') return mType === 'MOVIE' && yr >= 2025;
+      if (catKey === 'newSeries') return mType === 'SERIES' && yr >= 2025;
+      return yr >= 2025;
+    }
     return true;
   }
 
@@ -6797,9 +6844,26 @@
       });
     }
 
-    return merged
-      .filter(it => isFreshTrendingCandidate(it) && !(appId === 'primevideo' && /insidious:\s*out\s*of\s*the\s*further/i.test(String(it.title || ''))))
-      .slice(0, 10);
+    let finalList = merged
+      .filter(it => isFreshTrendingCandidate(it) && isItemValidForCategory(it, catKey) && !(appId === 'primevideo' && /insidious:\s*out\s*of\s*the\s*further/i.test(String(it.title || ''))));
+
+    if (catKey === 'kdrama') {
+      finalList = finalList.filter(it => isStrictKdramaCandidate(it));
+      const prefOrder = KDRAMA_ORDER_BY_APP[appId] || [];
+      if (prefOrder.length) {
+        finalList.sort((a, b) => {
+          const at = String(a.title || '').toLowerCase();
+          const bt = String(b.title || '').toLowerCase();
+          const ai = prefOrder.findIndex(k => at.includes(k));
+          const bi = prefOrder.findIndex(k => bt.includes(k));
+          const rankA = ai === -1 ? 999 : ai;
+          const rankB = bi === -1 ? 999 : bi;
+          return rankA - rankB;
+        });
+      }
+    }
+
+    return finalList.slice(0, 10);
   }
 
   function openTrendingModal(defaultCat = 'tv_my', appFilter = 'netflix') {
@@ -7283,16 +7347,19 @@ function readTrendingCache() {
         appObj[listKey] = appObj[listKey]
           .map(entry => {
             const updated = enrichedByNorm.get(normalizeSearchText(entry.title)) || applyCachedMetaToItem(entry);
+            const resolvedYear = (updated.year && /^20\d{2}$/.test(String(updated.year)))
+              ? String(updated.year)
+              : ((entry.year && /^20\d{2}$/.test(String(entry.year))) ? String(entry.year) : '2026');
             return {
               ...entry,
               poster: updated.poster || entry.poster || '',
               backdrop: updated.backdrop || entry.backdrop || '',
               overview: updated.overview || entry.overview || '',
               rating: updated.rating || entry.rating || 'N/A',
-              year: '2026'
+              year: resolvedYear
             };
           })
-          .filter(it => isFreshTrendingCandidate(it));
+          .filter(it => isFreshTrendingCandidate(it) && isItemValidForCategory(it, listKey));
       });
     });
 
