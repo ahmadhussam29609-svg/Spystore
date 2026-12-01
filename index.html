@@ -6616,6 +6616,37 @@
     };
   }
 
+  const KNOWN_KDRAMA_TITLES = [
+    'squid game', 'when life gives you tangerines', 'weak hero class 1', 'weak hero class 2',
+    'all of us are dead', 'the glory', 'moving', 'a shop for killers', 'marry my husband',
+    'lovely runner', 'queen of tears', 'crash landing on you', 'goblin', 'vincenzo',
+    'sweet home', 'signal', 'hospital playlist', 'business proposal', 'alchemy of souls',
+    'itaewon class', '100 days of deception', 'the remarried empress', 'hope', 'love in disguise',
+    'bloodhounds', 'gyeongseong creature', 'daily dose of sunshine', 'mask girl', 'd.p.',
+    'twenty-five twenty-one', 'our beloved summer', 'flower of evil', 'vagabond', 'stranger',
+    'happiness', 'extracurricular', 'move to heaven', 'mr. sunshine', 'reply 1988'
+  ];
+
+  const NON_KDRAMA_BLACKLIST = [
+    'spider-man', 'spiderman', 'street fighter', 'hexed', 'blade runner', 'whalefall',
+    'holiday ever after', 'marshals', 'hunger games', 'clayface', 'you can see everything',
+    'the boys', 'reacher', 'house of the dragon', 'the last of us', 'stranger things',
+    'wednesday', 'thunderbolts', 'captain america', 'zootopia', 'invincible', 'peacemaker',
+    'gen v', 'the mandalorian', 'daredevil', 'percy jackson', 'andor', 'it: welcome to derry',
+    'the white lotus', 'xo, kitty', 'the night agent', 'inside out', 'dune', 'the batman',
+    'avengers', 'the odyssey'
+  ];
+
+  function isStrictKdramaCandidate(item) {
+    if (!item || !item.title) return false;
+    const t = String(item.title || '').toLowerCase().trim();
+    const ov = String(item.overview || '').toLowerCase();
+    if (NON_KDRAMA_BLACKLIST.some(bad => t.includes(bad))) return false;
+    if (KNOWN_KDRAMA_TITLES.some(k => t.includes(k))) return true;
+    const koreanSignals = /k-drama|kdrama|korean|seoul|jeju|gyeongseong|chaebol|joseon|hallyu|webtoon/i;
+    return koreanSignals.test(`${t} ${ov}`);
+  }
+
   function isFreshTrendingCandidate(item) {
     if (!item || !item.title) return false;
     const t = String(item.title || '').toLowerCase();
@@ -6655,7 +6686,15 @@
       const src = (appObj.movies && appObj.movies.length) ? appObj.movies : (fbApp.popcorn || []);
       list = src.slice().sort((a, b) => Number(b.rating || 0) - Number(a.rating || 0));
     } else if (catKey === 'kdrama') {
-      list = (appObj.kdrama && appObj.kdrama.length) ? appObj.kdrama : (fbApp.kdrama || []);
+      const rawKd = [
+        ...(appObj.kdrama || []),
+        ...(fbApp.kdrama || []),
+        ...(appObj.all || []),
+        ...(fbApp.all || []),
+        ...(discoveryCategories?.kdrama || []),
+        ...(fb.categories?.kdrama || [])
+      ];
+      list = rawKd.filter(it => isStrictKdramaCandidate(it));
     } else if (catKey === 'rewatched') {
       const src = (appObj.rewatched && appObj.rewatched.length) ? appObj.rewatched : ((appObj.series && appObj.series.length) ? appObj.series : (fbApp.rewatched || []));
       list = src.slice().sort((a, b) => ((b.popularity || 10) * Number(b.rating || 7)) - ((a.popularity || 10) * Number(a.rating || 7)));
@@ -6679,6 +6718,7 @@
 
     const pushNormalized = (rawIt) => {
       if (!rawIt || !rawIt.title || !isFreshTrendingCandidate(rawIt)) return;
+      if (catKey === 'kdrama' && !isStrictKdramaCandidate(rawIt)) return;
       const key = normalizeSearchText(rawIt.title);
       if (!key || seenTitles.has(key)) return;
       seenTitles.add(key);
@@ -6698,9 +6738,9 @@
     // If still below 10 items, generate clean catalog entries for this category/app
     const extraSeedsByCat = {
       kdrama: [
-        'Lovely Runner', 'Queen of Tears', 'Crash Landing on You', 'Goblin', 'Vincenzo',
-        'Sweet Home', 'Weak Hero Class 1', 'Signal', 'Hospital Playlist', 'Business Proposal',
-        'Alchemy of Souls', 'Itaewon Class'
+        'Squid Game', 'When Life Gives You Tangerines', 'Weak Hero Class 2', '100 Days of Deception',
+        'The Remarried Empress', 'A Shop for Killers', 'All of Us Are Dead', 'The Glory',
+        'Moving', 'Queen of Tears', 'Lovely Runner', 'Bloodhounds'
       ],
       tv_my: [
         'Stranger Things', 'Wednesday', 'Squid Game', 'All of Us Are Dead', 'When Life Gives You Tangerines',
