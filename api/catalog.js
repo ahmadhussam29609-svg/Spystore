@@ -13,7 +13,7 @@ module.exports = async (req, res) => {
   }
 
   if (req.method === 'POST') {
-    if (!requireAdmin(req, res)) return;
+    if (!(await requireAdmin(req, res))) return;
     const body = req.body || {};
     if (body.reset === true) {
       if (!db) return res.status(503).json({ error: 'Firestore is not configured.' });
