@@ -57,7 +57,8 @@ async function disneyInMalaysia(type, id) {
   let available = null;
   try {
     const r = await fetch(`https://${SA_HOST}/shows/${type}/${id}?country=my`, {
-      headers: { 'X-RapidAPI-Key': SA_KEY, 'X-RapidAPI-Host': SA_HOST }
+      headers: { 'X-RapidAPI-Key': SA_KEY, 'X-RapidAPI-Host': SA_HOST },
+      signal: AbortSignal.timeout(3000)
     });
     if (r.status === 404) available = false;
     else if (r.ok) {
@@ -65,7 +66,11 @@ async function disneyInMalaysia(type, id) {
       const opts = (j && j.streamingOptions && j.streamingOptions.my) || [];
       available = opts.some(o => o && o.service && o.service.id === 'disney' && (o.type === 'subscription' || o.type === 'addon'));
     } else {
-      console.error('[search-title] streaming-availability:', r.status);
+      let msg = '';
+      try { msg = String((await r.json()).message || '').slice(0, 160); } catch (e) { /* abaikan */ }
+      console.error('[search-title] streaming-availability:', r.status, msg);
+      // 401/403/429: kunci/langganan bermasalah atau had kadar — hentikan semakan lain untuk carian ini
+      if ([401, 403, 429].includes(r.status)) return 'stop';
     }
   } catch (e) {
     console.error('[search-title] streaming-availability:', e.message);
@@ -81,13 +86,14 @@ async function verifyDisney(items) {
   if (!SA_KEY) return;
   const targets = items.filter(it => !it.upcoming && !it.availableApps.some(a => a.id === 'disney' && !a.estimated))
     .slice(0, SA_MAX_LOOKUPS);
-  await Promise.all(targets.map(async it => {
-    const [type, id] = [it._type, it._tmdbId];
-    const ok = await disneyInMalaysia(type, id);
-    if (ok === null) return;
+  // Satu demi satu: pelan percuma RapidAPI mengehadkan permintaan sesaat.
+  for (const it of targets) {
+    const ok = await disneyInMalaysia(it._type, it._tmdbId);
+    if (ok === 'stop') break;
+    if (ok === null) continue;
     it.availableApps = it.availableApps.filter(a => a.id !== 'disney');
     if (ok) it.availableApps.push({ ...APPS.disney, estimated: false });
-  }));
+  }
 }
 
 const BLOCKED = ['fan film', 'fan-made', 'fanmade', 'parody', 'making of', 'behind the scenes', 'featurette', 'deleted scenes', 'gag reel', 'bloopers'];
