@@ -1,12 +1,30 @@
 // Had kadar ringkas untuk endpoint awam.
 // Kiraan disimpan dalam Firestore (dikongsi antara semua instance Vercel) dengan sandaran memori.
 // IP tidak disimpan: hanya cincangan SHA-256 yang dipotong.
-// Firestore: hidupkan dasar TTL pada medan `expireAt` dalam koleksi `spystore_ratelimit`
-// supaya dokumen lama dipadam secara automatik (pilihan; tanpa TTL dokumen kekal tetapi kecil).
+// Satu dokumen sahaja bagi setiap pelawat untuk setiap jenis had (digunakan semula; kiraan
+// diset semula apabila tetingkap masa baharu bermula). Dokumen pelawat yang tidak kembali
+// dipadam sendiri oleh pembersihan berkala di bawah, jadi dasar TTL Firestore tidak diperlukan.
 const crypto = require('crypto');
 
 const COLLECTION = 'spystore_ratelimit';
 const memory = new Map();
+const CLEANUP_CHANCE = 0.02; // ~1 dalam 50 permintaan menjalankan pembersihan
+const CLEANUP_BATCH = 100;
+
+// Padam dokumen yang sudah tamat (expireAt telah lepas). Kecil dan jarang; ralat diabaikan.
+async function cleanup(db, now) {
+  try {
+    const snap = await db.collection(COLLECTION).where('expireAt', '<', new Date(now)).limit(CLEANUP_BATCH).get();
+    if (snap.empty) return 0;
+    const batch = db.batch();
+    snap.forEach(d => batch.delete(d.ref));
+    await batch.commit();
+    return snap.size;
+  } catch (e) {
+    console.error('[ratelimit] cleanup', e.message);
+    return 0;
+  }
+}
 
 function clientIp(req) {
   const h = req.headers || {};
@@ -20,7 +38,8 @@ const hashKey = s => crypto.createHash('sha256').update(String(s)).digest('hex')
 
 function memoryHit(id, limit, windowMs, now, count) {
   for (const [k, v] of memory) if (v.reset <= now) memory.delete(k);
-  const cur = memory.get(id) || { n: 0, reset: now + windowMs };
+  const windowStart = Math.floor(now / windowMs) * windowMs;
+  const cur = memory.get(id) || { n: 0, reset: windowStart + windowMs };
   if (count) cur.n += 1;
   memory.set(id, cur);
   return cur.n;
@@ -34,22 +53,25 @@ async function hit(db, bucket, req, { limit, windowSec, count = true, global = f
   const windowMs = windowSec * 1000;
   const windowStart = Math.floor(now / windowMs) * windowMs;
   const retryAfter = Math.max(1, Math.ceil((windowStart + windowMs - now) / 1000));
-  const id = `${bucket}_${global ? 'all' : hashKey(clientIp(req))}_${windowStart}`;
+  const id = `${bucket}_${global ? 'all' : hashKey(clientIp(req))}`;
   let n;
   if (db) {
     try {
       const ref = db.collection(COLLECTION).doc(id);
       n = await db.runTransaction(async tx => {
         const snap = await tx.get(ref);
-        const cur = snap.exists ? (snap.data().n || 0) : 0;
+        const d = snap.exists ? snap.data() : null;
+        // Tetingkap lama → mula semula dari 0 (dokumen yang sama digunakan semula).
+        const cur = d && d.windowStart === windowStart ? (d.n || 0) : 0;
         if (!count) return cur;
-        tx.set(ref, { n: cur + 1, bucket, expireAt: new Date(windowStart + windowMs * 2) });
+        tx.set(ref, { n: cur + 1, bucket, windowStart, expireAt: new Date(windowStart + windowMs) });
         return cur + 1;
       });
     } catch (e) {
       console.error('[ratelimit]', bucket, e.message);
       n = undefined;
     }
+    if (n !== undefined && count && Math.random() < CLEANUP_CHANCE) await cleanup(db, now);
   }
   if (n === undefined) n = memoryHit(id, limit, windowMs, now, count);
   // count=true: permintaan ke-(limit+1) ditolak. count=false: tolak jika sudah mencapai had.
@@ -61,4 +83,4 @@ function tooMany(res, retryAfter, message) {
   return res.status(429).json({ error: message || 'Too many requests. Please try again later.' });
 }
 
-module.exports = { hit, tooMany, clientIp };
+module.exports = { hit, tooMany, clientIp, cleanup };
