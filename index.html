@@ -2,7 +2,7 @@
 <html lang="en" data-theme="dark">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>SPYSTORE BY SAMS — Digital Subscriptions</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -2311,12 +2311,6 @@
     }
 
 
-    html.lenis, html.lenis body {
-      height: auto;
-    }
-    .lenis.lenis-smooth {
-      scroll-behavior: auto !important;
-    }
     .gsap-word-wrap {
       display: inline-block;
       overflow: hidden;
@@ -2326,7 +2320,22 @@
       display: inline-block;
       will-change: transform, opacity;
     }
-  </style>
+      /* Animasi kad (dahulu library Motion — kini CSS sahaja) */
+    .product-card, .why-spystore-card, .trust-item {
+      animation: spyCardIn 0.42s cubic-bezier(0.22, 1, 0.36, 1) both;
+      transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    @media (hover: hover) {
+      .product-card:hover, .why-spystore-card:hover, .trust-item:hover { transform: translateY(-5px) scale(1.02); }
+    }
+    @keyframes spyCardIn {
+      from { opacity: 0; transform: translateY(18px) scale(0.97); }
+      to { opacity: 1; transform: none; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .product-card, .why-spystore-card, .trust-item { animation: none; transition: none; }
+    }
+</style>
 </head>
 <body>
   <div class="top-loader-bar" id="topLoaderBar"></div>
@@ -2442,9 +2451,9 @@
             <p data-i18n="slide1Desc">100% warranty throughout your subscription period with live stock updates and instant admin alerts.</p>
           </section>
           <section class="hero-slide slide-2">
-            <span class="hero-pill" data-i18n="slide2Pill">Instant FPX Online Banking</span>
+            <span class="hero-pill" data-i18n="slide2Pill">Easy WhatsApp Ordering</span>
             <h1 data-i18n="slide2Title">Premium Digital Subscriptions at Best Local Prices</h1>
-            <p data-i18n="slide2Desc">Pay securely via FPX online banking. Account details delivered straight to your WhatsApp right after payment.</p>
+            <p data-i18n="slide2Desc">Order in a few taps — our admin confirms stock and payment on WhatsApp, then delivers your account details.</p>
           </section>
         </div>
         <div class="hero-dots" id="heroDots">
@@ -2463,8 +2472,8 @@
           <div class="trust-desc" data-i18n="trust2Desc">5–15 mins via WA</div>
         </div>
         <div class="trust-item">
-          <div class="trust-title" data-i18n="trust3Title">Auto FPX</div>
-          <div class="trust-desc" data-i18n="trust3Desc">All MY Banks</div>
+          <div class="trust-title" data-i18n="trust3Title">WhatsApp Order</div>
+          <div class="trust-desc" data-i18n="trust3Desc">Fast admin reply</div>
         </div>
       </div>
 
@@ -2580,26 +2589,14 @@
             <input type="text" class="form-control" id="custRobuxUsername" placeholder="Roblox Username" />
           </div>
           <div class="form-group">
-            <label>🔑 PASSWORD *</label>
-            <input type="password" class="form-control" id="custRobuxPassword" placeholder="Roblox Password" />
-          </div>
-          <div class="form-group">
             <label>💎 BAKI ROBUX</label>
             <input type="text" class="form-control" id="custRobuxBalance" placeholder="e.g. 0" />
-          </div>
-          <div class="form-group" style="margin-bottom:10px;">
-            <label>🔐 BACKUP CODE (1, 2, 3 — Optional)</label>
-            <div style="display:grid; grid-template-columns:1fr; gap:6px;">
-              <input type="text" class="form-control" id="custRobuxBackup1" placeholder="1. Backup Code 1" />
-              <input type="text" class="form-control" id="custRobuxBackup2" placeholder="2. Backup Code 2" />
-              <input type="text" class="form-control" id="custRobuxBackup3" placeholder="3. Backup Code 3" />
-            </div>
           </div>
           <div style="background:var(--bg-card); border:1px solid rgba(250,204,21,0.35); border-radius:10px; padding:10px; font-size:0.72rem; color:var(--text-secondary);">
             <strong style="color:var(--accent-gold); display:block; margin-bottom:4px;">📌 NOTED ‼️</strong>
             <ul style="padding-left:15px; display:flex; flex-direction:column; gap:3px;">
-              <li>Backup Code membantu mempercepatkan proses login.</li>
-              <li>Backup Code tidak wajib disediakan.</li>
+              <li><strong style="color:#f87171;">JANGAN masukkan kata laluan Roblox di laman ini.</strong></li>
+              <li>Admin akan hubungi anda melalui WhatsApp untuk proses login.</li>
               <li>Sila standby untuk proses Account Verification.</li>
               <li>Pastikan akaun boleh diakses sepanjang proses berlangsung.</li>
             </ul>
@@ -2642,15 +2639,15 @@
         <div class="pay-options-list">
           <div class="pay-choice-card selected" id="payOpt_fpx" onclick="selectPaymentMethod('fpx')">
             <div class="pay-info">
-              <h4 data-i18n="fpxTitle">Online Banking (FPX)</h4>
-              <p data-i18n="fpxDesc">Maybank2u, CIMB Clicks, Bank Islam, RHB, Public Bank &amp; all MY banks via ToyyibPay</p>
+              <h4 data-i18n="fpxTitle">Order via WhatsApp</h4>
+              <p data-i18n="fpxDesc">Admin confirms stock &amp; sends payment details (bank transfer / DuitNow) on WhatsApp.</p>
             </div>
-            <span class="fee-tag">+RM1.00 Fee</span>
+            <span class="fee-tag" id="payOptFeeTag">No fee</span>
           </div>
 
-          <div class="pay-choice-card" id="payOpt_coming_soon" aria-disabled="true" onclick="showToast(currentLang === 'en' ? 'DuitNow QR & eWallet are Coming Soon.' : 'DuitNow QR & eWallet akan datang (Coming Soon).')" style="opacity:0.58; cursor:not-allowed; border-style:dashed;">
+          <div class="pay-choice-card" id="payOpt_coming_soon" aria-disabled="true" onclick="showToast(currentLang === 'en' ? 'Online payment (FPX / DuitNow QR / eWallet) is Coming Soon.' : 'Pembayaran dalam talian (FPX / DuitNow QR / eWallet) akan datang.')" style="opacity:0.58; cursor:not-allowed; border-style:dashed;">
             <div class="pay-info">
-              <h4>DuitNow QR &amp; eWallet</h4>
+              <h4>FPX Online Banking, DuitNow QR &amp; eWallet</h4>
               <p id="comingSoonPayDesc">Not available yet — currently in setup.</p>
             </div>
             <span class="fee-tag" style="background:rgba(250,204,21,0.14); color:var(--accent-gold); border:1px solid rgba(250,204,21,0.35);">Coming Soon</span>
@@ -2665,12 +2662,12 @@
   <div class="checkout-bar" id="checkoutBar">
     <div class="checkout-bar-inner">
       <div>
-        <div class="total-label" data-i18n="totalLabel">Total Payable (incl. RM1 FPX fee)</div>
+        <div class="total-label" data-i18n="totalLabel">Total Payable</div>
         <div class="total-val" id="totalPayableText">RM0.00</div>
       </div>
       <div style="display:flex; align-items:center; gap:8px;">
         <button type="button" class="landing-secondary-btn" style="padding:12px 14px;" onclick="addCurrentSelectionToCart()">+ Cart</button>
-        <button class="pay-btn" id="payNowBtn" onclick="processPayment()" data-i18n="payNowBtn">Pay Now →</button>
+        <button class="pay-btn" id="payNowBtn" onclick="processPayment()" data-i18n="payNowBtn">Order via WhatsApp →</button>
       </div>
     </div>
   </div>
@@ -2837,26 +2834,14 @@
             <input type="text" class="form-control" id="cartRobuxUsername" placeholder="Roblox Username" />
           </div>
           <div class="form-group">
-            <label>🔑 PASSWORD *</label>
-            <input type="password" class="form-control" id="cartRobuxPassword" placeholder="Roblox Password" />
-          </div>
-          <div class="form-group">
             <label>💎 BAKI ROBUX</label>
             <input type="text" class="form-control" id="cartRobuxBalance" placeholder="e.g. 0" />
-          </div>
-          <div class="form-group" style="margin-bottom:10px;">
-            <label>🔐 BACKUP CODE (1, 2, 3 — Optional)</label>
-            <div style="display:grid; grid-template-columns:1fr; gap:6px;">
-              <input type="text" class="form-control" id="cartRobuxBackup1" placeholder="1. Backup Code 1" />
-              <input type="text" class="form-control" id="cartRobuxBackup2" placeholder="2. Backup Code 2" />
-              <input type="text" class="form-control" id="cartRobuxBackup3" placeholder="3. Backup Code 3" />
-            </div>
           </div>
           <div style="background:var(--bg-card); border:1px solid rgba(250,204,21,0.35); border-radius:10px; padding:10px; font-size:0.72rem; color:var(--text-secondary);">
             <strong style="color:var(--accent-gold); display:block; margin-bottom:4px;">📌 NOTED ‼️</strong>
             <ul style="padding-left:15px; display:flex; flex-direction:column; gap:3px;">
-              <li>Backup Code membantu mempercepatkan proses login.</li>
-              <li>Backup Code tidak wajib disediakan.</li>
+              <li><strong style="color:#f87171;">JANGAN masukkan kata laluan Roblox di laman ini.</strong></li>
+              <li>Admin akan hubungi anda melalui WhatsApp untuk proses login.</li>
               <li>Sila standby untuk proses Account Verification.</li>
               <li>Pastikan akaun boleh diakses sepanjang proses berlangsung.</li>
             </ul>
@@ -2865,17 +2850,17 @@
         <div class="pay-options-list" style="margin-bottom:12px;">
           <div class="pay-choice-card selected" onclick="selectPaymentMethod('fpx')">
             <div class="pay-info">
-              <h4 id="cartFpxTitle">Online Banking (FPX)</h4>
-              <p id="cartFpxDesc">Maybank2u, CIMB Clicks, Bank Islam, RHB, Public Bank &amp; all MY banks via ToyyibPay</p>
+              <h4 id="cartFpxTitle">Order via WhatsApp</h4>
+              <p id="cartFpxDesc">Admin confirms stock &amp; sends payment details on WhatsApp.</p>
             </div>
-            <span class="fee-tag">+RM1.00 / item</span>
+            <span class="fee-tag" id="cartFeeTag">No fee</span>
           </div>
         </div>
         <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
           <span id="cartTotalPayableLabel" style="font-size:0.8rem; color:var(--text-secondary); font-weight:700;">Total Payable</span>
           <span id="cartTotalPayableText" style="font-size:1.15rem; font-weight:800; color:var(--accent-gold);">RM0.00</span>
         </div>
-        <button type="button" id="cartPayNowBtn" class="pay-btn" style="width:100%;" onclick="processCartPayment()">Pay Now →</button>
+        <button type="button" id="cartPayNowBtn" class="pay-btn" style="width:100%;" onclick="processCartPayment()">Order via WhatsApp →</button>
       </div>
     </div>
   </div>
@@ -3310,18 +3295,52 @@
   window.GOOGLE_CLIENT_ID = '912753010767-des0po3rhva859np643rn1onu47up2d0.apps.googleusercontent.com';
 </script>
 <script src="https://accounts.google.com/gsi/client" async defer></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/ScrollTrigger.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/lenis@1.1.18/dist/lenis.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/motion@11.15.0/dist/motion.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js" defer></script>
+<script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/ScrollTrigger.min.js" defer></script>
 <script>
+  // Keselamatan: escape data sebelum dimasukkan ke innerHTML (elak XSS)
+  function escapeHtml(v) {
+    return String(v ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+  }
+  const esc = escapeHtml;
+  // Untuk argumen string dalam atribut onclick="fn(...)"
+  function jsArg(v) {
+    return escapeHtml(JSON.stringify(String(v ?? '')));
+  }
+
+  // Kunci admin (ADMIN_API_KEY di Vercel). Pelayan hanya terima perubahan katalog,
+  // senarai pesanan & Telegram jika kunci ini betul — peranan dalam browser sahaja tidak cukup.
+  const ADMIN_API_KEY_STORAGE = 'spystore_admin_api_key';
+  function getAdminApiKey() {
+    try { return localStorage.getItem(ADMIN_API_KEY_STORAGE) || ''; } catch (e) { return ''; }
+  }
+  function apiHeaders(extra = {}) {
+    const key = getAdminApiKey();
+    return key ? { ...extra, 'x-admin-key': key } : { ...extra };
+  }
+  function ensureAdminApiKey(force = false) {
+    if (getAdminApiKey() && !force) return true;
+    const isMy = currentLang === 'my';
+    const val = window.prompt(isMy
+      ? 'Masukkan Kunci Admin (ADMIN_API_KEY) untuk menyimpan perubahan ke pelayan:'
+      : 'Enter the Admin Key (ADMIN_API_KEY) to save changes to the server:');
+    if (!val) return false;
+    try { localStorage.setItem(ADMIN_API_KEY_STORAGE, val.trim()); } catch (e) {}
+    return true;
+  }
+  function handleAdminAuthFailure(res) {
+    if (res && res.status === 401) {
+      try { localStorage.removeItem(ADMIN_API_KEY_STORAGE); } catch (e) {}
+      showToast(currentLang === 'my' ? '🔒 Kunci admin salah / tiada. Perubahan tidak disimpan ke pelayan.' : '🔒 Admin key missing or wrong. Changes were not saved to the server.');
+      return true;
+    }
+    return false;
+  }
+
   const ADMIN_WA = '60189066291';
   const OWNER_EMAIL = 'ahmadhussam29609@gmail.com';
   const OWNER_USERNAME = 'ahmadhussam29609';
   const CATALOG_STORAGE_KEY = 'spystore_catalog_v1';
-  const ROLE_KEYS_STORAGE = 'spystore_staff_keys_v1';
   const ALL_TXNS_STORAGE_KEY = 'spystore_all_transactions_v1';
 
   let products = [
@@ -3400,15 +3419,15 @@
       slide1Pill: 'Full Warranty • Fast Delivery',
       slide1Title: 'Netflix, Disney+, HBO Max, Spotify, Canva & CapCut',
       slide1Desc: '100% warranty throughout your subscription period with live stock updates and instant admin alerts.',
-      slide2Pill: 'Instant FPX Online Banking',
+      slide2Pill: 'Easy WhatsApp Ordering',
       slide2Title: 'Premium Digital Subscriptions at Best Local Prices',
-      slide2Desc: 'Pay securely via FPX online banking. Account details delivered straight to your WhatsApp right after payment.',
+      slide2Desc: 'Order in a few taps — our admin confirms stock and payment on WhatsApp, then delivers your account details.',
       trust1Title: '100% Warranty',
       trust1Desc: 'Full duration cover',
       trust2Title: 'Fast Delivery',
       trust2Desc: '5–15 mins via WA',
-      trust3Title: 'Auto FPX',
-      trust3Desc: 'All MY Banks',
+      trust3Title: 'WhatsApp Order',
+      trust3Desc: 'Fast admin reply',
       catAll: 'All (9)',
       catStreaming: 'Streaming (5)',
       catMusic: 'Music (1)',
@@ -3427,12 +3446,12 @@
       mo1: '1 Month',
       mo2: '2 Months',
       step3Title: 'Payment Method',
-      fpxTitle: 'Online Banking (FPX)',
-      fpxDesc: 'Maybank2u, CIMB Clicks, Bank Islam, RHB, Public Bank & all MY banks via ToyyibPay',
+      fpxTitle: 'Order via WhatsApp',
+      fpxDesc: 'Admin confirms stock & sends payment details (bank transfer / DuitNow) on WhatsApp.',
       labelEmail: 'Account Email Address *',
       noExtraInfoNote: 'No extra account details required for this plan.',
-      totalLabel: 'Total Payable (incl. RM1 FPX fee)',
-      payNowBtn: 'Pay Now →',
+      totalLabel: 'Total Payable',
+      payNowBtn: 'Order via WhatsApp →',
       warrantyRulesTitle: 'Full Duration Warranty Terms',
       rule1: 'Covered throughout active plan duration for all apps.',
       rule2: 'Do not change preset account settings or payment details.',
@@ -3453,15 +3472,15 @@
       slide1Pill: 'Waranti Penuh • Penghantaran Pantas',
       slide1Title: 'Netflix, Disney+, HBO Max, Spotify, Canva & CapCut',
       slide1Desc: 'Waranti penuh 100% sepanjang tempoh langganan dengan kemas kini stok langsung dan notifikasi pantas.',
-      slide2Pill: 'Perbankan Dalam Talian FPX',
+      slide2Pill: 'Tempahan Mudah via WhatsApp',
       slide2Title: 'Langganan Digital Premium pada Harga Berbaloi',
-      slide2Desc: 'Bayar dengan selamat melalui FPX. Butiran akaun dihantar terus ke WhatsApp anda selepas bayaran.',
+      slide2Desc: 'Tempah dalam beberapa klik — admin sahkan stok & bayaran di WhatsApp, kemudian hantar butiran akaun anda.',
       trust1Title: 'Waranti 100%',
       trust1Desc: 'Perlindungan penuh',
       trust2Title: 'Serahan Pantas',
       trust2Desc: '5–15 minit via WA',
-      trust3Title: 'FPX Automatik',
-      trust3Desc: 'Semua Bank MY',
+      trust3Title: 'Tempah via WA',
+      trust3Desc: 'Admin balas pantas',
       catAll: 'Semua (9)',
       catStreaming: 'Penstriman (5)',
       catMusic: 'Muzik (1)',
@@ -3480,12 +3499,12 @@
       mo1: '1 Bulan',
       mo2: '2 Bulan',
       step3Title: 'Kaedah Pembayaran',
-      fpxTitle: 'Perbankan Dalam Talian (FPX)',
-      fpxDesc: 'Maybank2u, CIMB Clicks, Bank Islam, RHB, Public Bank & semua bank MY melalui ToyyibPay',
+      fpxTitle: 'Tempah melalui WhatsApp',
+      fpxDesc: 'Admin sahkan stok & hantar maklumat bayaran (pindahan bank / DuitNow) di WhatsApp.',
       labelEmail: 'Alamat E-mel Akaun *',
       noExtraInfoNote: 'Tiada maklumat tambahan khusus diperlukan untuk langganan ini.',
-      totalLabel: 'Jumlah Perlu Dibayar (termasuk caj FPX RM1)',
-      payNowBtn: 'Bayar Sekarang →',
+      totalLabel: 'Jumlah Perlu Dibayar',
+      payNowBtn: 'Tempah via WhatsApp →',
       warrantyRulesTitle: 'Syarat Waranti Sepanjang Tempoh Penggunaan',
       rule1: 'Waranti sepanjang tempoh langganan aktif untuk semua aplikasi.',
       rule2: 'Jangan ubah tetapan akaun yang ditetapkan atau maklumat pembayaran.',
@@ -3570,13 +3589,7 @@
     return String(u || '').trim().toLowerCase().replace(/[^a-z0-9._-]/g, '');
   }
 
-  function getDefaultStaffKeys() {
-    try {
-      const saved = JSON.parse(localStorage.getItem(ROLE_KEYS_STORAGE) || 'null');
-      if (saved && saved.owner && saved.admin) return saved;
-    } catch (e) {}
-    return { owner: 'OWNER2026', admin: 'ADMIN2026' };
-  }
+
 
   function normalizeEmailAddr(em) {
     return String(em || '').trim().toLowerCase();
@@ -3751,9 +3764,10 @@
   async function pushSharedStoreToServer() {
     try {
       const catalogData = JSON.parse(localStorage.getItem(CATALOG_STORAGE_KEY) || 'null');
-      await fetch('/api/store-sync', {
+      if (!canAccessStaffDrawerTools()) return;
+      const res = await fetch('/api/store-sync', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: apiHeaders({ 'Content-Type': 'application/json' }),
         body: JSON.stringify({
           verifiedAdmins: getVerifiedAdminsList(),
           catalog: catalogData,
@@ -3764,30 +3778,18 @@
           }
         })
       });
+      handleAdminAuthFailure(res);
     } catch (e) {}
   }
 
   async function pullSharedStoreFromServer() {
     try {
-      const urlParams = new URLSearchParams(window.location.search);
-      const tokenAdmin = String(urlParams.get('admin_verify') || '').trim().toLowerCase();
-      if (tokenAdmin) {
-        const curList = getVerifiedAdminsList();
-        curList.push(tokenAdmin);
-        if (tokenAdmin.includes('@')) curList.push(normalizeUsername(tokenAdmin.split('@')[0]));
-        saveVerifiedAdminsList(curList);
-        try {
-          const cleanUrl = window.location.origin + window.location.pathname;
-          window.history.replaceState({ spystoreGuard: true }, '', cleanUrl);
-        } catch (e) {}
-      }
-
       const res = await fetch('/api/store-sync', { cache: 'no-store' });
       if (!res.ok) return;
       const data = await res.json();
       if (data && Array.isArray(data.verifiedAdmins)) {
         const localExisting = getVerifiedAdminsList();
-        const localOnly = tokenAdmin ? [tokenAdmin] : [];
+        const localOnly = [];
         const mergedAdmins = Array.from(new Set([
           ...localExisting.map(x => String(x || '').trim().toLowerCase()),
           ...data.verifiedAdmins.map(x => String(x || '').trim().toLowerCase()),
@@ -3945,12 +3947,14 @@
     setTxt('cartCustNameLabel', isMy ? 'Nama Penuh *' : 'Full Name *');
     setTxt('cartCustPhoneLabel', isMy ? 'Nombor WhatsApp *' : 'WhatsApp Number *');
     setTxt('cartCustInfoLabel', isMy ? 'Peranti / E-mel (Pilihan)' : 'Device / Email (Optional)');
-    setTxt('cartFpxTitle', isMy ? 'Perbankan Dalam Talian (FPX)' : 'Online Banking (FPX)');
+    setTxt('cartFpxTitle', isMy ? 'Tempah melalui WhatsApp' : 'Order via WhatsApp');
     setTxt('cartFpxDesc', isMy
-      ? 'Maybank2u, CIMB Clicks, Bank Islam, RHB, Public Bank & semua bank MY melalui ToyyibPay'
-      : 'Maybank2u, CIMB Clicks, Bank Islam, RHB, Public Bank & all MY banks via ToyyibPay');
+      ? 'Admin sahkan stok & hantar maklumat bayaran di WhatsApp.'
+      : 'Admin confirms stock & sends payment details on WhatsApp.');
     setTxt('cartTotalPayableLabel', isMy ? 'Jumlah Perlu Dibayar' : 'Total Payable');
-    setTxt('cartPayNowBtn', isMy ? 'Bayar Sekarang →' : 'Pay Now →');
+    setTxt('cartPayNowBtn', isMy ? 'Tempah via WhatsApp →' : 'Order via WhatsApp →');
+    setTxt('cartFeeTag', isMy ? 'Tiada caj' : 'No fee');
+    setTxt('payOptFeeTag', isMy ? 'Tiada caj' : 'No fee');
     if (typeof updateCartBadgeUI === 'function') updateCartBadgeUI();
     if (typeof renderCartModal === 'function' && document.getElementById('cartModal')?.classList.contains('open')) renderCartModal();
 
@@ -3962,8 +3966,8 @@
     const rbxNotesUl = document.querySelector('#robuxViaLoginBox ul');
     if (rbxNotesUl) {
       rbxNotesUl.innerHTML = isMy
-        ? '<li>Backup Code membantu mempercepatkan proses login.</li><li>Backup Code tidak wajib disediakan.</li><li>Sila standby untuk proses Account Verification.</li><li>Pastikan akaun boleh diakses sepanjang proses berlangsung.</li>'
-        : '<li>Backup codes help speed up the login process.</li><li>Backup codes are not mandatory.</li><li>Please stand by for Account Verification.</li><li>Ensure your account remains accessible throughout the process.</li>';
+        ? '<li><strong style="color:#f87171;">JANGAN masukkan kata laluan Roblox di laman ini.</strong></li><li>Admin akan hubungi anda melalui WhatsApp untuk proses login.</li><li>Sila standby untuk proses Account Verification.</li><li>Pastikan akaun boleh diakses sepanjang proses berlangsung.</li>'
+        : '<li><strong style="color:#f87171;">DO NOT enter your Roblox password on this website.</strong></li><li>Our admin will contact you on WhatsApp for the login process.</li><li>Please stand by for Account Verification.</li><li>Ensure your account remains accessible throughout the process.</li>';
     }
     const trResDesc = document.querySelector('#drawerTrendingResourcesToolView > div:first-child');
     if (trResDesc) {
@@ -4418,7 +4422,7 @@
       return;
     }
     const planAmt = selectedMonths === 2 ? getActiveTwoMonthPrice(getActiveUnitPrice()) : getActiveUnitPrice();
-    const total = planAmt + 1.00;
+    const total = planAmt;
     document.getElementById('totalPayableText').textContent = `RM${total.toFixed(2)}`;
   }
 
@@ -4623,7 +4627,7 @@
     try {
       await fetch('/api/ssresit-sync', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: apiHeaders({ 'Content-Type': 'application/json' }),
         body: JSON.stringify(payload)
       });
     } catch (e) {}
@@ -4631,8 +4635,9 @@
 
   async function syncGeneratedReceiptsFromServer() {
     try {
-      const res = await fetch('/api/ssresit-sync', { cache: 'no-store' });
-      if (!res.ok) return;
+      if (!getAdminApiKey()) return; // senarai pesanan hanya untuk admin
+      const res = await fetch('/api/ssresit-sync', { cache: 'no-store', headers: apiHeaders() });
+      if (handleAdminAuthFailure(res) || !res.ok) return;
       const data = await res.json();
       const remoteOrders = Array.isArray(data?.orders) ? data.orders : [];
       if (!remoteOrders.length) return;
@@ -4798,6 +4803,35 @@
     processPayment();
   }
 
+  // ===== Tempahan melalui WhatsApp (pembayaran dalam talian dimatikan sementara) =====
+  function buildWhatsAppOrderText(order) {
+    const isMy = currentLang === 'my';
+    const lines = (order.lines || []).map(l => {
+      const isRbx = String(l.months).toLowerCase() === 'via login';
+      const dur = isRbx ? 'Via Login' : `${l.months} ${isMy ? 'Bulan' : (Number(l.months) > 1 ? 'Months' : 'Month')}`;
+      return `• ${formatCleanProductTitle(l.appName)} (${dur})${l.qty > 1 ? ` x${l.qty}` : ''} — RM${(Number(l.unitPrice) * l.qty).toFixed(2)}`;
+    });
+    const out = [
+      isMy ? 'Hi SPYSTORE BY SAMS, saya nak buat tempahan:' : 'Hi SPYSTORE BY SAMS, I would like to order:',
+      `🧾 ${isMy ? 'Rujukan' : 'Ref'}: ${order.ref}`,
+      ...lines,
+      `💰 ${isMy ? 'Jumlah' : 'Total'}: RM${Number(order.total).toFixed(2)}`,
+      `👤 ${isMy ? 'Nama' : 'Name'}: ${order.name}`,
+      `📲 WhatsApp: ${order.phone}`
+    ];
+    if (order.device && order.device !== '-') out.push(`💻 ${isMy ? 'Peranti / E-mel' : 'Device / Email'}: ${order.device}`);
+    if (order.email && order.email !== '-') out.push(`📧 ${isMy ? 'E-mel akaun' : 'Account email'}: ${order.email}`);
+    if (order.robuxUsername) out.push(`🎮 Roblox Username: ${order.robuxUsername}${order.robuxBalance ? ` | ${isMy ? 'Baki Robux' : 'Robux balance'}: ${order.robuxBalance}` : ''}`);
+    out.push('', isMy ? 'Mohon sahkan stok & maklumat pembayaran. Terima kasih!' : 'Please confirm stock & payment details. Thank you!');
+    return out.join('\n');
+  }
+
+  function openWhatsAppOrder(text) {
+    const url = `https://wa.me/${ADMIN_WA}?text=${encodeURIComponent(text)}`;
+    const win = window.open(url, '_blank');
+    if (!win) { _allowLeavePage = true; window.location.href = url; }
+  }
+
   async function processPayment() {
     if (!currentProduct) return;
     if (!getCurrentUser() && !_bypassLoginPromptOnce) {
@@ -4811,136 +4845,83 @@
     const needsDevice = !isRobux && ['netflix', 'disney', 'hbomax', 'primevideo'].includes(currentProduct.id);
     const needsEmail = !isRobux && ['youtube', 'canva'].includes(currentProduct.id);
     const robuxUsername = isRobux ? String(document.getElementById('custRobuxUsername')?.value || '').trim() : '';
-    const robuxPassword = isRobux ? String(document.getElementById('custRobuxPassword')?.value || '').trim() : '';
     const robuxBalance = isRobux ? String(document.getElementById('custRobuxBalance')?.value || '').trim() : '';
-    const b1 = isRobux ? String(document.getElementById('custRobuxBackup1')?.value || '').trim() : '';
-    const b2 = isRobux ? String(document.getElementById('custRobuxBackup2')?.value || '').trim() : '';
-    const b3 = isRobux ? String(document.getElementById('custRobuxBackup3')?.value || '').trim() : '';
-    const backupsStr = [b1, b2, b3].filter(Boolean).join(' / ');
     const customerDevice = isRobux
-      ? `User:${robuxUsername} | Pass:${robuxPassword} | Bal:${robuxBalance || '0'}${backupsStr ? ` | Codes:${backupsStr}` : ''}`
+      ? `User:${robuxUsername} | Bal:${robuxBalance || '0'}`
       : (needsDevice ? document.getElementById('custDevice').value.trim() : '-');
     const customerEmail = needsEmail ? document.getElementById('custEmail').value.trim() : '-';
-    if (!customerName || !customerPhone) { showToast('Please fill in Full Name and WhatsApp Number!'); return; }
-    if (isRobux && (!robuxUsername || !robuxPassword)) { showToast('Please fill in Roblox Username and Password!'); return; }
-    if (needsDevice && !customerDevice) { showToast('Please fill in Device Used!'); return; }
-    if (needsEmail && !customerEmail) { showToast('Please fill in Account Email Address!'); return; }
+    if (!customerName || !customerPhone) { showToast(currentLang === 'my' ? 'Sila isi Nama Penuh dan Nombor WhatsApp!' : 'Please fill in Full Name and WhatsApp Number!'); return; }
+    if (isRobux && !robuxUsername) { showToast(currentLang === 'my' ? 'Sila isi Roblox Username!' : 'Please fill in Roblox Username!'); return; }
+    if (needsDevice && !customerDevice) { showToast(currentLang === 'my' ? 'Sila isi Peranti!' : 'Please fill in Device Used!'); return; }
+    if (needsEmail && !customerEmail) { showToast(currentLang === 'my' ? 'Sila isi E-mel Akaun!' : 'Please fill in Account Email Address!'); return; }
 
     const activeAppName = getActiveDisplayAppName();
     const jokerMode = isJokerRole();
-    const planAmount = jokerMode ? 0 : (selectedMonths === 2 ? getActiveTwoMonthPrice(getActiveUnitPrice()) : getActiveUnitPrice());
-    const feeAmount = jokerMode ? 0 : 1.00;
-    const totalAmount = jokerMode ? 0 : (planAmount + feeAmount);
+    const unitPrice = isRobux ? getActiveUnitPrice() : (selectedMonths === 2 ? getActiveTwoMonthPrice(getActiveUnitPrice()) : getActiveUnitPrice());
+    const totalAmount = jokerMode ? 0 : unitPrice;
     const receiptNo = generateReceiptNumber();
-
-    localStorage.setItem('spystore_pending_order', JSON.stringify({
-      receiptNo,
-      appId: currentProduct.id,
-      appName: activeAppName,
-      months: selectedMonths,
-      planAmount: planAmount.toFixed(2),
-      totalAmount: totalAmount.toFixed(2),
-      customerName,
-      customerPhone,
-      customerDevice,
-      customerEmail,
-      robuxUsername,
-      robuxPassword,
-      robuxBalance,
-      robuxBackup1: b1,
-      robuxBackup2: b2,
-      robuxBackup3: b3,
-      paymentMethod: jokerMode ? 'Joker Test (RM0.00)' : 'fpx',
-      isJokerTest: jokerMode
-    }));
+    const monthsVal = isRobux ? 'Via Login' : selectedMonths;
 
     const savedTxn = saveLocalOrder({
       receiptNo,
+      ref: receiptNo,
       app: jokerMode ? `${activeAppName} [JOKER TEST]` : activeAppName,
-      months: isRobux ? 'Via Login' : selectedMonths,
+      months: monthsVal,
       total: totalAmount.toFixed(2),
       date: new Date().toLocaleDateString('en-MY'),
       customerName,
       customerPhone,
       customerEmail,
       customerDevice,
-      paymentMethod: jokerMode ? 'Joker Sandbox (RM0)' : 'Online Transfer',
-      status: jokerMode ? 'PAID (JOKER RM0)' : 'PENDING FPX'
+      paymentMethod: jokerMode ? 'Joker Sandbox (RM0)' : 'WhatsApp Order',
+      status: jokerMode ? 'PAID (JOKER RM0)' : 'PENDING (WhatsApp)'
     });
+    window._latestReceiptRecord = savedTxn;
 
     if (jokerMode) {
-      // 1. Deduct stock just like a real order
+      // Ujian Joker: tolak stok & hantar notifikasi seperti pesanan sebenar
       const targetPlan = getActivePlanTarget();
       if (targetPlan && typeof targetPlan.stock === 'number' && targetPlan.stock > 0) {
         targetPlan.stock = Math.max(0, targetPlan.stock - 1);
       } else if (currentProduct && typeof currentProduct.stock === 'number' && currentProduct.stock > 0) {
         currentProduct.stock = Math.max(0, currentProduct.stock - 1);
       }
-      if (currentProduct && currentProduct.mode === 'dual') {
-        recomputeDualProductStock(currentProduct);
-      }
+      if (currentProduct && currentProduct.mode === 'dual') recomputeDualProductStock(currentProduct);
       saveCatalogState();
       syncWebsiteCatalog();
       pushSharedStoreToServer();
-
-      // 2. Send Telegram notification & show confirmed receipt banner
       await sendTelegramBotOrderAlert({
         ref: receiptNo,
         app: activeAppName,
-        months: isRobux ? 'Via Login' : selectedMonths,
+        months: monthsVal,
         total: 'RM0.00',
         name: customerName,
         phone: customerPhone,
         device: customerDevice && customerDevice !== '-' ? customerDevice : '-',
         email: customerEmail && customerEmail !== '-' ? customerEmail : (getCurrentUser()?.email || '-'),
         robuxUsername,
-        robuxPassword,
-        robuxBalance,
-        robuxBackup1: b1,
-        robuxBackup2: b2,
-        robuxBackup3: b3
+        robuxBalance
       });
-
-      window._latestReceiptRecord = savedTxn;
-      const waText = formatOrderMessageTemplate(getWaTemplate(), {
-        ref: receiptNo,
-        app: activeAppName,
-        months: isRobux ? 'Via Login' : selectedMonths,
-        total: 'RM0.00',
-        name: customerName,
-        phone: customerPhone,
-        device: customerDevice && customerDevice !== '-' ? customerDevice : '-',
-        email: customerEmail && customerEmail !== '-' ? customerEmail : (getCurrentUser()?.email || '-'),
-        robuxUsername,
-        robuxPassword,
-        robuxBalance,
-        robuxBackup1: b1,
-        robuxBackup2: b2,
-        robuxBackup3: b3
-      });
-      lastReceiptPlainText = waText;
-
       showToast(`✅ Transaksi RM0.00 (${receiptNo}) berjaya • Stok dikurangkan!`);
       return;
     }
 
-    const btn = document.getElementById('payNowBtn');
-    btn.disabled = true;
-    btn.textContent = 'Generating FPX Bill...';
-    try {
-      const res = await fetch('/api/create-bill', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ appId: currentProduct.id, appName: activeAppName, months: selectedMonths, planAmount, feeAmount, totalAmount, customerName, customerPhone, customerDevice, paymentMethod: 'fpx' })
-      });
-      const data = await res.json();
-      if (res.ok && data.paymentUrl) window.location.href = data.paymentUrl;
-      else { showToast(data.error || 'Failed to create bill.'); btn.disabled = false; btn.textContent = I18N[currentLang].payNowBtn; }
-    } catch (err) {
-      showToast('Network error connecting to payment server.');
-      btn.disabled = false;
-      btn.textContent = I18N[currentLang].payNowBtn;
-    }
+    const waText = buildWhatsAppOrderText({
+      ref: receiptNo,
+      lines: [{ appName: activeAppName, months: monthsVal, qty: 1, unitPrice }],
+      total: totalAmount,
+      name: customerName,
+      phone: customerPhone,
+      device: isRobux ? '-' : customerDevice,
+      email: customerEmail,
+      robuxUsername,
+      robuxBalance
+    });
+    lastReceiptPlainText = waText;
+    openWhatsAppOrder(waText);
+    showToast(currentLang === 'my'
+      ? `📲 Tempahan ${receiptNo} dibuka di WhatsApp. Sila tekan Hantar.`
+      : `📲 Order ${receiptNo} opened in WhatsApp. Please press Send.`);
   }
 
   const RECEIPT_NOBG_LOGO_KEY = 'spystore_receipt_nobg_logo_v1';
@@ -5248,7 +5229,31 @@
     await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
   }
 
+  // html2canvas & jsPDF hanya dimuat apabila resit dijana (jimat ~400 KB untuk pelanggan biasa)
+  const _scriptLoads = {};
+  function loadScriptOnce(src) {
+    if (!_scriptLoads[src]) {
+      _scriptLoads[src] = new Promise((resolve, reject) => {
+        const el = document.createElement('script');
+        el.src = src;
+        el.onload = resolve;
+        el.onerror = () => { delete _scriptLoads[src]; reject(new Error('Gagal memuat ' + src)); };
+        document.head.appendChild(el);
+      });
+    }
+    return _scriptLoads[src];
+  }
+  async function ensureReceiptLibs(needPdf = false) {
+    try {
+      await loadScriptOnce('https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js');
+      if (needPdf) await loadScriptOnce('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js');
+    } catch (e) {
+      showToast(currentLang === 'my' ? 'Gagal memuat alat resit. Semak sambungan internet.' : 'Failed to load receipt tools. Check your connection.');
+    }
+  }
+
   async function downloadIntegratedSSResitPng() {
+    await ensureReceiptLibs();
     const recNo = (document.getElementById('ssrReceiptNoInput')?.value || '').trim() || generateReceiptNumber();
     const area = document.getElementById('spystore-ssresit-capture-area');
     if (!area || typeof html2canvas !== 'function') {
@@ -5274,6 +5279,7 @@
   }
 
   async function copyIntegratedSSResitImage() {
+    await ensureReceiptLibs();
     const area = document.getElementById('spystore-ssresit-capture-area');
     if (!area || typeof html2canvas !== 'function') return;
     try {
@@ -5295,6 +5301,7 @@
   }
 
   async function printIntegratedSSResit() {
+    await ensureReceiptLibs(true);
     const recNo = (document.getElementById('ssrReceiptNoInput')?.value || '').trim() || generateReceiptNumber();
     const area = document.getElementById('spystore-ssresit-capture-area');
     const jsPdfLib = window.jspdf && window.jspdf.jsPDF ? window.jspdf.jsPDF : null;
@@ -5384,11 +5391,11 @@
       return `
       <div class="order-item" style="cursor:pointer;" onclick="openTransactionDetail(${idx})">
         <div style="display:flex; justify-content:space-between; font-weight:700;">
-          <span>${formatCleanProductTitle(o.app)} (${String(o.months || '').toLowerCase() === 'via login' || /robux/i.test(String(o.app || '')) ? 'Via Login' : `${o.months} Mo`})</span>
-          <span style="color:var(--accent-gold);">RM${o.total}</span>
+          <span>${esc(formatCleanProductTitle(o.app))} (${String(o.months || '').toLowerCase() === 'via login' || /robux/i.test(String(o.app || '')) ? 'Via Login' : `${esc(o.months)} Mo`})</span>
+          <span style="color:var(--accent-gold);">RM${esc(o.total)}</span>
         </div>
         <div style="display:flex; justify-content:space-between; align-items:center; color:var(--text-muted); font-size:0.72rem; margin-top:4px; gap:6px; flex-wrap:wrap;">
-          <span>${recCode ? `${recCode} • ` : ''}${o.date}</span>
+          <span>${recCode ? `${esc(recCode)} • ` : ''}${esc(o.date)}</span>
           <div style="display:flex; align-items:center; gap:6px;">
             <button type="button" onclick="event.stopPropagation(); downloadSSResitByIndex(${idx});" style="background:rgba(250,204,21,0.14); border:1px solid rgba(250,204,21,0.45); color:var(--accent-gold); padding:3px 8px; border-radius:7px; font-size:0.68rem; font-weight:800; cursor:pointer;">🧾 Resit</button>
             <span style="color:var(--accent-cyan); font-weight:700;">Details ›</span>
@@ -5416,7 +5423,7 @@
     const recNo = o.receiptNo || o.invoiceNo || refCode;
     const cleanProd = formatCleanProductTitle(o.app);
     const isRobuxOrder = /robux/i.test(cleanProd) || String(o.months || '').toLowerCase() === 'via login';
-    const planLabel = isRobuxOrder ? 'Via Login' : `${o.months || 1} Month(s)`;
+    const planLabel = isRobuxOrder ? 'Via Login' : `${esc(o.months || 1)} Month(s)`;
     function parseRobuxAccountDeviceStr(devStr) {
       const s = String(devStr || '');
       const uMatch = s.match(/User:([^|]*)/i);
@@ -5440,20 +5447,19 @@
         const codesHtml = parsedRbx.codes.length
           ? `<div style="margin-top:4px; background:var(--bg-card); border:1px solid var(--border-color); border-radius:9px; padding:8px 10px;">
                <div style="font-size:0.74rem; font-weight:800; color:var(--accent-gold); margin-bottom:2px;">🔐 BACKUP CODE:</div>
-               ${parsedRbx.codes.map((c, ci) => `<div style="font-size:0.74rem; color:var(--text-secondary); padding-left:8px;">${ci + 1}. ${c}</div>`).join('')}
+               ${parsedRbx.codes.map((c, ci) => `<div style="font-size:0.74rem; color:var(--text-secondary); padding-left:8px;">${ci + 1}. ${esc(c)}</div>`).join('')}
              </div>`
           : '';
         extraInfoLine = `
           <div style="margin:6px 0; background:var(--bg-card); border:1px solid var(--border-color); border-radius:10px; padding:9px 10px; display:flex; flex-direction:column; gap:3px;">
-            <p style="margin-bottom:2px;"><strong>👤 USERNAME:</strong> <span style="color:var(--text-primary);">${parsedRbx.username || '-'}</span></p>
-            <p style="margin-bottom:2px;"><strong>🔑 PASSWORD:</strong> <span style="color:var(--text-primary);">${parsedRbx.password || '-'}</span></p>
-            <p style="margin-bottom:2px;"><strong>💰 ORDER:</strong> <span style="color:var(--accent-gold);">${cleanProd}</span></p>
-            <p style="margin-bottom:2px;"><strong>💎 BAKI ROBUX:</strong> <span style="color:var(--accent-cyan);">${parsedRbx.balance || '0'}</span></p>
+            <p style="margin-bottom:2px;"><strong>👤 USERNAME:</strong> <span style="color:var(--text-primary);">${esc(parsedRbx.username || '-')}</span></p>
+            <p style="margin-bottom:2px;"><strong>💰 ORDER:</strong> <span style="color:var(--accent-gold);">${esc(cleanProd)}</span></p>
+            <p style="margin-bottom:2px;"><strong>💎 BAKI ROBUX:</strong> <span style="color:var(--accent-cyan);">${esc(parsedRbx.balance || '0')}</span></p>
             ${codesHtml}
           </div>
         `;
       } else {
-        extraInfoLine = `<p style="margin-bottom:4px;"><strong>Account Details:</strong> <span style="color:var(--text-secondary);">${o.customerDevice}</span></p>`;
+        extraInfoLine = `<p style="margin-bottom:4px;"><strong>Account Details:</strong> <span style="color:var(--text-secondary);">${esc(o.customerDevice)}</span></p>`;
       }
     }
     container.innerHTML = `
@@ -5462,14 +5468,14 @@
           <span style="font-weight:800; font-size:0.86rem;">🧾 Order &amp; SSResit Details</span>
           <button type="button" onclick="renderOrderHistory()" style="background:var(--bg-card); border:1px solid var(--border-color); color:var(--accent-cyan); padding:4px 9px; border-radius:8px; font-size:0.7rem; font-weight:700; cursor:pointer;">← Back</button>
         </div>
-        <p style="margin-bottom:4px;"><strong>Receipt No:</strong> <span style="color:var(--accent-cyan); font-weight:800;">${recNo}</span></p>
-        <p style="margin-bottom:4px;"><strong>Product:</strong> ${cleanProd}</p>
+        <p style="margin-bottom:4px;"><strong>Receipt No:</strong> <span style="color:var(--accent-cyan); font-weight:800;">${esc(recNo)}</span></p>
+        <p style="margin-bottom:4px;"><strong>Product:</strong> ${esc(cleanProd)}</p>
         <p style="margin-bottom:4px;"><strong>${isRobuxOrder ? 'Method' : 'Duration'}:</strong> ${planLabel}</p>
         ${extraInfoLine}
-        <p style="margin-bottom:4px;"><strong>Total Amount:</strong> <span style="color:var(--accent-gold); font-weight:800;">RM${o.total || '0.00'}</span></p>
-        <p style="margin-bottom:4px;"><strong>Date:</strong> ${o.date || '-'}</p>
-        <p style="margin-bottom:4px;"><strong>Customer:</strong> ${o.customerName || user?.name || '-'}</p>
-        <p style="margin-bottom:10px;"><strong>WhatsApp:</strong> ${o.customerPhone || user?.phone || '-'}</p>
+        <p style="margin-bottom:4px;"><strong>Total Amount:</strong> <span style="color:var(--accent-gold); font-weight:800;">RM${esc(o.total || '0.00')}</span></p>
+        <p style="margin-bottom:4px;"><strong>Date:</strong> ${esc(o.date || '-')}</p>
+        <p style="margin-bottom:4px;"><strong>Customer:</strong> ${esc(o.customerName || user?.name || '-')}</p>
+        <p style="margin-bottom:10px;"><strong>WhatsApp:</strong> ${esc(o.customerPhone || user?.phone || '-')}</p>
         <div style="display:flex; gap:8px; flex-wrap:wrap;">
           <button type="button" onclick="downloadSSResitByIndex(${idx})" style="flex:1; background:rgba(250,204,21,0.16); border:1px solid var(--accent-gold); color:var(--accent-gold); padding:9px 12px; border-radius:10px; font-size:0.76rem; font-weight:800; cursor:pointer;">⬇️ Download Receipt</button>
         </div>
@@ -5531,11 +5537,11 @@
 
   function renderProfileCardHtml(user) {
     return `
-      <p><strong>Username:</strong> ${user.username || (user.email ? user.email.split('@')[0] : user.name)}</p>
-      <p><strong>Full Name:</strong> ${user.name}</p>
-      <p><strong>Email:</strong> ${user.email}</p>
+      <p><strong>Username:</strong> ${esc(user.username || (user.email ? user.email.split('@')[0] : user.name))}</p>
+      <p><strong>Full Name:</strong> ${esc(user.name)}</p>
+      <p><strong>Email:</strong> ${esc(user.email)}</p>
       <p><strong>Country:</strong> Malaysia</p>
-      <p style="margin-bottom:0;"><strong>WhatsApp:</strong> ${user.phone || '-'}</p>
+      <p style="margin-bottom:0;"><strong>WhatsApp:</strong> ${esc(user.phone || '-')}</p>
     `;
   }
 
@@ -5590,7 +5596,7 @@
       const roleBadge = String(getUserRole(u) || 'customer').toUpperCase();
       return `
         <button type="button" onclick="switchToSavedAccountByIndex(${i})" style="width:100%; display:flex; justify-content:space-between; align-items:center; gap:8px; background:var(--bg-card); border:1px solid var(--border-color); color:var(--text-primary); padding:8px 10px; border-radius:10px; font-size:0.75rem; font-weight:700; cursor:pointer; text-align:left;">
-          <span style="min-width:0; overflow:hidden; text-overflow:ellipsis;"><strong>${u.name || u.username || u.email}</strong> <span style="color:var(--text-muted); font-weight:500;">(${u.email})</span></span>
+          <span style="min-width:0; overflow:hidden; text-overflow:ellipsis;"><strong>${esc(u.name || u.username || u.email)}</strong> <span style="color:var(--text-muted); font-weight:500;">(${esc(u.email)})</span></span>
           <span style="font-size:0.62rem; font-weight:800; padding:2px 7px; border-radius:999px; background:rgba(250,204,21,0.14); color:var(--accent-gold); flex-shrink:0;">${roleBadge}</span>
         </button>
       `;
@@ -5967,7 +5973,7 @@
     });
 
     if (!filtered.length) {
-      box.innerHTML = `<div style="font-size:0.76rem; color:var(--text-muted); padding:10px; background:var(--bg-input); border-radius:10px;">${q ? `Tiada transaksi atau resit ditemui untuk "${q}".` : 'No transactions recorded yet.'}</div>`;
+      box.innerHTML = `<div style="font-size:0.76rem; color:var(--text-muted); padding:10px; background:var(--bg-input); border-radius:10px;">${q ? `Tiada transaksi atau resit ditemui untuk "${esc(q)}".` : 'No transactions recorded yet.'}</div>`;
       return;
     }
     box.innerHTML = filtered.slice(0, 50).map((t, tIdx) => {
@@ -5977,12 +5983,12 @@
       return `
       <div style="background:var(--bg-input); border:1px solid var(--border-color); border-radius:11px; padding:9px 11px;">
         <div style="display:flex; justify-content:space-between; font-weight:700; font-size:0.82rem;">
-          <span>${formatCleanProductTitle(t.app)} (${String(t.months || '').toLowerCase() === 'via login' || /robux/i.test(String(t.app || '')) ? 'Via Login' : `${t.months} Bln`})</span>
-          <span style="color:var(--accent-gold);">RM${t.total}</span>
+          <span>${esc(formatCleanProductTitle(t.app))} (${String(t.months || '').toLowerCase() === 'via login' || /robux/i.test(String(t.app || '')) ? 'Via Login' : `${esc(t.months)} Bln`})</span>
+          <span style="color:var(--accent-gold);">RM${esc(t.total)}</span>
         </div>
-        <div style="font-size:0.7rem; color:var(--text-secondary); margin-top:2px;">${recNo} • ${t.customerName || '-'} (${t.customerPhone || '-'}) • ${t.date || '-'}</div>
+        <div style="font-size:0.7rem; color:var(--text-secondary); margin-top:2px;">${esc(recNo)} • ${esc(t.customerName || '-')} (${esc(t.customerPhone || '-')}) • ${esc(t.date || '-')}</div>
         <div style="display:flex; justify-content:space-between; align-items:center; margin-top:6px; gap:6px; flex-wrap:wrap;">
-          <span style="font-size:0.66rem; font-weight:700; color:var(--accent-cyan);">${t.status || 'PAID'} • ${t.paymentMethod || 'Online Transfer'}</span>
+          <span style="font-size:0.66rem; font-weight:700; color:var(--accent-cyan);">${esc(t.status || 'PAID')} • ${esc(t.paymentMethod || 'Online Transfer')}</span>
           <div style="display:flex; gap:6px; align-items:center;">
             <button type="button" onclick="downloadGlobalTxnSSResit(${safeIdx})" style="background:rgba(250,204,21,0.14); border:1px solid rgba(250,204,21,0.45); color:var(--accent-gold); padding:3px 9px; border-radius:7px; font-size:0.68rem; font-weight:800; cursor:pointer;">⬇️ Resit</button>
             ${getUserRole() === 'owner' ? `<button type="button" onclick="deleteTransactionByIndex(${safeIdx})" style="background:rgba(239,68,68,0.14); border:1px solid rgba(239,68,68,0.45); color:#f87171; padding:3px 9px; border-radius:7px; font-size:0.68rem; font-weight:800; cursor:pointer;">🗑️ Padam</button>` : ''}
@@ -6010,8 +6016,8 @@
           return `
             <div style="background:var(--bg-input); border:1px solid var(--border-color); border-radius:11px; padding:9px 11px; display:flex; justify-content:space-between; align-items:center; gap:10px;">
               <div style="min-width:0;">
-                <div style="font-weight:800; font-size:0.8rem; color:var(--text-primary);">${u.name || u.username || u.email} <span style="color:var(--accent-cyan); font-weight:600;">@${u.username || '-'}</span></div>
-                <div style="font-size:0.7rem; color:var(--text-secondary); word-break:break-all; margin-top:2px;">${u.email}</div>
+                <div style="font-weight:800; font-size:0.8rem; color:var(--text-primary);">${esc(u.name || u.username || u.email)} <span style="color:var(--accent-cyan); font-weight:600;">@${esc(u.username || '-')}</span></div>
+                <div style="font-size:0.7rem; color:var(--text-secondary); word-break:break-all; margin-top:2px;">${esc(u.email)}</div>
               </div>
               <span style="font-size:0.62rem; font-weight:800; padding:3px 8px; border-radius:999px; background:rgba(250,204,21,0.14); color:var(--accent-gold); border:1px solid rgba(250,204,21,0.35); flex-shrink:0;">${effRole}</span>
             </div>
@@ -6027,14 +6033,11 @@
       listBox.innerHTML = `<div style="font-weight:800; color:var(--accent-cyan); margin-bottom:6px;">${isMy ? 'Admin Aktif' : 'Active Admins'} (${admins.length})</div>` +
         (admins.length ? admins.map(a => {
           const targetId = a.email || a.username || '';
-          const escapedId = String(targetId).replace(/'/g, "\\'");
-          const inviteLink = `${window.location.origin}/?admin_verify=${encodeURIComponent(targetId)}`;
-          const escapedLink = inviteLink.replace(/'/g, "\\'");
+          const escapedId = String(targetId);
           return `<div style="display:flex; justify-content:space-between; align-items:center; gap:6px; margin-bottom:5px; padding:5px 8px; border-radius:8px; background:var(--bg-input);">
-            <span style="min-width:0; overflow:hidden; text-overflow:ellipsis;">• <strong>${a.username || a.email}</strong> (${a.email})</span>
+            <span style="min-width:0; overflow:hidden; text-overflow:ellipsis;">• <strong>${esc(a.username || a.email)}</strong> (${esc(a.email)})</span>
             <div style="display:flex; gap:5px; flex-shrink:0;">
-              <button type="button" onclick="navigator.clipboard?.writeText('${escapedLink}'); showToast(currentLang==='my'?'Pautan pengaktifan Admin disalin!':'Admin activation link copied!');" style="background:rgba(56, 189, 248, 0.16); border:1px solid rgba(56, 189, 248, 0.45); color:var(--accent-cyan); padding:3px 7px; border-radius:7px; font-size:0.66rem; font-weight:800; cursor:pointer;">${isMy ? 'Salin Link' : 'Copy Link'}</button>
-              <button type="button" onclick="unverifyUserFromAdminRole('${escapedId}')" style="background:rgba(239, 68, 68, 0.16); border:1px solid rgba(239, 68, 68, 0.45); color:#f87171; padding:3px 7px; border-radius:7px; font-size:0.66rem; font-weight:800; cursor:pointer;">${isMy ? 'Batal' : 'Unverify'}</button>
+              <button type="button" onclick="unverifyUserFromAdminRole(${jsArg(escapedId)})" style="background:rgba(239, 68, 68, 0.16); border:1px solid rgba(239, 68, 68, 0.45); color:#f87171; padding:3px 7px; border-radius:7px; font-size:0.66rem; font-weight:800; cursor:pointer;">${isMy ? 'Batal' : 'Unverify'}</button>
             </div>
           </div>`;
         }).join('') : `<div>${isMy ? 'Belum ada admin disahkan.' : 'No verified admins yet.'}</div>`);
@@ -6048,10 +6051,10 @@
       jokersBox.innerHTML = `<div style="font-weight:800; color:#c4b5fd; margin-bottom:6px;">${isMy ? 'Joker Aktif' : 'Active Jokers'} (${jokers.length})</div>` +
         (jokers.length ? jokers.map(j => {
           const targetId = j.email || j.username || '';
-          const escapedId = String(targetId).replace(/'/g, "\\'");
+          const escapedId = String(targetId);
           return `<div style="display:flex; justify-content:space-between; align-items:center; gap:6px; margin-bottom:5px; padding:5px 8px; border-radius:8px; background:var(--bg-input);">
-            <span style="min-width:0; overflow:hidden; text-overflow:ellipsis;">🃏 <strong>${j.username || j.email}</strong> (${j.email})</span>
-            <button type="button" onclick="unverifyUserFromJokerRole('${escapedId}')" style="background:rgba(124, 58, 237, 0.2); border:1px solid rgba(196, 181, 253, 0.45); color:#c4b5fd; padding:3px 7px; border-radius:7px; font-size:0.66rem; font-weight:800; cursor:pointer; flex-shrink:0;">${isMy ? 'Batal Joker' : 'Unverify Joker'}</button>
+            <span style="min-width:0; overflow:hidden; text-overflow:ellipsis;">🃏 <strong>${esc(j.username || j.email)}</strong> (${esc(j.email)})</span>
+            <button type="button" onclick="unverifyUserFromJokerRole(${jsArg(escapedId)})" style="background:rgba(124, 58, 237, 0.2); border:1px solid rgba(196, 181, 253, 0.45); color:#c4b5fd; padding:3px 7px; border-radius:7px; font-size:0.66rem; font-weight:800; cursor:pointer; flex-shrink:0;">${isMy ? 'Batal Joker' : 'Unverify Joker'}</button>
           </div>`;
         }).join('') : `<div>${isMy ? 'Belum ada Joker aktif.' : 'No active Jokers yet.'}</div>`);
     }
@@ -6297,24 +6300,13 @@
   function buildRobuxLoginDetailsBlock(vars = {}) {
     const isRbx = /robux|recharge/i.test(String(vars.app || '')) || String(vars.months || '').toLowerCase() === 'via login';
     if (!isRbx) return '';
-    const u = vars.robuxUsername || '-';
-    const p = vars.robuxPassword || '-';
-    const ord = formatCleanProductTitle(vars.app || '-');
-    const bal = vars.robuxBalance || '0';
-    const c1 = vars.robuxBackup1 || '-';
-    const c2 = vars.robuxBackup2 || '-';
-    const c3 = vars.robuxBackup3 || '-';
+    // Kata laluan & backup code TIDAK lagi dikumpul — admin minta terus melalui WhatsApp.
     return [
       '',
-      `👤 USERNAME   : ${u}`,
-      `🔑 PASSWORD   : ${p}`,
-      `💰 ORDER      : ${ord}`,
-      `💎 BAKI ROBUX : ${bal}`,
-      '',
-      '🔐 BACKUP CODE:',
-      `1. ${c1}`,
-      `2. ${c2}`,
-      `3. ${c3}`
+      `👤 USERNAME   : ${vars.robuxUsername || '-'}`,
+      `💰 ORDER      : ${formatCleanProductTitle(vars.app || '-')}`,
+      `💎 BAKI ROBUX : ${vars.robuxBalance || '0'}`,
+      '🔑 LOGIN      : Admin hubungi pelanggan melalui WhatsApp'
     ].join('\n');
   }
 
@@ -6355,7 +6347,7 @@
     try {
       const res = await fetch('/api/send-telegram', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: apiHeaders({ 'Content-Type': 'application/json' }),
         body: JSON.stringify({ text, order: vars })
       });
       if (res.ok) {
@@ -6405,6 +6397,7 @@
   }
 
   function openOwnerAdminManagerModal(tab = 'catalog') {
+    if (canAccessStaffDrawerTools()) ensureAdminApiKey();
     const role = getUserRole();
     if (!['owner', 'admin', 'joker'].includes(role)) { showToast('Owner or Admin access required.'); return; }
     if ((tab === 'customers' || tab === 'verify' || tab === 'msg_templates' || tab === 'trending_resources') && !['owner', 'joker'].includes(role)) { showToast('Owner access required.'); return; }
@@ -6457,7 +6450,7 @@
     document.getElementById('ownerAdminToolsModal')?.classList.remove('open');
   }
 
-  // Live Trending Discovery (/api/trending + Verified 2026 MY Catalog)
+  // Live Trending Discovery (/api/trending — tajuk 12 bulan terkini di MY)
   let _trendingFetchedFromApi = false;
   let _showAllInlineSearch = false;
 
@@ -6517,54 +6510,27 @@
       backdrop: hit.backdrop || item.backdrop || '',
       overview: (hit.overview && hit.overview.trim()) ? hit.overview.trim() : (item.overview || ''),
       rating: (hit.rating && hit.rating !== 'N/A') ? hit.rating : (item.rating || 'N/A'),
-      year: (hit.year && /^2026$/.test(String(hit.year))) ? String(hit.year) : (item.year || ''),
+      year: (hit.year && /^\d{4}$/.test(String(hit.year))) ? String(hit.year) : (item.year || ''),
       releaseDate: hit.releaseDate || item.releaseDate || ''
     };
   }
 
-  const UNRELEASED_OR_FAKE_BLACKLIST = [
-    'dune: part three', 'dune part three', 'dune: part 3', 'dune 3', 'dune: messiah',
-    'avengers: doomsday', 'the odyssey',
-    'the hunger games: sunrise on the reaping', 'sunrise on the reaping',
-    'clayface', 'blade runner 2099', 'the remarried empress',
-    'street fighter', 'hexed', 'whalefall', 'holiday ever after',
-    'marshals', 'you can see everything', 'the rules', 'the body',
-    'fool night', 'dragon ball super: beerus', '100 days of deception',
-    'love in disguise', 'hope'
-  ];
+  // Tajuk "baharu" = dikeluarkan dalam 12 bulan terakhir (dahulu: hanya tahun 2026)
+  function getRecentWindowStartKey() {
+    const d = new Date(`${getTodaySearchDayKey()}T00:00:00Z`);
+    d.setUTCDate(d.getUTCDate() - 365);
+    return d.toISOString().slice(0, 10);
+  }
 
-  const OLD_PRE_2026_BLACKLIST = [
-    'squid game', 'stranger things', 'wednesday', 'all of us are dead',
-    'the glory', 'moving', 'a shop for killers', 'marry my husband',
-    'lovely runner', 'queen of tears', 'crash landing on you', 'goblin',
-    'vincenzo', 'sweet home', 'signal', 'hospital playlist', 'business proposal',
-    'alchemy of souls', 'itaewon class', 'bloodhounds', 'gyeongseong creature',
-    'daily dose of sunshine', 'mask girl', 'd.p.', 'twenty-five twenty-one',
-    'our beloved summer', 'flower of evil', 'vagabond', 'stranger', 'happiness',
-    'extracurricular', 'move to heaven', 'mr. sunshine', 'reply 1988',
-    'weak hero class 1', 'the mandalorian', 'andor', 'the boys', 'reacher',
-    'house of the dragon', 'the last of us', 'peacemaker', 'the white lotus',
-    'xo, kitty', 'the night agent', 'inside out', 'dune', 'the batman',
-    'extraction', 'captain america: brave new world', 'thunderbolts',
-    'daredevil: born again', 'percy jackson', 'zootopia 2', 'invincible', 'gen v'
-  ];
-
-  function isStrictlyReleased2026Item(item) {
-    if (!item || !item.title) return false;
-    const t = String(item.title || '').toLowerCase().trim();
-    if (UNRELEASED_OR_FAKE_BLACKLIST.some(bad => t.includes(bad))) return false;
-    if (OLD_PRE_2026_BLACKLIST.some(oldT => t === oldT || t.includes(oldT))) return false;
-
-    const todayStr = getTodaySearchDayKey();
+  function isRecentReleasedItem(item) {
+    if (!item || !item.title || item.isUnreleased) return false;
     const rel = String(item.releaseDate || '').trim();
     if (/^\d{4}-\d{2}-\d{2}$/.test(rel)) {
-      if (rel < '2026-01-01' || rel > todayStr) return false;
+      return rel >= getRecentWindowStartKey() && rel <= getTodaySearchDayKey();
     }
-    const yrMatch = String(item.year || rel || '').match(/\b(20\d{2})\b/);
-    const yr = yrMatch ? parseInt(yrMatch[1], 10) : NaN;
-    if (yr !== 2026) return false;
-    if (item.isUnreleased) return false;
-    return true;
+    const yr = parseInt(String(item.year || ''), 10);
+    const cur = new Date().getFullYear();
+    return yr === cur || yr === cur - 1;
   }
 
   function hasValidPosterImage(item) {
@@ -6582,7 +6548,7 @@
   }
 
   function isItemValidForCategory(item, catKey) {
-    if (!isStrictlyReleased2026Item(item)) return false;
+    if (!isRecentReleasedItem(item)) return false;
     const mType = String(item.mediaType || '').toUpperCase();
 
     if (catKey === 'tv_my' || catKey === 'series' || catKey === 'rewatched') {
@@ -6675,7 +6641,7 @@
       list = appObj.all || [];
     }
 
-    // Strictly keep ONLY items that genuinely belong to `appId`, are released in 2026, match `catKey`, and have a real poster image!
+    // Strictly keep ONLY items that genuinely belong to `appId`, are released in the last 12 months, match `catKey`, and have a real poster image!
     const seenTitles = new Set();
     const cleanList = [];
     for (const rawIt of list) {
@@ -6756,10 +6722,10 @@
     const list = getAppItems(activeAppSubFilter, activeDiscoveryCat);
     if (!list || !list.length) {
       const msg = !_trendingFetchedFromApi
-        ? (currentLang === 'my' ? 'Memuatkan senarai terkini 2026 dari pelayan...' : 'Loading verified 2026 catalog from server...')
+        ? (currentLang === 'my' ? 'Memuatkan senarai terkini dari pelayan...' : 'Loading the latest catalog from server...')
         : (currentLang === 'my'
-            ? `Tiada tajuk 2026 yang sudah release ditemui untuk kategori ini di ${appLabels[activeAppSubFilter] || 'platform ini'} Malaysia.`
-            : `No released 2026 titles found for this category on ${appLabels[activeAppSubFilter] || 'this platform'} in Malaysia.`);
+            ? `Tiada tajuk baharu yang sudah release ditemui untuk kategori ini di ${appLabels[activeAppSubFilter] || 'platform ini'} Malaysia.`
+            : `No recently released titles found for this category on ${appLabels[activeAppSubFilter] || 'this platform'} in Malaysia.`);
       body.innerHTML = `<div style="text-align:center; padding:26px 16px; color:var(--text-muted); font-size:0.82rem; background:var(--bg-card); border:1px solid var(--border-color); border-radius:14px;">${msg}</div>`;
       return;
     }
@@ -6767,18 +6733,18 @@
       const prod = products.find(p => p.id === item.platformId) || products[0];
       const priceVal = prod ? Number(prod.price) : Number(item.price || 10);
       return `
-        <div class="discovery-row-card" style="display:flex; gap:12px; align-items:center; background:var(--bg-card); border:1px solid var(--border-color); border-radius:14px; padding:10px 12px; cursor:pointer;" onclick="openShowDetailByIndex('${activeAppSubFilter}', '${activeDiscoveryCat}', ${idx});">
+        <div class="discovery-row-card" style="display:flex; gap:12px; align-items:center; background:var(--bg-card); border:1px solid var(--border-color); border-radius:14px; padding:10px 12px; cursor:pointer;" onclick="openShowDetailByIndex(${jsArg(activeAppSubFilter)}, ${jsArg(activeDiscoveryCat)}, ${idx});">
           <div style="font-weight:800; font-size:0.9rem; color:var(--accent-gold); min-width:26px; text-align:center;">#${idx + 1}</div>
           ${renderPosterOrFallback(item)}
           <div style="flex:1; min-width:0;">
             <div style="display:flex; align-items:center; gap:6px; margin-bottom:3px; flex-wrap:wrap;">
-              <span class="platform-badge" style="font-size:0.6rem; padding:2px 7px;">${item.platformLabel || prod.name}</span>
-              <span style="font-size:0.64rem; color:var(--accent-cyan); font-weight:700;">${item.mediaType || 'SHOW'} • ${item.year || '2026'}</span>
-              <span style="font-size:0.68rem; color:var(--accent-gold); font-weight:700;">★ ${item.rating || 'N/A'}</span>
+              <span class="platform-badge" style="font-size:0.6rem; padding:2px 7px;">${esc(item.platformLabel || prod.name)}</span>
+              <span style="font-size:0.64rem; color:var(--accent-cyan); font-weight:700;">${esc(item.mediaType || 'SHOW')} • ${esc(item.year || '-')}</span>
+              <span style="font-size:0.68rem; color:var(--accent-gold); font-weight:700;">★ ${esc(item.rating || 'N/A')}</span>
             </div>
-            <div style="font-weight:700; font-size:0.9rem; color:var(--text-primary); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${item.title}</div>
-            <div style="font-size:0.73rem; color:var(--text-secondary); display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; margin-top:2px;">${item.overview || ''}</div>
-            <button type="button" class="discovery-quick-order" onclick="event.stopPropagation(); closeTrendingModal(); openCheckout('${item.platformId || prod.id}');">Order ${item.platformLabel || prod.name} • RM${priceVal.toFixed(2)} ✓</button>
+            <div style="font-weight:700; font-size:0.9rem; color:var(--text-primary); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${esc(item.title)}</div>
+            <div style="font-size:0.73rem; color:var(--text-secondary); display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; margin-top:2px;">${esc(item.overview || '')}</div>
+            <button type="button" class="discovery-quick-order" onclick="event.stopPropagation(); closeTrendingModal(); openCheckout(${jsArg(item.platformId || prod.id)});">Order ${esc(item.platformLabel || prod.name)} • RM${priceVal.toFixed(2)} ✓</button>
           </div>
         </div>
       `;
@@ -6812,19 +6778,19 @@
       const yPos = 140 + i * 34;
       const fSize = i === 0 ? 24 : 18;
       const fillCol = i === 0 ? '#facc15' : '#f8fafc';
-      return `<text x="50%" y="${yPos}" text-anchor="middle" fill="${fillCol}" font-family="Arial, sans-serif" font-weight="800" font-size="${fSize}">${ln.slice(0, 18)}</text>`;
+      return `<text x="50%" y="${yPos}" text-anchor="middle" fill="${fillCol}" font-family="Arial, sans-serif" font-weight="800" font-size="${fSize}">${esc(ln.slice(0, 18))}</text>`;
     }).join('');
     const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="240" height="360" viewBox="0 0 240 360"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#991b1b"/><stop offset="55%" stop-color="#1e1b4b"/><stop offset="100%" stop-color="#090d16"/></linearGradient></defs><rect width="240" height="360" rx="20" fill="url(#g)"/><rect x="14" y="14" width="212" height="332" rx="14" fill="none" stroke="rgba(250,204,21,0.35)" stroke-width="2"/><text x="50%" y="78" text-anchor="middle" fill="#38bdf8" font-family="Arial, sans-serif" font-weight="700" font-size="13" letter-spacing="3">SPYSTORE</text>${tspans}<text x="50%" y="315" text-anchor="middle" fill="#94a3b8" font-family="Arial, sans-serif" font-weight="700" font-size="12" letter-spacing="2">STREAMING</text></svg>`;
     return `data:image/svg+xml;charset=UTF-8,${encodeURIComponent(svg)}`;
   }
 
   function renderPosterCardWithImage(item, wPx = 62, hPx = 92) {
-    const safeAlt = String(item?.title || 'Poster').replace(/"/g, '&quot;');
+    const safeAlt = String(item?.title || 'Poster');
     const inlineFallback = buildInlinePosterDataUri(item?.title || 'Poster');
     const posterUrl = String(item?.poster || '').trim();
     const isValidRemote = posterUrl && /^https?:\/\//i.test(posterUrl);
     const srcToUse = isValidRemote ? posterUrl : inlineFallback;
-    return `<img src="${srcToUse}" alt="${safeAlt}" loading="eager" decoding="async" style="width:${wPx}px; height:${hPx}px; object-fit:cover; border-radius:10px; flex-shrink:0; border:1px solid rgba(255,255,255,0.16); background:#0f172a; box-shadow:0 6px 16px rgba(0,0,0,0.38);" onerror="if(this.dataset.fb !== '1'){ this.dataset.fb='1'; this.src='${inlineFallback.replace(/'/g, "\'")}'; }" />`;
+    return `<img src="${esc(srcToUse)}" alt="${esc(safeAlt)}" loading="eager" decoding="async" style="width:${wPx}px; height:${hPx}px; object-fit:cover; border-radius:10px; flex-shrink:0; border:1px solid rgba(255,255,255,0.16); background:#0f172a; box-shadow:0 6px 16px rgba(0,0,0,0.38);" onerror="if(this.dataset.fb !== '1'){ this.dataset.fb='1'; this.src='${inlineFallback.replace(/'/g, "\'")}'; }" />`;
   }
 
   function renderPosterOrFallback(item) {
@@ -6854,9 +6820,9 @@
     const badgeTxt = prod ? prod.badge : plat.label.slice(0, 2).toUpperCase();
     return `
       <span style="display:inline-flex; align-items:center; gap:6px; background:var(--bg-input); border:1px solid var(--border-color); padding:6px 10px; border-radius:10px; font-size:0.74rem; font-weight:700; color:var(--text-primary);">
-        <img src="${logoSrc}" alt="${plat.label}" style="width:18px; height:18px; border-radius:5px; object-fit:cover; display:inline-block;" onerror="this.style.display='none'; this.nextElementSibling.style.display='inline';" />
-        <span style="display:none; font-size:0.65rem; font-weight:800; color:var(--accent-gold);">${badgeTxt}</span>
-        <span>${plat.label}</span>
+        <img src="${esc(logoSrc)}" alt="${esc(plat.label)}" style="width:18px; height:18px; border-radius:5px; object-fit:cover; display:inline-block;" onerror="this.style.display='none'; this.nextElementSibling.style.display='inline';" />
+        <span style="display:none; font-size:0.65rem; font-weight:800; color:var(--accent-gold);">${esc(badgeTxt)}</span>
+        <span>${esc(plat.label)}</span>
       </span>
     `;
   }
@@ -6868,9 +6834,9 @@
     const bgCol = prod ? prod.bg : '#18181b';
     const fgCol = prod ? prod.color : '#ef4444';
     return `
-      <span title="${plat.label}" style="display:inline-flex; align-items:center; justify-content:center; width:24px; height:24px; border-radius:6px; background:${bgCol}; color:${fgCol}; overflow:hidden; flex-shrink:0; border:1px solid var(--border-color);">
-        <img src="${logoSrc}" alt="${plat.label}" style="width:100%; height:100%; object-fit:cover; display:block;" onerror="this.style.display='none'; this.nextElementSibling.style.display='inline';" />
-        <span style="display:none; font-size:0.65rem; font-weight:800;">${badgeTxt}</span>
+      <span title="${esc(plat.label)}" style="display:inline-flex; align-items:center; justify-content:center; width:24px; height:24px; border-radius:6px; background:${bgCol}; color:${fgCol}; overflow:hidden; flex-shrink:0; border:1px solid var(--border-color);">
+        <img src="${esc(logoSrc)}" alt="${esc(plat.label)}" style="width:100%; height:100%; object-fit:cover; display:block;" onerror="this.style.display='none'; this.nextElementSibling.style.display='inline';" />
+        <span style="display:none; font-size:0.65rem; font-weight:800;">${esc(badgeTxt)}</span>
       </span>
     `;
   }
@@ -6893,8 +6859,8 @@
       ? item.overview.trim()
       : `${item.title} (${yearStr}) — ${statusObj.detailText}.`;
     const extraInfoLine = [
-      item.runtime ? `${item.runtime} min` : '',
-      Array.isArray(item.genres) && item.genres.length ? item.genres.slice(0, 3).join(', ') : ''
+      item.runtime ? `${esc(item.runtime)} min` : '',
+      Array.isArray(item.genres) && item.genres.length ? esc(item.genres.slice(0, 3).join(', ')) : ''
     ].filter(Boolean).join(' • ');
 
     const platformBoxContent = isAvailable
@@ -6904,33 +6870,33 @@
     const actionBtnHtml = (isAvailable && plats.length > 0)
       ? plats.map(pl => {
           const pMatch = products.find(p => p.id === pl.id) || products[0];
-          return `<button type="button" class="primary-submit" style="flex:1; min-width:140px; margin-top:0;" onclick="closeShowDetailModal(); closeTrendingModal(); openCheckout('${pMatch.id}');">Continue to ${pl.label} →</button>`;
+          return `<button type="button" class="primary-submit" style="flex:1; min-width:140px; margin-top:0;" onclick="closeShowDetailModal(); closeTrendingModal(); openCheckout(${jsArg(pMatch.id)});">Continue to ${esc(pl.label)} →</button>`;
         }).join('')
       : `<div style="width:100%; text-align:center; padding:10px 12px; border-radius:10px; background:var(--bg-input); border:1px solid var(--border-color); color:var(--accent-gold); font-size:0.78rem; font-weight:700;">${statusObj.badgeText}</div>`;
 
     body.innerHTML = `
       <div class="spec-hero">
-        <div onclick="openPosterZoomModal('${String(item.poster || item.backdrop || '').replace(/'/g, "\'")}', '${String(item.title || 'Poster').replace(/'/g, "\'")}');" style="cursor:${item.poster ? 'zoom-in' : 'default'}; flex-shrink:0;" title="${item.poster ? 'Tap to enlarge poster' : ''}">
+        <div onclick="openPosterZoomModal(${jsArg(item.poster || item.backdrop || '')}, ${jsArg(item.title || 'Poster')});" style="cursor:${esc(item.poster ? 'zoom-in' : 'default')}; flex-shrink:0;" title="${esc(item.poster ? 'Tap to enlarge poster' : '')}">
           ${renderPosterCardWithImage(item, 92, 136)}
         </div>
         <div style="flex:1; min-width:0;">
-          <div class="spec-title">${item.title}</div>
-          <div style="font-size:0.74rem; color:var(--accent-cyan); font-weight:700;">${mediaTypeStr} • ${yearStr}</div>
+          <div class="spec-title">${esc(item.title)}</div>
+          <div style="font-size:0.74rem; color:var(--accent-cyan); font-weight:700;">${esc(mediaTypeStr)} • ${esc(yearStr)}</div>
         </div>
       </div>
 
       <div class="spec-meta-grid">
         <div class="spec-box">
           <div class="spec-label">FORMAT / TYPE</div>
-          <div class="spec-val">${mediaTypeStr}</div>
+          <div class="spec-val">${esc(mediaTypeStr)}</div>
         </div>
         <div class="spec-box">
           <div class="spec-label">RELEASE YEAR</div>
-          <div class="spec-val">${yearStr}</div>
+          <div class="spec-val">${esc(yearStr)}</div>
         </div>
         <div class="spec-box">
           <div class="spec-label">IMDb RATING</div>
-          <div class="spec-val" style="color:var(--accent-gold);">${ratingVal}</div>
+          <div class="spec-val" style="color:var(--accent-gold);">${esc(ratingVal)}</div>
         </div>
         <div class="spec-box">
           <div class="spec-label">PLATFORM / ACCESS</div>
@@ -6943,7 +6909,7 @@
           <span class="spec-label" style="margin-bottom:0;">SHORT SYNOPSIS</span>
           ${extraInfoLine ? `<span style="font-size:0.68rem; color:var(--accent-cyan); font-weight:700;">${extraInfoLine}</span>` : ''}
         </div>
-        <div style="font-size:0.83rem; line-height:1.52; color:var(--text-primary);">${synopsisText}</div>
+        <div style="font-size:0.83rem; line-height:1.52; color:var(--text-primary);">${esc(synopsisText)}</div>
       </div>
 
       <div class="spec-actions">
@@ -6969,22 +6935,22 @@
       const bgImgUrl = String(item.backdrop || item.poster || '').trim();
       const validBg = bgImgUrl && /^https?:\/\//i.test(bgImgUrl);
       const bgStyle = validBg
-        ? `background-image: linear-gradient(90deg, rgba(7,10,16,0.92) 0%, rgba(7,10,16,0.74) 48%, rgba(7,10,16,0.28) 100%), url('${bgImgUrl}'); background-size: cover; background-position: center 22%;`
+        ? `background-image: linear-gradient(90deg, rgba(7,10,16,0.92) 0%, rgba(7,10,16,0.74) 48%, rgba(7,10,16,0.28) 100%), url('${esc(bgImgUrl)}'); background-size: cover; background-position: center 22%;`
         : `background: ${theme.grad};`;
       const defaultCat = String(item.mediaType || '').toUpperCase() === 'MOVIE' ? 'movie_my' : 'tv_my';
       return `
-        <section class="hero-slide trending-slide" style="${bgStyle} cursor:pointer;" onclick="openTrendingModal('${defaultCat}', '${item.platformId}')">
+        <section class="hero-slide trending-slide" style="${bgStyle} cursor:pointer;" onclick="openTrendingModal(${jsArg(defaultCat)}, ${jsArg(item.platformId)})">
           <div style="display:flex; flex-direction:column; justify-content:space-between; width:100%; height:100%;">
             <div style="max-width:78%;">
               <div class="trending-meta">
-                <span class="hero-pill">🔥 #${idx + 1} TRENDING 2026</span>
-                <span class="platform-badge">${item.platformLabel || prod.name}</span>
+                <span class="hero-pill">🔥 #${idx + 1} TRENDING</span>
+                <span class="platform-badge">${esc(item.platformLabel || prod.name)}</span>
               </div>
-              <h1 style="width:100%; max-width:100%;">${item.title}</h1>
-              <p style="width:100%; max-width:100%;">${item.overview || ''}</p>
+              <h1 style="width:100%; max-width:100%;">${esc(item.title)}</h1>
+              <p style="width:100%; max-width:100%;">${esc(item.overview || '')}</p>
             </div>
             <div>
-              <button type="button" class="hero-cta-btn" onclick="event.stopPropagation(); openCheckout('${prod.id}')">▶ ${item.platformLabel || prod.name} • RM${priceVal.toFixed(2)} →</button>
+              <button type="button" class="hero-cta-btn" onclick="event.stopPropagation(); openCheckout(${jsArg(prod.id)})">▶ ${esc(item.platformLabel || prod.name)} • RM${priceVal.toFixed(2)} →</button>
             </div>
           </div>
         </section>
@@ -7019,7 +6985,7 @@
     const nextDt = new Date(nextMs);
     const hh = String(nextDt.getHours()).padStart(2, '0');
     const mm = String(nextDt.getMinutes()).padStart(2, '0');
-    return `2026 Verified • Next sync ${hh}:${mm}`;
+    return `Live • Next sync ${hh}:${mm}`;
   }
 
   function updateTrending12hSubLabel(fetchedAtMs) {
@@ -7080,7 +7046,7 @@
     localStorage.removeItem(MEDIA_META_CACHE_KEY);
     _trendingFetchedFromApi = false;
     loadTrendingHero(true);
-    showToast('🔄 Senarai Trending 2026 & poster disegarkan dari sumber live!');
+    showToast('🔄 Senarai Trending & poster disegarkan dari sumber live!');
   }
 
   function sanitizeApiPayload(rawData) {
@@ -7131,7 +7097,7 @@
     const seenHero = new Set();
     clean.items = heroCandidates
       .filter(it => {
-        if (!isStrictlyReleased2026Item(it) || !hasValidPosterImage(it)) return false;
+        if (!isRecentReleasedItem(it) || !hasValidPosterImage(it)) return false;
         const k = normalizeSearchText(it.title);
         if (!k || seenHero.has(k)) return false;
         seenHero.add(k);
@@ -7169,76 +7135,9 @@
     }
 
     try {
-      const multiSources = await Promise.all([
-        fetch(`/api/trending?t=${Date.now()}`, { cache: 'no-store' }).then(r => r.ok ? r.json() : null).catch(() => null),
-        ...['Spider-Man', 'The Boys', 'Reacher', 'Daredevil', 'Wednesday', 'Stranger Things'].map(qTerm =>
-          fetch(`/api/search-title?q=${encodeURIComponent(qTerm)}&region=MY`, { cache: 'no-store' })
-            .then(r => r.ok ? r.json() : null)
-            .catch(() => null)
-        )
-      ]);
-
-      const primaryTrending = multiSources[0];
-      const searchSlices = multiSources.slice(1);
+      // Satu panggilan sahaja (dahulu + 6 carian tambahan dengan data rekaan setiap kali laman dibuka)
+      const primaryTrending = await fetch('/api/trending').then(r => r.ok ? r.json() : null).catch(() => null);
       const mergedData = primaryTrending && primaryTrending.byApp ? primaryTrending : buildEmptyTrendingStructure();
-
-      // Merge verified 2026 items from search-title multi-query sources into matching platform & category buckets
-      searchSlices.forEach(sData => {
-        const sItems = Array.isArray(sData?.items) ? sData.items : [];
-        sItems.forEach(it => {
-          const apps = Array.isArray(it.availableApps) ? it.availableApps : [];
-          if (!apps.length || !it.poster) return;
-          const rel = String(it.releaseDate || '');
-          const yr = String(it.year || (rel ? rel.slice(0, 4) : ''));
-          if (yr !== '2026') return;
-          if (rel && rel > getTodaySearchDayKey()) return;
-
-          apps.forEach(ap => {
-            const appId = ap.id;
-            if (!mergedData.byApp[appId]) return;
-            const normObj = {
-              id: it.id,
-              title: it.title,
-              year: '2026',
-              releaseDate: rel,
-              mediaType: it.mediaType || 'MOVIE',
-              platformId: appId,
-              platformLabel: mergedData.byApp[appId].label,
-              platforms: [{ id: appId, label: mergedData.byApp[appId].label }],
-              price: mergedData.byApp[appId].price,
-              rating: it.rating || '8.0',
-              popularity: 85,
-              dailySearchScore: 85,
-              day: getTodaySearchDayKey(),
-              isNew: true,
-              isKdrama: false,
-              isRewatched: (it.mediaType || '').toUpperCase() === 'SERIES',
-              isOnlyOn: apps.length === 1,
-              overview: it.overview || '',
-              poster: it.poster || '',
-              backdrop: it.backdrop || ''
-            };
-            if (!isStrictlyReleased2026Item(normObj)) return;
-            const bucket = mergedData.byApp[appId];
-            const addUnique = (arr) => {
-              if (!Array.isArray(arr)) return;
-              if (!arr.some(x => normalizeSearchText(x.title) === normalizeSearchText(normObj.title))) {
-                arr.push(normObj);
-              }
-            };
-            addUnique(bucket.all);
-            addUnique(bucket.newReleases);
-            if (normObj.mediaType === 'MOVIE') {
-              addUnique(bucket.movies);
-              addUnique(bucket.popcorn);
-            } else {
-              addUnique(bucket.series);
-              addUnique(bucket.rewatched);
-            }
-            if (normObj.isOnlyOn) addUnique(bucket.onlyOn);
-          });
-        });
-      });
 
       const sanitized = sanitizeApiPayload(mergedData);
       _trendingFetchedFromApi = true;
@@ -7290,69 +7189,13 @@
     const yearNum = parseInt(String(item?.year || ''), 10);
     const plats = getItemPlatforms(item);
 
-    const isAllowedUpcoming = t.includes('avengers: doomsday') || /spider-?man:\s*brand\s*new\s*day/.test(t);
-
-    const isOldSpiderSeries = /spider-?man/i.test(t) && !isNaN(yearNum) && yearNum < 2000;
-    const isNonExistent = !isAllowedUpcoming && (isOldSpiderSeries ||
-      t.includes('elemental heroes') ||
-      t.includes('sinopsis ') ||
-      t.includes('synopsis ') ||
-      t.includes('evil spiderman') ||
-      t.includes('the spiderman') ||
-      t.includes('generations: the evolution of spider-man') ||
-      t.includes('daredevil vs. spider-man') ||
-      t.includes('daredevil vs spider-man') ||
-      t.includes('the spider-man story') ||
-      t.includes('superman, spider-man or batman') ||
-      t.includes('icons unearthed: spider') ||
-      t.includes('man-spider') ||
-      t.includes('italian spiderman') ||
-      t.includes('japanese spiderman') ||
-      t.includes('neukölln spiderman') ||
-      t.includes('neukolln spiderman') ||
-      t.includes('spiderman ultimate') ||
-      t.includes('spiderman graveyard') ||
-      t.includes('all roads lead to no way home') ||
-      t.includes('venom saga') ||
-      t.includes('fan film') ||
-      t.includes('fan-made') ||
-      t.includes('fanmade') ||
-      t.includes('parody') ||
-      t.includes('cancelled') ||
-      t.includes('canceled') ||
-      t.includes('making of') ||
-      t.includes('making the') ||
-      t.includes('premiere special') ||
-      t.includes('rite of passage') ||
-      t.includes('behind the scenes') ||
-      t.includes('behind-the-scenes') ||
-      t.includes('featurette') ||
-      t.includes('deleted scenes') ||
-      t.includes('gag reel') ||
-      t.includes('bloopers') ||
-      t.includes('recap') ||
-      t.includes('episodes ') ||
-      t.includes('episode ') ||
-      t.includes('compilation') ||
-      t.includes('spiderman tech') ||
-      t.includes('spider-man tech') ||
-      t.includes('secret wars') ||
-      t.includes('vs doc ock') ||
-      t.includes('vs. doc ock') ||
-      t.includes('ultimate villain showdown') ||
-      t.includes('dragons challenge') ||
-      t.includes('dragons challenge') ||
-      t.includes('strikes back') ||
-      t.includes('low budget') ||
-      t.includes('untitled ')
-    );
-
+    const NON_TITLE_PATTERNS = ['fan film', 'fan-made', 'fanmade', 'parody', 'making of', 'behind the scenes', 'behind-the-scenes', 'featurette', 'deleted scenes', 'gag reel', 'bloopers', 'premiere special'];
+    const isNonExistent = NON_TITLE_PATTERNS.some(pat => t.includes(pat));
+    const relStr = String(item?.releaseDate || '');
     const isUnreleased =
       Boolean(item?.isUnreleased) ||
-      /dune:\s*part\s*(three|3)|dune\s*part\s*three|dune:\s*messiah/i.test(t) ||
-      (!isNaN(yearNum) && yearNum > 2026) ||
-      t.includes('movie 3') ||
-      t.includes("gur'latan");
+      (/^\d{4}-\d{2}-\d{2}$/.test(relStr) && relStr > getTodaySearchDayKey()) ||
+      (!isNaN(yearNum) && yearNum > new Date().getFullYear());
 
     if (isNonExistent) {
       return {
@@ -7413,9 +7256,6 @@
     const qLower = String(rawQuery || '').toLowerCase().trim();
     const qCompact = qLower.replace(/[^a-z0-9]/g, '');
     if (!qCompact) return false;
-    if (qCompact === 'spiderman' || qCompact === 'spider') {
-      return tCompact.includes('spiderman') || tCompact.includes('spider');
-    }
     const tokens = qLower.replace(/[^a-z0-9]+/g, ' ').trim().split(/\s+/).filter(Boolean);
     if (tokens.length > 1) {
       return tokens.every(tok => tCompact.includes(tok.replace(/[^a-z0-9]/g, '')) || titleStr.includes(tok));
@@ -7456,41 +7296,26 @@
         .map(it => {
           const apps = Array.isArray(it.availableApps) && it.availableApps.length ? it.availableApps : [];
           const plats = apps.map(a => ({ id: a.id, label: a.shortLabel || a.label || a.id }));
-          const yearNum = parseInt(String(it.year || ''), 10);
-          const titleL = String(it.title || '').toLowerCase();
-          const isBrandNewDay = /spider-?man:\s*brand\s*new\s*day/i.test(titleL);
-          const officialSpiderMovieRx = /^(spider-?man|spider-?man\s*2|spider-?man\s*3|the\s+amazing\s+spider-?man|the\s+amazing\s+spider-?man\s*2|spider-?man:\s*homecoming|spider-?man:\s*far\s+from\s+home|spider-?man:\s*no\s+way\s+home|spider-?man:\s*into\s+the\s+spider-?verse|spider-?man:\s*across\s+the\s+spider-?verse)$/i;
-          const isMovieType = String(it.mediaType || '').toUpperCase() === 'MOVIE';
-          let finalPlats = [...plats];
-          if (isBrandNewDay) {
-            finalPlats = [{ id: 'netflix', label: 'Netflix' }];
-          } else if (isMovieType && officialSpiderMovieRx.test(titleL)) {
-            finalPlats = [{ id: 'netflix', label: 'Netflix' }, { id: 'disney', label: 'Disney+' }];
-          }
-          const isUnreleased = !isBrandNewDay && ((!isNaN(yearNum) && yearNum > 2026) || titleL.includes('movie 3') || titleL.includes("gur'latan"));
+          // Ketersediaan platform diambil terus daripada TMDB (tiada pengecualian tajuk khas)
+          const releaseDate = String(it.releaseDate || '');
+          const isUnreleased = Boolean(releaseDate) && releaseDate > getTodaySearchDayKey();
           const mappedObj = {
             id: it.id,
             title: it.title,
             year: it.year || '-',
+            releaseDate,
             mediaType: it.mediaType || 'SHOW',
-            rating: isBrandNewDay ? '8.2' : (it.rating || 'N/A'),
-            overview: /spider-?man:\s*brand\s*new\s*day/i.test(String(it.title || ''))
-              ? 'A forgotten Peter Parker lives alone as a full-time Spider-Man until mounting pressure triggers a dangerous change and a powerful new enemy emerges.'
-              : (it.overview || ''),
+            rating: it.rating || 'N/A',
+            overview: it.overview || '',
             runtime: it.runtime || null,
             genres: Array.isArray(it.genres) ? it.genres : [],
             poster: it.poster || '',
             backdrop: it.backdrop || '',
             isUnreleased,
-            platformId: finalPlats[0]?.id || '',
-            platformLabel: finalPlats.map(a => a.label).join(', '),
-            platforms: isUnreleased ? [] : finalPlats
+            platformId: isUnreleased ? '' : (plats[0]?.id || ''),
+            platformLabel: isUnreleased ? '' : plats.map(a => a.label).join(', '),
+            platforms: isUnreleased ? [] : plats
           };
-          if (/insidious:\s*out\s*of\s*the\s*further/i.test(mappedObj.title)) {
-            mappedObj.platforms = [];
-            mappedObj.platformId = '';
-            mappedObj.platformLabel = '';
-          }
           saveMediaMetaEntry(mappedObj.title, mappedObj);
           return mappedObj;
         });
@@ -7519,22 +7344,6 @@
       });
 
       const outArr = Array.from(byTitleMap.values());
-      if (/spider/i.test(cleanQ)) {
-        const rankSp = (it) => {
-          const t = String(it?.title || '').toLowerCase();
-          if (/spider-?man:\s*brand\s*new\s*day/i.test(t)) return 100;
-          if (/^the amazing spider-?man$/i.test(t)) return 95;
-          if (/^the amazing spider-?man 2$/i.test(t)) return 90;
-          if (/spider-?man:\s*no\s*way\s*home/i.test(t)) return 85;
-          if (/spider-?man:\s*homecoming/i.test(t)) return 80;
-          if (/spider-?man:\s*far\s*from\s*home/i.test(t)) return 75;
-          if (/spider-?verse/i.test(t)) return 70;
-          if (/^spider-?man$/i.test(t)) return 65;
-          if (/spider-?man|amazing spider-?man/i.test(t)) return 40;
-          return 0;
-        };
-        outArr.sort((a, b) => rankSp(b) - rankSp(a));
-      }
       return outArr;
     } catch (e) {
       if (e && e.name === 'AbortError') return _currentSearchMatches || localMatches;
@@ -7573,7 +7382,7 @@
       ? plats.map(pl => {
           const pObj = products.find(x => x.id === pl.id) || products[0];
           const closeCall = closeModalBeforeCheckout ? 'closeShowSearchModal(); ' : '';
-          return `<button type="button" onclick="event.stopPropagation(); ${closeCall}openCheckout('${pObj.id}')" style="background:rgba(250,204,21,0.14); border:1px solid rgba(250,204,21,0.5); color:var(--accent-gold); padding:4px 10px; border-radius:999px; font-size:0.69rem; font-weight:800; cursor:pointer; display:inline-flex; align-items:center; gap:4px;">${pl.label} ✓</button>`;
+          return `<button type="button" onclick="event.stopPropagation(); ${closeCall}openCheckout(${jsArg(pObj.id)})" style="background:rgba(250,204,21,0.14); border:1px solid rgba(250,204,21,0.5); color:var(--accent-gold); padding:4px 10px; border-radius:999px; font-size:0.69rem; font-weight:800; cursor:pointer; display:inline-flex; align-items:center; gap:4px;">${esc(pl.label)} ✓</button>`;
         }).join('')
       : `<span style="background:rgba(148,163,184,0.12); border:1px solid var(--border-color); color:var(--text-secondary); padding:3px 9px; border-radius:999px; font-size:0.67rem; font-weight:700;">${stObj.badgeText}</span>`;
 
@@ -7602,13 +7411,13 @@
 
     box.innerHTML = `
       <div style="display:flex; justify-content:space-between; align-items:center; padding-bottom:8px; margin-bottom:10px; border-bottom:1px solid var(--border-color);">
-        <span style="font-size:0.78rem; font-weight:800; color:var(--accent-gold);">🎬 ${currentLang === 'my' ? 'Hasil Carian' : 'Search Results'}: "${q}" (${matches.length})</span>
+        <span style="font-size:0.78rem; font-weight:800; color:var(--accent-gold);">🎬 ${currentLang === 'my' ? 'Hasil Carian' : 'Search Results'}: "${esc(q)}" (${matches.length})</span>
         <button type="button" onclick="document.getElementById('inlineShowResultsBox').style.display='none';" style="background:var(--bg-input); border:1px solid var(--border-color); border-radius:8px; color:var(--text-secondary); font-size:0.82rem; font-weight:700; cursor:pointer; padding:3px 8px;">✕</button>
       </div>
       <div style="display:flex; flex-direction:column; gap:8px;">
         ${visibleList.length
           ? visibleList.map(m => renderShowResultCardHtml(m, matches.indexOf(m), false)).join('')
-          : `<div style="font-size:0.78rem; color:var(--text-muted); padding:8px 2px;">${currentLang === 'my' ? `Tiada cerita atau movie ditemui untuk "${q}".` : `No matching movie or show found for "${q}".`}</div>`}
+          : `<div style="font-size:0.78rem; color:var(--text-muted); padding:8px 2px;">${currentLang === 'my' ? `Tiada cerita atau movie ditemui untuk "${esc(q)}".` : `No matching movie or show found for "${esc(q)}".`}</div>`}
       </div>
       ${hasMore ? `
         <button type="button" onclick="toggleInlineSearchExpand()" style="width:100%; margin-top:10px; background:var(--bg-input); border:1px solid var(--border-strong); color:var(--accent-cyan); padding:9px 12px; border-radius:11px; font-size:0.78rem; font-weight:800; cursor:pointer;">
@@ -7628,7 +7437,7 @@
     _currentSearchQuery = q;
     _showAllInlineSearch = false;
     box.style.display = 'block';
-    box.innerHTML = `<div style="font-size:0.76rem; color:var(--accent-cyan); font-weight:700;">🔍 Searching "${q}"...</div>`;
+    box.innerHTML = `<div style="font-size:0.76rem; color:var(--accent-cyan); font-weight:700;">🔍 Searching "${esc(q)}"...</div>`;
 
     const matches = await queryShowsLiveAndLocal(q);
     _currentSearchMatches = matches;
@@ -7660,13 +7469,13 @@
     const q = inp.value.trim();
     if (!q) { box.innerHTML = `<div style="font-size:0.76rem; color:var(--text-muted);">Type a movie or show title to check availability.</div>`; return; }
 
-    box.innerHTML = `<div style="font-size:0.78rem; color:var(--accent-cyan); font-weight:700;">🔍 Searching "${q}"...</div>`;
+    box.innerHTML = `<div style="font-size:0.78rem; color:var(--accent-cyan); font-weight:700;">🔍 Searching "${esc(q)}"...</div>`;
     const matches = await queryShowsLiveAndLocal(q);
     window._lastSearchedShows = matches;
 
     box.innerHTML = matches.length
       ? matches.map((m, idx) => renderShowResultCardHtml(m, idx, true)).join('')
-      : `<div style="font-size:0.78rem; color:var(--text-muted);">No matching movie or show found for "${q}".</div>`;
+      : `<div style="font-size:0.78rem; color:var(--text-muted);">No matching movie or show found for "${esc(q)}".</div>`;
   }
 
   function copyReceiptSummary() {
@@ -7675,115 +7484,6 @@
       showToast('Order summary copied!');
     }
   }
-
-  (async function checkPaymentReturn() {
-    const params = new URLSearchParams(window.location.search);
-    const bpPaid = params.get('billplz[paid]');
-    const bpId = params.get('billplz[id]');
-    const statusId = params.get('status_id') || (bpPaid === 'true' ? '1' : '');
-    const ref = params.get('ref') || params.get('order_id') || bpId || '';
-    const billCode = params.get('billcode') || bpId || '-';
-    const isPaidReturn = statusId === '1' || bpPaid === 'true' || params.get('paid') === 'true';
-    let pending = {};
-    try { pending = JSON.parse(localStorage.getItem('spystore_pending_order') || '{}'); } catch (e) {}
-    const effectiveOrderId = normalizeOrderId(ref || pending.receiptNo || pending.ref || billCode);
-    if (isPaidReturn && (ref || billCode !== '-' || pending.appName)) {
-      const appName = params.get('app') || pending.appName || 'Subscription';
-      const months = params.get('mo') || pending.months || '1';
-      const custName = params.get('name') || pending.customerName || '-';
-      const custPhone = pending.customerPhone || '-';
-      const custDevice = pending.customerDevice || '-';
-      const totalPaid = pending.totalAmount || '-';
-
-      const cleanTotal = (totalPaid && totalPaid !== '-' && !isNaN(parseFloat(totalPaid))) ? `RM${parseFloat(totalPaid).toFixed(2)}` : '-';
-      const waText = formatOrderMessageTemplate(getWaTemplate(), {
-        ref: effectiveOrderId,
-        app: appName,
-        months,
-        total: cleanTotal,
-        name: custName,
-        phone: custPhone,
-        device: custDevice && custDevice !== '-' ? custDevice : '-',
-        email: pending.customerEmail || getCurrentUser()?.email || '-'
-      });
-      let batchOrders = [];
-      try {
-        const rawBatch = JSON.parse(localStorage.getItem('spystore_pending_cart_batch') || 'null');
-        if (rawBatch && Array.isArray(rawBatch.orders) && rawBatch.orders.length) {
-          batchOrders = rawBatch.orders;
-          localStorage.removeItem('spystore_pending_cart_batch');
-          saveCartItems([]);
-        }
-      } catch (e) {}
-
-      let confirmedTxn = null;
-      if (batchOrders.length > 1) {
-        batchOrders.forEach((bOrd, bIdx) => {
-          const recCode = bIdx === 0 ? effectiveOrderId : normalizeOrderId(bOrd.receiptNo || generateReceiptNumber());
-          const itemPaid = (Number(bOrd.unitPrice || 0) + 1.00).toFixed(2);
-          const createdOne = saveLocalOrder({
-            receiptNo: recCode,
-            ref: recCode,
-            app: bOrd.appName,
-            months: Number(bOrd.months || 1),
-            total: itemPaid,
-            date: new Date().toLocaleDateString('en-MY'),
-            customerName: custName && custName !== '-' ? custName : (getCurrentUser()?.name || 'Customer'),
-            customerPhone: custPhone,
-            customerEmail: pending.customerEmail || getCurrentUser()?.email || '-',
-            customerDevice: custDevice,
-            paymentMethod: 'Online Transfer',
-            status: 'PAID'
-          });
-          if (!confirmedTxn) confirmedTxn = createdOne;
-        });
-      } else {
-        confirmedTxn = saveLocalOrder({
-          receiptNo: effectiveOrderId,
-          ref: effectiveOrderId,
-          app: appName,
-          months,
-          total: totalPaid,
-          date: new Date().toLocaleDateString('en-MY'),
-          customerName: custName && custName !== '-' ? custName : (getCurrentUser()?.name || 'Customer'),
-          customerPhone: custPhone,
-          customerEmail: pending.customerEmail || getCurrentUser()?.email || '-',
-          customerDevice: custDevice,
-          paymentMethod: 'Online Transfer',
-          status: 'PAID'
-        });
-      }
-      if (pending.appId) {
-        const prodMatch = products.find(p => p.id === pending.appId);
-        if (prodMatch && typeof prodMatch.stock === 'number' && prodMatch.stock > 0) {
-          prodMatch.stock = Math.max(0, prodMatch.stock - 1);
-          saveCatalogState();
-          syncWebsiteCatalog();
-        }
-      }
-      await sendTelegramBotOrderAlert({
-        ref: effectiveOrderId,
-        app: appName,
-        months,
-        total: cleanTotal,
-        name: custName,
-        phone: custPhone,
-        device: custDevice && custDevice !== '-' ? custDevice : '-',
-        email: pending.customerEmail || getCurrentUser()?.email || '-',
-        robuxUsername: pending.robuxUsername || '',
-        robuxPassword: pending.robuxPassword || '',
-        robuxBalance: pending.robuxBalance || '',
-        robuxBackup1: pending.robuxBackup1 || '',
-        robuxBackup2: pending.robuxBackup2 || '',
-        robuxBackup3: pending.robuxBackup3 || ''
-      });
-      localStorage.removeItem('spystore_pending_order');
-      window._latestReceiptRecord = confirmedTxn;
-      lastReceiptPlainText = waText;
-      const _rWa = document.getElementById('receiptWaLink'); if (_rWa) _rWa.href = `https://wa.me/${ADMIN_WA}?text=${encodeURIComponent(waText)}`;
-    }
-  })();
-
 
   let _allowLeavePage = false;
 
@@ -7927,11 +7627,11 @@
       subtotal += lineTotal;
       totalLines += qty;
       const isRbxItem = it.productId === 'robux' || /robux/i.test(String(it.appName || '')) || String(it.months || '').toLowerCase() === 'via login';
-      const subText = isRbxItem ? `Via Login • RM${Number(it.unitPrice || 0).toFixed(2)}` : `${it.months} ${moWord} • RM${Number(it.unitPrice || 0).toFixed(2)}`;
+      const subText = isRbxItem ? `Via Login • RM${Number(it.unitPrice || 0).toFixed(2)}` : `${esc(it.months)} ${moWord} • RM${Number(it.unitPrice || 0).toFixed(2)}`;
       return `
         <div class="cart-item-card">
           <div style="min-width:0;">
-            <div style="font-weight:800; font-size:0.9rem;">${formatCleanProductTitle(it.appName)}</div>
+            <div style="font-weight:800; font-size:0.9rem;">${esc(formatCleanProductTitle(it.appName))}</div>
             <div style="font-size:0.74rem; color:var(--text-secondary);">${subText}</div>
             <div style="font-weight:800; font-size:0.86rem; color:var(--accent-gold); margin-top:2px;">RM${lineTotal.toFixed(2)}</div>
           </div>
@@ -7944,7 +7644,7 @@
       `;
     }).join('');
     if (subEl) subEl.textContent = `RM${subtotal.toFixed(2)}`;
-    const payable = isJokerRole() ? 0 : (subtotal + totalLines * 1.00);
+    const payable = isJokerRole() ? 0 : subtotal;
     if (totEl) totEl.textContent = isJokerRole() ? 'RM0.00 (Joker Test)' : `RM${payable.toFixed(2)}`;
   }
 
@@ -7965,11 +7665,7 @@
       copyIfEmpty('custName', 'cartCustName');
       copyIfEmpty('custPhone', 'cartCustPhone');
       copyIfEmpty('custRobuxUsername', 'cartRobuxUsername');
-      copyIfEmpty('custRobuxPassword', 'cartRobuxPassword');
       copyIfEmpty('custRobuxBalance', 'cartRobuxBalance');
-      copyIfEmpty('custRobuxBackup1', 'cartRobuxBackup1');
-      copyIfEmpty('custRobuxBackup2', 'cartRobuxBackup2');
-      copyIfEmpty('custRobuxBackup3', 'cartRobuxBackup3');
     }
   }
 
@@ -8001,155 +7697,143 @@
     const customerInfo = String(document.getElementById('cartCustInfo')?.value || '').trim() || '-';
     const hasRobux = items.some(it => it.productId === 'robux' || /robux/i.test(String(it.appName || '')));
     const rbxUser = hasRobux ? String(document.getElementById('cartRobuxUsername')?.value || '').trim() : '';
-    const rbxPass = hasRobux ? String(document.getElementById('cartRobuxPassword')?.value || '').trim() : '';
     const rbxBal = hasRobux ? String(document.getElementById('cartRobuxBalance')?.value || '').trim() : '';
-    const rbxB1 = hasRobux ? String(document.getElementById('cartRobuxBackup1')?.value || '').trim() : '';
-    const rbxB2 = hasRobux ? String(document.getElementById('cartRobuxBackup2')?.value || '').trim() : '';
-    const rbxB3 = hasRobux ? String(document.getElementById('cartRobuxBackup3')?.value || '').trim() : '';
-    const rbxCodesStr = [rbxB1, rbxB2, rbxB3].filter(Boolean).join(' / ');
-    const rbxDeviceFormatted = hasRobux
-      ? `User:${rbxUser} | Pass:${rbxPass} | Bal:${rbxBal || '0'}${rbxCodesStr ? ` | Codes:${rbxCodesStr}` : ''}`
-      : customerInfo;
+    const rbxDeviceFormatted = hasRobux ? `User:${rbxUser} | Bal:${rbxBal || '0'}` : customerInfo;
 
     if (!customerName || !customerPhone) {
       showToast(currentLang === 'my' ? 'Sila isi Nama Penuh dan Nombor WhatsApp!' : 'Please enter Full Name and WhatsApp Number!');
       return;
     }
-    if (hasRobux && (!rbxUser || !rbxPass)) {
-      showToast(currentLang === 'my' ? 'Sila isi Roblox Username dan Password!' : 'Please fill in Roblox Username and Password!');
+    if (hasRobux && !rbxUser) {
+      showToast(currentLang === 'my' ? 'Sila isi Roblox Username!' : 'Please fill in Roblox Username!');
       return;
     }
 
     const jokerMode = isJokerRole();
-    const createdTxns = [];
-    const expandedOrders = [];
-
-    items.forEach(it => {
-      const qty = Math.max(1, Number(it.qty || 1));
-      for (let q = 0; q < qty; q++) {
-        expandedOrders.push({
-          ...it,
-          receiptNo: generateReceiptNumber()
-        });
-      }
-    });
-
-    expandedOrders.forEach(entry => {
-      const isRbxEntry = entry.productId === 'robux' || /robux/i.test(String(entry.appName || ''));
-      const itemBase = jokerMode ? 0 : Number(entry.unitPrice || 0);
-      const itemFee = jokerMode ? 0 : 1.00;
-      const itemTotal = jokerMode ? 0 : (itemBase + itemFee);
-      const txn = saveLocalOrder({
-        receiptNo: entry.receiptNo,
-        ref: entry.receiptNo,
-        app: jokerMode ? `${entry.appName} [JOKER TEST]` : entry.appName,
-        months: isRbxEntry ? 'Via Login' : Number(entry.months || 1),
-        total: itemTotal.toFixed(2),
-        date: new Date().toLocaleDateString('en-MY'),
-        customerName,
-        customerPhone,
-        customerEmail: getCurrentUser()?.email || '-',
-        customerDevice: isRbxEntry ? rbxDeviceFormatted : customerInfo,
-        paymentMethod: jokerMode ? 'Joker Sandbox (RM0)' : 'Online Transfer',
-        status: jokerMode ? 'PAID (JOKER RM0)' : 'CONFIRMED'
-      });
-      createdTxns.push(txn);
-    });
+    const userEmail = getCurrentUser()?.email || '-';
+    const isRbxItem = (it) => it.productId === 'robux' || /robux/i.test(String(it.appName || ''));
 
     if (jokerMode) {
-      expandedOrders.forEach(entry => {
-        const pObj = products.find(p => p.id === entry.productId);
-        if (pObj) {
-          if (pObj.mode === 'dual' && Array.isArray(pObj.subPlans)) {
-            const sp = pObj.subPlans.find(x => x.key === entry.subPlan) || pObj.subPlans[0];
-            if (sp && typeof sp.stock === 'number' && sp.stock > 0) sp.stock = Math.max(0, sp.stock - 1);
-            recomputeDualProductStock(pObj);
-          } else if (pObj.mode !== 'robux_pricelist' && typeof pObj.stock === 'number' && pObj.stock > 0) {
-            pObj.stock = Math.max(0, pObj.stock - 1);
+      const createdTxns = [];
+      items.forEach(it => {
+        const qty = Math.max(1, Number(it.qty || 1));
+        for (let q = 0; q < qty; q++) {
+          const recNo = generateReceiptNumber();
+          createdTxns.push(saveLocalOrder({
+            receiptNo: recNo,
+            ref: recNo,
+            app: `${it.appName} [JOKER TEST]`,
+            months: isRbxItem(it) ? 'Via Login' : Number(it.months || 1),
+            total: '0.00',
+            date: new Date().toLocaleDateString('en-MY'),
+            customerName,
+            customerPhone,
+            customerEmail: userEmail,
+            customerDevice: isRbxItem(it) ? rbxDeviceFormatted : customerInfo,
+            paymentMethod: 'Joker Sandbox (RM0)',
+            status: 'PAID (JOKER RM0)'
+          }));
+          const pObj = products.find(p => p.id === it.productId);
+          if (pObj) {
+            if (pObj.mode === 'dual' && Array.isArray(pObj.subPlans)) {
+              const sp = pObj.subPlans.find(x => x.key === it.subPlan) || pObj.subPlans[0];
+              if (sp && typeof sp.stock === 'number' && sp.stock > 0) sp.stock = Math.max(0, sp.stock - 1);
+              recomputeDualProductStock(pObj);
+            } else if (pObj.mode !== 'robux_pricelist' && typeof pObj.stock === 'number' && pObj.stock > 0) {
+              pObj.stock = Math.max(0, pObj.stock - 1);
+            }
           }
         }
       });
       saveCatalogState();
       syncWebsiteCatalog();
       pushSharedStoreToServer();
-
       for (const txn of createdTxns) {
         const isRbxTxn = /robux/i.test(String(txn.app || ''));
         await sendTelegramBotOrderAlert({
           ref: txn.receiptNo,
           app: txn.app,
           months: txn.months,
-          total: `RM${txn.total}`,
+          total: 'RM0.00',
           name: customerName,
           phone: customerPhone,
           device: isRbxTxn ? rbxDeviceFormatted : customerInfo,
-          email: getCurrentUser()?.email || '-',
+          email: userEmail,
           robuxUsername: isRbxTxn ? rbxUser : '',
-          robuxPassword: isRbxTxn ? rbxPass : '',
-          robuxBalance: isRbxTxn ? rbxBal : '',
-          robuxBackup1: isRbxTxn ? rbxB1 : '',
-          robuxBackup2: isRbxTxn ? rbxB2 : '',
-          robuxBackup3: isRbxTxn ? rbxB3 : ''
+          robuxBalance: isRbxTxn ? rbxBal : ''
         });
       }
-
       saveCartItems([]);
       closeCartModal();
       window._latestReceiptRecord = createdTxns[0] || null;
-
       showToast(`✅ ${createdTxns.length} resit & rekod transaksi berjaya dijana!`);
       return;
     }
 
-    const totalCartAmount = expandedOrders.reduce((acc, entry) => acc + Number(entry.unitPrice || 0) + 1.00, 0);
-    localStorage.setItem('spystore_pending_cart_batch', JSON.stringify({
-      orders: expandedOrders,
+    // Satu rujukan untuk seluruh troli, dihantar ke admin melalui WhatsApp
+    const receiptNo = generateReceiptNumber();
+    const lines = items.map(it => ({
+      appName: it.appName,
+      months: isRbxItem(it) ? 'Via Login' : Number(it.months || 1),
+      qty: Math.max(1, Number(it.qty || 1)),
+      unitPrice: Number(it.unitPrice || 0)
+    }));
+    const total = lines.reduce((a, l) => a + l.unitPrice * l.qty, 0);
+    const summary = lines.map(l => `${l.appName}${l.months === 'Via Login' ? '' : ` (${l.months}M)`}${l.qty > 1 ? ` x${l.qty}` : ''}`).join(', ');
+
+    const savedTxn = saveLocalOrder({
+      receiptNo,
+      ref: receiptNo,
+      app: summary,
+      months: lines.length === 1 ? lines[0].months : '-',
+      total: total.toFixed(2),
+      date: new Date().toLocaleDateString('en-MY'),
       customerName,
       customerPhone,
-      customerInfo: hasRobux ? rbxDeviceFormatted : customerInfo,
+      customerEmail: userEmail,
+      customerDevice: hasRobux ? rbxDeviceFormatted : customerInfo,
+      paymentMethod: 'WhatsApp Order',
+      status: 'PENDING (WhatsApp)'
+    });
+    window._latestReceiptRecord = savedTxn;
+
+    const waText = buildWhatsAppOrderText({
+      ref: receiptNo,
+      lines,
+      total,
+      name: customerName,
+      phone: customerPhone,
+      device: customerInfo,
+      email: '-',
       robuxUsername: rbxUser,
-      robuxPassword: rbxPass,
-      robuxBalance: rbxBal,
-      robuxBackup1: rbxB1,
-      robuxBackup2: rbxB2,
-      robuxBackup3: rbxB3,
-      totalAmount: totalCartAmount.toFixed(2)
-    }));
-
-    const summaryAppNames = expandedOrders.map(x => `${x.appName} (${x.months}M)`).join(', ');
-    const primaryOrder = expandedOrders[0];
-    const btn = document.getElementById('cartPayNowBtn');
-    if (btn) { btn.disabled = true; btn.textContent = 'Generating FPX Bill...'; }
-
-    try {
-      const res = await fetch('/api/create-bill', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          appId: primaryOrder.productId,
-          appName: summaryAppNames,
-          months: primaryOrder.months,
-          planAmount: expandedOrders.reduce((a, b) => a + Number(b.unitPrice || 0), 0),
-          feeAmount: expandedOrders.length * 1.00,
-          totalAmount: totalCartAmount,
-          customerName,
-          customerPhone,
-          customerDevice: customerInfo,
-          paymentMethod: 'fpx'
-        })
-      });
-      const data = await res.json();
-      if (res.ok && data.paymentUrl) {
-        window.location.href = data.paymentUrl;
-      } else {
-        showToast(data.error || 'Failed to create bill.');
-        if (btn) { btn.disabled = false; btn.textContent = currentLang === 'my' ? 'Bayar Sekarang →' : 'Pay Now →'; }
-      }
-    } catch (err) {
-      showToast('Network error connecting to payment server.');
-      if (btn) { btn.disabled = false; btn.textContent = currentLang === 'my' ? 'Bayar Sekarang →' : 'Pay Now →'; }
-    }
+      robuxBalance: rbxBal
+    });
+    lastReceiptPlainText = waText;
+    openWhatsAppOrder(waText);
+    saveCartItems([]);
+    closeCartModal();
+    showToast(currentLang === 'my'
+      ? `📲 Tempahan ${receiptNo} dibuka di WhatsApp. Sila tekan Hantar.`
+      : `📲 Order ${receiptNo} opened in WhatsApp. Please press Send.`);
   }
+
+  // Padam kata laluan / backup code Roblox yang pernah disimpan oleh versi lama laman ini
+  (function purgeStoredRobuxSecrets() {
+    try {
+      localStorage.removeItem('spystore_pending_order');
+      localStorage.removeItem('spystore_pending_cart_batch');
+      for (let i = 0; i < localStorage.length; i++) {
+        const key = localStorage.key(i);
+        if (!key || !key.startsWith('spystore_')) continue;
+        const raw = localStorage.getItem(key) || '';
+        if (!/Pass:|Codes:|robuxPassword|robuxBackup/.test(raw)) continue;
+        const cleaned = raw
+          .replace(/\s*\|\s*(Pass|Codes):[^|"\\]*/g, '')
+          .replace(/"robux(Password|Backup[123])":"[^"]*"/g, '"robux$1":""');
+        localStorage.setItem(key, cleaned);
+      }
+    } catch (e) {}
+  })();
 
   updateCartBadgeUI();
 
@@ -8166,34 +7850,7 @@
 </script>
 
 <script>
-(function initLenisGsapMotion() {
-  let lenisInstance = null;
-
-  // 1. Lenis smooth scroll
-  if (typeof window.Lenis === 'function') {
-    lenisInstance = new window.Lenis({
-      duration: 1.05,
-      easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)),
-      smoothWheel: true,
-      touchMultiplier: 1.5
-    });
-
-    if (window.gsap && window.ScrollTrigger) {
-      window.gsap.registerPlugin(window.ScrollTrigger);
-      lenisInstance.on('scroll', window.ScrollTrigger.update);
-      window.gsap.ticker.add((time) => {
-        lenisInstance.raf(time * 1000);
-      });
-      window.gsap.ticker.lagSmoothing(0);
-    } else {
-      function raf(time) {
-        lenisInstance.raf(time);
-        requestAnimationFrame(raf);
-      }
-      requestAnimationFrame(raf);
-    }
-    window.__spystoreLenis = lenisInstance;
-  }
+(function initGsapHeadings() {
 
   // 2. GSAP + ScrollTrigger word-by-word heading reveal
   function splitHeadingIntoWords(el) {
@@ -8203,7 +7860,7 @@
     const words = text.split(/\s+/);
     el.dataset.gsapSplit = '1';
     el.innerHTML = words
-      .map((w) => `<span class="gsap-word-wrap"><span class="gsap-word">${w}</span></span>`)
+      .map((w) => `<span class="gsap-word-wrap"><span class="gsap-word">${esc(w)}</span></span>`)
       .join(' ');
   }
 
@@ -8233,48 +7890,11 @@
     });
   }
 
-  // 3. Motion card entrance & hover animations
-  function getMotionAnimate() {
-    if (window.Motion && typeof window.Motion.animate === 'function') return window.Motion.animate;
-    if (window.motion && typeof window.motion.animate === 'function') return window.motion.animate;
-    return null;
-  }
-
-  function initMotionCards() {
-    const animateFn = getMotionAnimate();
-    const cards = document.querySelectorAll('.product-card, .why-spystore-card, .trust-item');
-    cards.forEach((card, idx) => {
-      if (animateFn && card.dataset.motionEntered !== '1') {
-        card.dataset.motionEntered = '1';
-        animateFn(
-          card,
-          { opacity: [0, 1], y: [18, 0], scale: [0.97, 1] },
-          { duration: 0.42, delay: Math.min(idx * 0.04, 0.28), ease: [0.22, 1, 0.36, 1] }
-        );
-      }
-
-      if (card.dataset.motionHoverBound !== '1') {
-        card.dataset.motionHoverBound = '1';
-        card.addEventListener('pointerenter', () => {
-          if (animateFn) {
-            animateFn(card, { y: -5, scale: 1.02 }, { duration: 0.22, ease: [0.22, 1, 0.36, 1] });
-          }
-        });
-        card.addEventListener('pointerleave', () => {
-          if (animateFn) {
-            animateFn(card, { y: 0, scale: 1 }, { duration: 0.24, ease: [0.22, 1, 0.36, 1] });
-          }
-        });
-      }
-    });
-  }
-
   const origRenderProducts = window.renderProducts;
   if (typeof origRenderProducts === 'function') {
     window.renderProducts = function wrappedRenderProducts() {
       origRenderProducts.apply(this, arguments);
       requestAnimationFrame(() => {
-        initMotionCards();
         if (window.ScrollTrigger) window.ScrollTrigger.refresh();
       });
     };
@@ -8282,13 +7902,11 @@
 
   window.addEventListener('load', () => {
     initGsapWordHeadings();
-    initMotionCards();
     if (window.ScrollTrigger) window.ScrollTrigger.refresh();
   });
 
   setTimeout(() => {
     initGsapWordHeadings();
-    initMotionCards();
   }, 350);
 })();
 </script>

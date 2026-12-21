@@ -36,10 +36,17 @@ function getTodayKeyMY() {
   }
 }
 
-function isReleasedIn2026(relDateStr, todayKey, statusStr = '') {
+// Tetingkap "baharu": 12 bulan terakhir (tidak lagi ditetapkan pada tahun 2026)
+function getWindowStartKey(todayKey, days = 365) {
+  const d = new Date(`${todayKey}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() - days);
+  return d.toISOString().slice(0, 10);
+}
+
+function isReleasedInWindow(relDateStr, todayKey, startKey, statusStr = '') {
   const s = String(relDateStr || '').trim();
-  if (!/^2026-\d{2}-\d{2}$/.test(s)) return false;
-  if (s < '2026-01-01' || s > todayKey) return false;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) return false;
+  if (s < startKey || s > todayKey) return false;
   const st = String(statusStr || '').toLowerCase();
   if (st && (st.includes('planned') || st.includes('production') || st.includes('rumored'))) return false;
   return true;
@@ -58,10 +65,10 @@ async function fetchJsonSafe(url) {
 function mapTmdbRawItem(item, mType, appId, dayKey, extraFlags = {}) {
   const title = item.title || item.name || 'Untitled';
   const rel = item.release_date || item.first_air_date || '';
-  const year = rel ? rel.slice(0, 4) : '2026';
+  const year = rel ? rel.slice(0, 4) : '-';
   const origLang = String(item.original_language || '').toLowerCase();
   const isKdrama = mType === 'tv' && origLang === 'ko';
-  const rating = typeof item.vote_average === 'number' && item.vote_average > 0 ? item.vote_average.toFixed(1) : '7.8';
+  const rating = typeof item.vote_average === 'number' && item.vote_average > 0 ? item.vote_average.toFixed(1) : 'N/A';
   const popScore = Math.round(item.popularity || 50);
 
   return {
@@ -90,9 +97,11 @@ function mapTmdbRawItem(item, mType, appId, dayKey, extraFlags = {}) {
 
 module.exports = async (req, res) => {
   res.setHeader('Access-Control-Allow-Origin', '*');
-  res.setHeader('Cache-Control', 'no-store');
+  // Cache di CDN Vercel selama 1 jam — elak ~76 panggilan TMDB bagi setiap pelawat
+  res.setHeader('Cache-Control', 'public, s-maxage=3600, stale-while-revalidate=86400');
 
   const dayKey = getTodayKeyMY();
+  const startKey = getWindowStartKey(dayKey);
 
   if (!TMDB_KEY) {
     return res.status(200).json({ day: dayKey, items: [], byApp: {}, categories: {} });
@@ -105,8 +114,8 @@ module.exports = async (req, res) => {
 
     await Promise.all(appKeys.map(async (appId) => {
       const provStr = encodeURIComponent(PROVIDER_IDS_BY_APP[appId]);
-      const baseMov = `https://api.themoviedb.org/3/discover/movie?api_key=${encodeURIComponent(TMDB_KEY)}&watch_region=MY&with_watch_providers=${provStr}&with_watch_monetization_types=flatrate|free&primary_release_date.gte=2026-01-01&primary_release_date.lte=${dayKey}&language=en-US`;
-      const baseTv = `https://api.themoviedb.org/3/discover/tv?api_key=${encodeURIComponent(TMDB_KEY)}&watch_region=MY&with_watch_providers=${provStr}&with_watch_monetization_types=flatrate|free&first_air_date.gte=2026-01-01&first_air_date.lte=${dayKey}&language=en-US`;
+      const baseMov = `https://api.themoviedb.org/3/discover/movie?api_key=${encodeURIComponent(TMDB_KEY)}&watch_region=MY&with_watch_providers=${provStr}&with_watch_monetization_types=flatrate|free&primary_release_date.gte=${startKey}&primary_release_date.lte=${dayKey}&language=en-US`;
+      const baseTv = `https://api.themoviedb.org/3/discover/tv?api_key=${encodeURIComponent(TMDB_KEY)}&watch_region=MY&with_watch_providers=${provStr}&with_watch_monetization_types=flatrate|free&first_air_date.gte=${startKey}&first_air_date.lte=${dayKey}&language=en-US`;
 
       const [movPop, movNew, tvPop, tvNew, kdPop] = await Promise.all([
         fetchJsonSafe(`${baseMov}&sort_by=popularity.desc&vote_count.gte=5&page=1`),
@@ -123,7 +132,7 @@ module.exports = async (req, res) => {
           if (!raw || !raw.id || seen.has(raw.id)) continue;
           if (!raw.poster_path) continue; // Ensure real poster image exists!
           const rel = raw.release_date || raw.first_air_date || '';
-          if (!isReleasedIn2026(rel, dayKey)) continue;
+          if (!isReleasedInWindow(rel, dayKey, startKey)) continue;
           seen.add(raw.id);
           out.push(mapTmdbRawItem(raw, mType, appId, dayKey, flags));
         }
@@ -162,8 +171,8 @@ module.exports = async (req, res) => {
         }
       }));
 
-      const popcorn = movies.slice().sort((a, b) => (Number(b.rating) * 10 + b.popularity) - (Number(a.rating) * 10 + a.popularity)).slice(0, 10);
-      const rewatched = series.slice().sort((a, b) => (Number(b.rating) * 10 + b.popularity) - (Number(a.rating) * 10 + a.popularity)).slice(0, 10);
+      const popcorn = movies.slice().sort((a, b) => ((Number(b.rating) || 0) * 10 + b.popularity) - ((Number(a.rating) || 0) * 10 + a.popularity)).slice(0, 10);
+      const rewatched = series.slice().sort((a, b) => ((Number(b.rating) || 0) * 10 + b.popularity) - ((Number(a.rating) || 0) * 10 + a.popularity)).slice(0, 10);
 
       const newReleases = [];
       const seenNew = new Set();
@@ -210,9 +219,9 @@ module.exports = async (req, res) => {
       tv_my: sortedAll.filter(x => x.mediaType === 'SERIES').slice(0, 10),
       movie_my: sortedAll.filter(x => x.mediaType === 'MOVIE').slice(0, 10),
       new_in: sortedAll.slice(0, 10),
-      popcorn: sortedAll.filter(x => x.mediaType === 'MOVIE').sort((a, b) => Number(b.rating) - Number(a.rating)).slice(0, 10),
+      popcorn: sortedAll.filter(x => x.mediaType === 'MOVIE').sort((a, b) => (Number(b.rating) || 0) - (Number(a.rating) || 0)).slice(0, 10),
       kdrama: sortedAll.filter(x => x.isKdrama).slice(0, 10),
-      rewatched: sortedAll.filter(x => x.mediaType === 'SERIES').sort((a, b) => Number(b.rating) - Number(a.rating)).slice(0, 10),
+      rewatched: sortedAll.filter(x => x.mediaType === 'SERIES').sort((a, b) => (Number(b.rating) || 0) - (Number(a.rating) || 0)).slice(0, 10),
       only_on: sortedAll.filter(x => x.isOnlyOn).slice(0, 10)
     };
 
@@ -228,6 +237,7 @@ module.exports = async (req, res) => {
       categories
     });
   } catch (err) {
+    console.error('[trending] error:', err);
     return res.status(500).json({ day: dayKey, items: [], byApp: {}, categories: {} });
   }
 };
