@@ -1,60 +1,75 @@
-const { initializeApp, getApps, cert } = require('firebase-admin/app');
-const { getFirestore } = require('firebase-admin/firestore');
+// /api/ssresit-sync — rekod pesanan / resit.
+// GET  : HANYA admin (mengandungi data peribadi pelanggan).
+// POST : awam boleh MENCIPTA rekod pesanan baharu (status sentiasa PENDING);
+//        hanya admin boleh mengemas kini rekod sedia ada, menetapkan status atau melampirkan resit PNG.
+const { getDb } = require('./_lib/firebase');
+const { isAdminRequest, requireAdmin } = require('./_lib/auth');
 
-let memoryOrders = [];
-
-function getDb() {
-  try {
-    const rawCreds = process.env.FIREBASE_SERVICE_ACCOUNT_JSON;
-    if (!rawCreds) return null;
-    if (!getApps().length) {
-      initializeApp({ credential: cert(JSON.parse(rawCreds)) });
-    }
-    return getFirestore();
-  } catch (e) {
-    return null;
-  }
-}
+const REF_RX = /^[A-Z0-9-]{4,40}$/i;
+const clip = (v, n) => String(v ?? '').slice(0, n);
 
 module.exports = async (req, res) => {
-  res.setHeader('Access-Control-Allow-Origin', '*');
-  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+  res.setHeader('Cache-Control', 'no-store');
   if (req.method === 'OPTIONS') return res.status(200).end();
-
   const db = getDb();
 
   if (req.method === 'GET') {
-    if (db) {
-      try {
-        const snap = await db.collection('spystore_orders').orderBy('syncedAt', 'desc').limit(100).get();
-        const list = [];
-        snap.forEach(doc => list.push(doc.data()));
-        if (list.length) memoryOrders = list;
-      } catch (e) {}
+    if (!requireAdmin(req, res)) return;
+    if (!db) return res.status(200).json({ orders: [] });
+    try {
+      const snap = await db.collection('spystore_orders').orderBy('syncedAt', 'desc').limit(100).get();
+      const list = [];
+      snap.forEach(doc => list.push(doc.data()));
+      return res.status(200).json({ orders: list });
+    } catch (e) {
+      console.error('[ssresit-sync] GET error:', e.message);
+      return res.status(500).json({ error: 'Gagal membaca pesanan.' });
     }
-    return res.status(200).json({ orders: memoryOrders });
   }
 
   if (req.method === 'POST') {
-    const order = req.body || {};
-    const recNo = String(order.receiptNo || order.ref || '').trim();
-    if (!recNo) return res.status(400).json({ error: 'Missing receiptNo' });
+    const admin = isAdminRequest(req);
+    const o = req.body || {};
+    const recNo = clip(o.receiptNo || o.ref, 40).trim();
+    if (!REF_RX.test(recNo)) return res.status(400).json({ error: 'receiptNo tidak sah.' });
 
     const record = {
-      ...order,
       receiptNo: recNo,
+      ref: recNo,
+      app: clip(o.app, 300),
+      months: clip(o.months, 20),
+      total: clip(o.total, 20),
+      date: clip(o.date, 30),
+      customerName: clip(o.customerName, 80),
+      customerPhone: clip(o.customerPhone, 30),
+      customerEmail: clip(o.customerEmail, 120),
+      customerDevice: clip(o.customerDevice, 200),
+      paymentMethod: clip(o.paymentMethod, 40),
+      status: admin ? clip(o.status, 40) : 'PENDING (WhatsApp)',
       syncedAt: new Date().toISOString()
     };
-
-    memoryOrders = [record, ...memoryOrders.filter(x => x.receiptNo !== recNo)].slice(0, 100);
-
-    if (db) {
-      try {
-        await db.collection('spystore_orders').doc(recNo).set(record, { merge: true });
-      } catch (e) {}
+    if (admin && o.generatedReceipt && typeof o.generatedReceipt === 'object') {
+      const png = String(o.generatedReceipt.pngDataUrl || '');
+      if (png.startsWith('data:image/png;base64,') && png.length < 900000) {
+        record.generatedReceipt = { receiptNo: recNo, pngDataUrl: png, generatedAt: new Date().toISOString() };
+      }
     }
-    return res.status(200).json({ ok: true, order: record });
+
+    if (!db) return res.status(503).json({ error: 'Firestore belum dikonfigurasi.' });
+    try {
+      const ref = db.collection('spystore_orders').doc(recNo);
+      if (!admin) {
+        // Orang awam hanya boleh cipta rekod baharu, tidak boleh tulis ganti
+        await ref.create(record);
+      } else {
+        await ref.set(record, { merge: true });
+      }
+      return res.status(200).json({ ok: true });
+    } catch (e) {
+      if (e.code === 6 || /already exists/i.test(e.message)) return res.status(409).json({ error: 'Rekod sudah wujud.' });
+      console.error('[ssresit-sync] POST error:', e.message);
+      return res.status(500).json({ error: 'Gagal menyimpan pesanan.' });
+    }
   }
 
   return res.status(405).json({ error: 'Method not allowed' });
