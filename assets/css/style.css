@@ -128,14 +128,14 @@ button { font: inherit; color: inherit; }
 
 /* Hasil carian */
 .results { display: grid; gap: 14px; }
-.result { display: grid; grid-template-columns: 92px 1fr; gap: 16px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px; }
+.result { display: grid; grid-template-columns: 92px minmax(0, 1fr); gap: 16px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px; }
 .result .poster { width: 92px; aspect-ratio: 2/3; border-radius: var(--radius-sm); object-fit: cover; background: var(--bg-alt); cursor: pointer; }
 .result-title { font-size: 1.05rem; font-weight: 700; margin: 0 0 2px; cursor: pointer; }
 .result-title:hover { color: var(--primary); }
 .meta { color: var(--muted); font-size: .86rem; display: flex; flex-wrap: wrap; gap: 4px 10px; margin-bottom: 10px; }
 .watch-label { font-size: .78rem; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin-bottom: 6px; }
 .provider-list { display: flex; flex-wrap: wrap; gap: 8px; }
-.provider { display: inline-flex; align-items: center; gap: 8px; border: 1px solid var(--border); border-radius: 999px; padding: 4px 6px 4px 4px; background: var(--surface); }
+.provider { display: inline-flex; flex-wrap: wrap; max-width: 100%; align-items: center; gap: 8px; border: 1px solid var(--border); border-radius: 999px; padding: 4px 6px 4px 4px; background: var(--surface); }
 .provider img { width: 26px; height: 26px; border-radius: 7px; object-fit: cover; }
 .provider-name { font-weight: 600; font-size: .88rem; }
 .provider .btn { padding: 6px 12px; font-size: .82rem; }
@@ -299,4 +299,14 @@ dialog[open].modal { animation: pop-in .18s ease-out; }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+}
+
+/* Elak halaman tertolak ke tepi pada telefon */
+html, body { overflow-x: clip; }
+@media (max-width: 560px) {
+  .result { grid-template-columns: 72px minmax(0, 1fr); gap: 12px; padding: 12px; }
+  .result .poster { width: 72px; }
+  .provider-list { flex-direction: column; align-items: stretch; }
+  .provider { display: flex; border-radius: 14px; padding: 6px 6px 6px 8px; }
+  .provider .btn { margin-left: auto; }
 }
