@@ -46,7 +46,7 @@
     if (vars) for (const [k, v] of Object.entries(vars)) s = s.split(`{${k}}`).join(v);
     return s;
   }
-  const monthsLabel = n => t(n > 1 ? 'product.months' : 'product.month', { n });
+  const monthsLabel = n => n === 12 ? t('product.year') : t(n > 1 ? 'product.months' : 'product.month', { n });
 
   function readJSON(key, fallback) {
     try { const v = JSON.parse(localStorage.getItem(key)); return v ?? fallback; } catch { return fallback; }
@@ -123,20 +123,23 @@
   const inStock = p => p.active !== false && p.options.some(o => o.stock > 0);
   const descOf = p => (state.lang === 'ms' && p.desc_ms) ? p.desc_ms : p.desc;
   // Sama seperti api/_lib/catalog.js — pelayan tetap kira semula harga semasa tempahan.
+  const mapVal = (m, d, legacy) => (m && typeof m === 'object' && m[d] != null && m[d] !== '') ? m[d] : legacy;
+  const hasPromo = o => !!(o.promo || o.promo2 || (o.promos && Object.keys(o.promos).length));
   function promoActive(p) {
-    if (!p.options.some(o => o.promo || o.promo2)) return false;
+    if (!p.options.some(hasPromo)) return false;
     return !p.promoEnds || Date.now() < Date.parse(p.promoEnds);
   }
   function regularPrice(p, o, months) {
-    if (!hasDurations(p) || months !== 2) return o.price;
-    return o.price2 || round2(o.price * 2);
+    if (!hasDurations(p) || !months || months === 1) return o.price;
+    return mapVal(o.prices, months, months === 2 ? o.price2 : null) || round2(o.price * months);
   }
   function unitPrice(p, o, months) {
-    const promo = promoActive(p);
-    const base1 = promo && o.promo ? o.promo : o.price;
-    if (!hasDurations(p) || months !== 2) return base1;
-    if (!promo) return regularPrice(p, o, 2);
-    return o.promo2 || Math.min(regularPrice(p, o, 2), round2(base1 * 2));
+    const regular = regularPrice(p, o, months);
+    if (!promoActive(p)) return regular;
+    if (!hasDurations(p) || !months || months === 1) return o.promo || o.price;
+    const pm = mapVal(o.promos, months, months === 2 ? o.promo2 : null);
+    if (pm) return pm;
+    return o.promo ? Math.min(regular, round2(o.promo * months)) : regular;
   }
   const minPrice = p => Math.min(...p.options.map(o => unitPrice(p, o, 1)));
   const minRegular = p => Math.min(...p.options.map(o => o.price));

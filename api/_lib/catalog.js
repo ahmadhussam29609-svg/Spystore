@@ -19,6 +19,9 @@ const LOGO_PATH = /^\/assets\/[a-zA-Z0-9/_.-]+$/;
 const LOGO_DATA = /^data:image\/(webp|png|jpeg);base64,[A-Za-z0-9+/=]+$/;
 const MAX_LOGO_CHARS = 60000;      // ~45 KB imej (admin mengecilkan ke 96px sebelum muat naik)
 const MAX_CATALOG_CHARS = 900000;  // had dokumen Firestore ialah 1 MB
+const MAX_MONTHS = 12;
+const mapVal = (m, d, legacy) => (m && typeof m === 'object' && m[d] != null && m[d] !== '') ? m[d] : legacy;
+const round2 = n => Math.round(n * 100) / 100;
 const slug = (v, n) => String(v ?? '').toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '')
   .replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, n);
 
@@ -52,7 +55,8 @@ function sanitizeCatalog(input) {
     if (seen.has(id)) { errors.push(`${label}: ID "${id}" is used twice.`); return; }
     seen.add(id);
 
-    const durations = (Array.isArray(p.durations) ? p.durations : []).map(Number).filter(d => d === 1 || d === 2);
+    const durations = [...new Set((Array.isArray(p.durations) ? p.durations : []).map(Number)
+      .filter(d => Number.isInteger(d) && d >= 1 && d <= MAX_MONTHS))].sort((a, b) => a - b);
     const options = [];
     const seenOpt = new Set();
     const rawOpts = Array.isArray(p.options) ? p.options.slice(0, 30) : [];
@@ -68,19 +72,25 @@ function sanitizeCatalog(input) {
       if (price === null || price <= 0) { errors.push(`${where}: price must be more than 0.`); return; }
       seenOpt.add(key);
       const opt = { key, label: olabel || key, price, stock: int(o.stock, 9999) };
-      const p2 = money(o.price2);
-      if (durations.length && p2) opt.price2 = p2;
       const promo = money(o.promo);
       if (promo) {
         if (promo >= price) errors.push(`${where}: promo price must be lower than RM${price.toFixed(2)}.`);
         else opt.promo = promo;
       }
-      const promo2 = money(o.promo2);
-      if (durations.length && promo2) {
-        const normal2 = opt.price2 || Math.round(price * 2 * 100) / 100;
-        if (promo2 >= normal2) errors.push(`${where}: 2-month promo price must be lower than RM${normal2.toFixed(2)}.`);
-        else opt.promo2 = promo2;
-      }
+      // Harga & promo untuk tempoh 2–12 bulan (kosong = harga bulanan × bulan)
+      const prices = {}, promos = {};
+      durations.filter(d => d > 1).forEach(d => {
+        const v = money(mapVal(o.prices, d, d === 2 ? o.price2 : null));
+        if (v) prices[d] = v;
+        const normal = v || Math.round(price * d * 100) / 100;
+        const pv = money(mapVal(o.promos, d, d === 2 ? o.promo2 : null));
+        if (pv) {
+          if (pv >= normal) errors.push(`${where}: ${d}-month promo price must be lower than RM${normal.toFixed(2)}.`);
+          else promos[d] = pv;
+        }
+      });
+      if (Object.keys(prices).length) opt.prices = prices;
+      if (Object.keys(promos).length) opt.promos = promos;
       options.push(opt);
     });
 
@@ -130,21 +140,28 @@ async function saveCatalog(db, products) {
   return updatedAt;
 }
 
+const hasPromo = o => !!(o.promo || o.promo2 || (o.promos && Object.keys(o.promos).length));
+
 // Promosi aktif jika ada harga promo dan belum melepasi tarikh tamat (jika ditetapkan).
 function promoActive(product, now = Date.now()) {
-  if (!product.options || !product.options.some(o => o.promo || o.promo2)) return false;
+  if (!product.options || !product.options.some(hasPromo)) return false;
   return !product.promoEnds || now < Date.parse(product.promoEnds);
+}
+
+// Harga biasa untuk satu tempoh (price2/promo2 ialah format lama untuk 2 bulan).
+function regularPrice(product, option, months) {
+  if (!product.durations || !product.durations.length || !months || months === 1) return option.price;
+  return mapVal(option.prices, months, months === 2 ? option.price2 : null) || round2(option.price * months);
 }
 
 // Harga sebenar untuk satu pilihan & tempoh (pelayan sentiasa kira semula).
 function unitPrice(product, option, months, now = Date.now()) {
-  const promo = promoActive(product, now);
-  const base1 = promo && option.promo ? option.promo : option.price;
-  if (!product.durations || !product.durations.length || months !== 2) return base1;
-  const normal2 = option.price2 || Math.round(option.price * 2 * 100) / 100;
-  if (!promo) return normal2;
-  if (option.promo2) return option.promo2;
-  return Math.min(normal2, Math.round(base1 * 2 * 100) / 100);
+  const regular = regularPrice(product, option, months);
+  if (!promoActive(product, now)) return regular;
+  if (!product.durations || !product.durations.length || !months || months === 1) return option.promo || option.price;
+  const pm = mapVal(option.promos, months, months === 2 ? option.promo2 : null);
+  if (pm) return pm;
+  return option.promo ? Math.min(regular, round2(option.promo * months)) : regular;
 }
 
-module.exports = { DEFAULT, sanitizeCatalog, loadCatalog, saveCatalog, unitPrice, promoActive };
+module.exports = { DEFAULT, sanitizeCatalog, loadCatalog, saveCatalog, unitPrice, regularPrice, promoActive, MAX_MONTHS };

@@ -5,7 +5,7 @@
 const crypto = require('crypto');
 const { getDb } = require('./_lib/firebase');
 const { requireAdmin } = require('./_lib/auth');
-const { loadCatalog, unitPrice, promoActive } = require('./_lib/catalog');
+const { loadCatalog, unitPrice, regularPrice, promoActive } = require('./_lib/catalog');
 
 const COLLECTION = 'spystore_orders';
 const STATUSES = ['baru', 'dibayar', 'selesai', 'batal'];
@@ -51,7 +51,7 @@ function priceOrder(items, products, lang = 'en') {
     const qty = Math.floor(Number(it.qty));
     if (!(qty >= 1 && qty <= 10)) return { error: M.qty };
     const unit = unitPrice(p, o, months);
-    const regular = unitPrice({ ...p, options: [] }, o, months); // harga tanpa promosi
+    const regular = regularPrice(p, o, months); // harga tanpa promosi
     if (p.needs) needs.add(p.needs);
     const line = {
       productId: p.id, name: p.short, optionKey: o.key, optionLabel: o.label,

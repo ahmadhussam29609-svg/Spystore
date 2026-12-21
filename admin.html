@@ -6,9 +6,9 @@
   <meta name="robots" content="noindex, nofollow">
   <title>Admin — SPYSTORE</title>
   <link rel="icon" type="image/png" href="/assets/img/favicon.png">
-  <script src="/assets/js/theme.js?v=20261221c"></script>
+  <script src="/assets/js/theme.js?v=20261221d"></script>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap">
-  <link rel="stylesheet" href="/assets/css/style.css?v=20261221c">
+  <link rel="stylesheet" href="/assets/css/style.css?v=20261221d">
   <style>
     body { background: var(--bg-alt); }
     .admin-wrap { padding: 32px 0 64px; }
@@ -68,6 +68,19 @@
     .desc-grid label { font-size: .78rem; font-weight: 700; color: var(--muted); }
     textarea { width: 100%; font: inherit; border: 1px solid var(--border); border-radius: 8px; padding: 8px; }
     .filters { display: flex; gap: 8px; flex-wrap: wrap; }
+    .plan { border: 1px solid var(--border); border-radius: 12px; padding: 10px 12px; margin-bottom: 10px; }
+    .plan-head { display: flex; gap: 10px; align-items: flex-end; margin-bottom: 8px; }
+    .plan-name { flex: 1 1 auto; min-width: 0; }
+    .plan-stock { flex: 0 0 84px; }
+    .dur-table th, .dur-table td { padding: 5px 6px; }
+    .dur-table td:first-child { white-space: nowrap; font-weight: 600; font-size: .86rem; }
+    .dur-table td input { max-width: 120px; }
+    .dur-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+    .dur-chip { margin: 0 !important; cursor: pointer; }
+    .dur-chip input { position: absolute; opacity: 0; pointer-events: none; }
+    .dur-chip span { display: inline-block; min-width: 54px; text-align: center; padding: 7px 10px; border: 1px solid var(--border); border-radius: 999px; font-size: .85rem; font-weight: 700; color: var(--muted); background: var(--surface); }
+    .dur-chip input:checked + span { background: var(--primary); border-color: var(--primary); color: #fff; }
+    .dur-chip input:focus-visible + span { outline: 2px solid var(--primary); outline-offset: 2px; }
     /* Tab admin mesti kelihatan di telefon juga */
     #adminNav { display: flex; gap: 4px; }
     #adminNav[hidden] { display: none; }
@@ -128,6 +141,6 @@
   </main>
 
   <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
-  <script src="/assets/js/admin.js?v=20261221c" defer></script>
+  <script src="/assets/js/admin.js?v=20261221d" defer></script>
 </body>
 </html>
