@@ -88,22 +88,62 @@
   const toLocalInput = iso => { if (!iso) return ''; const d = new Date(iso); return new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16); };
   const hasDur = p => Array.isArray(p.durations) && p.durations.length > 0;
   function promoState(p) {
-    if (!p.options.some(o => o.promo || o.promo2)) return '';
+    if (!p.options.some(o => o.promo || (o.promos && Object.keys(o.promos).length))) return '';
     if (p.promoEnds && Date.now() >= Date.parse(p.promoEnds)) return 'ended';
     return 'active';
   }
 
+  // Salin produk untuk diedit; tukar format lama (price2/promo2) ke prices/promos.
+  const MONTHS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
+  const monthName = m => m === 12 ? '12 months (1 year)' : `${m} month${m > 1 ? 's' : ''}`;
+  function editable(p, extra = {}) {
+    return {
+      ...p, ...extra,
+      durations: Array.isArray(p.durations) ? [...p.durations] : [],
+      options: p.options.map(o => {
+        const { price2, promo2, ...rest } = o;
+        const c = { ...rest, prices: { ...(o.prices || {}) }, promos: { ...(o.promos || {}) } };
+        if (price2 && c.prices[2] == null) c.prices[2] = price2;
+        if (promo2 && c.promos[2] == null) c.promos[2] = promo2;
+        return c;
+      })
+    };
+  }
+
   async function loadCatalog() {
     const j = await api('/api/catalog');
-    products = j.products.map(p => ({ ...p, options: p.options.map(o => ({ ...o })) }));
+    products = j.products.map(p => editable(p));
     $('#catalogSource').textContent = j.source === 'custom' ? `Custom catalog · updated ${new Date(j.updatedAt).toLocaleString('en-GB')}` : 'Using default catalog';
     clearDirty();
     $('#catalogErrors').hidden = true;
     renderCatalog();
   }
 
-  const num = (pi, oi, f, v, ph = '') =>
-    `<input type="number" step="0.1" min="0" inputmode="decimal" data-p="${pi}" data-o="${oi}" data-f="${f}" value="${v ?? ''}" placeholder="${esc(ph)}">`;
+  const num = (pi, oi, f, v, ph = '', m) =>
+    `<input type="number" step="0.1" min="0" inputmode="decimal" data-p="${pi}" data-o="${oi}" data-f="${f}"${m ? ` data-m="${m}"` : ''} value="${v ?? ''}" placeholder="${esc(ph)}">`;
+
+  // Satu plan: nama, stok, dan jadual harga ikut tempoh
+  function planBlock(p, pi, o, oi, dur) {
+    const rows = dur ? [1, ...p.durations.filter(m => m > 1)] : [1];
+    const sold1 = p.durations.includes(1);
+    return `<div class="plan">
+      <div class="plan-head">
+        <div class="plan-name"><label>${dur ? 'Plan name' : 'Package name'}</label><input data-p="${pi}" data-o="${oi}" data-f="label" value="${esc(o.label)}" maxlength="60" placeholder="${dur ? 'e.g. Private' : 'e.g. 500 Robux'}"></div>
+        <div class="plan-stock"><label>Stock</label><input type="number" step="1" min="0" inputmode="numeric" data-p="${pi}" data-o="${oi}" data-f="stock" value="${o.stock ?? 0}"></div>
+        <button type="button" class="icon-btn danger" data-act="del-option" data-p="${pi}" data-o="${oi}" aria-label="Delete plan" ${p.options.length < 2 ? 'disabled' : ''}>✕</button>
+      </div>
+      <table class="dur-table">
+        <thead><tr>${dur ? '<th>Duration</th>' : ''}<th>Price (RM)</th><th class="promo-col">Promo price</th></tr></thead>
+        <tbody>${rows.map(m => m === 1 ? `<tr>
+            ${dur ? `<td>${sold1 ? '1 month' : '1 month <span class="hint">(base price, not sold)</span>'}</td>` : ''}
+            <td>${num(pi, oi, 'price', o.price || '')}</td>
+            <td class="promo-col">${num(pi, oi, 'promo', o.promo, '—')}</td></tr>` : `<tr>
+            <td>${monthName(m)}</td>
+            <td>${num(pi, oi, 'prices', o.prices && o.prices[m], o.price ? (o.price * m).toFixed(2) : '', m)}</td>
+            <td class="promo-col">${num(pi, oi, 'promos', o.promos && o.promos[m], '—', m)}</td></tr>`).join('')}</tbody>
+      </table>
+    </div>`;
+  }
 
   function productCard(p, pi) {
     const dur = hasDur(p);
@@ -140,27 +180,19 @@
           <div><label>Category</label><select data-p="${pi}" data-f="category">${Object.entries(CATS).map(([k, v]) => `<option value="${k}" ${p.category === k ? 'selected' : ''}>${v}</option>`).join('')}</select></div>
           <div><label>Ask customer for</label><select data-p="${pi}" data-f="needs">${Object.entries(NEEDS).map(([k, v]) => `<option value="${k}" ${(p.needs || '') === k ? 'selected' : ''}>${v}</option>`).join('')}</select></div>
           <div><label>Pricing</label><select data-p="${pi}" data-f="pricing">
-            <option value="monthly" ${dur ? 'selected' : ''}>Monthly (1 or 2 months)</option>
+            <option value="monthly" ${dur ? 'selected' : ''}>Subscription (1–12 months)</option>
             <option value="package" ${dur ? '' : 'selected'}>One-off package (e.g. Robux)</option></select></div>
         </div>
         ${p._new ? `<div class="grid3"><div><label>Product ID</label><input data-p="${pi}" data-f="id" value="${esc(p.id)}" maxlength="40"><p class="hint">Permanent. Letters, numbers and dashes.</p></div></div>` : `<p class="hint">Product ID: <code>${esc(p.id)}</code></p>`}
         <div class="desc-grid"><div><label>Description (English)</label><textarea rows="2" maxlength="300" data-p="${pi}" data-f="desc">${esc(p.desc)}</textarea></div><div><label>Description (Malay)</label><textarea rows="2" maxlength="300" data-p="${pi}" data-f="desc_ms">${esc(p.desc_ms || '')}</textarea></div></div>
 
+        ${dur ? `<h4>Durations offered</h4>
+        <div class="dur-chips">${MONTHS.map(m => `<label class="dur-chip"><input type="checkbox" data-p="${pi}" data-f="dur" value="${m}" ${p.durations.includes(m) ? 'checked' : ''}><span>${m === 12 ? '1 yr' : m + ' mo'}</span></label>`).join('')}</div>
+        <p class="hint">Tick the subscription lengths customers can choose (up to 12 months).</p>` : ''}
         <h4>${dur ? 'Plans' : 'Packages'}</h4>
-        <div class="table-wrap"><table>
-          <thead><tr><th>Name</th><th>Price (RM)</th>${dur ? '<th>2-month price</th>' : ''}<th>Stock</th><th class="promo-col">Promo price</th>${dur ? '<th class="promo-col">Promo 2-month</th>' : ''}<th></th></tr></thead>
-          <tbody>${p.options.map((o, oi) => `<tr>
-            <td><input class="wide" data-p="${pi}" data-o="${oi}" data-f="label" value="${esc(o.label)}" maxlength="60" placeholder="e.g. Private"></td>
-            <td>${num(pi, oi, 'price', o.price)}</td>
-            ${dur ? `<td>${num(pi, oi, 'price2', o.price2, o.price ? (o.price * 2).toFixed(2) : '')}</td>` : ''}
-            <td><input type="number" step="1" min="0" inputmode="numeric" data-p="${pi}" data-o="${oi}" data-f="stock" value="${o.stock ?? 0}"></td>
-            <td class="promo-col">${num(pi, oi, 'promo', o.promo, '—')}</td>
-            ${dur ? `<td class="promo-col">${num(pi, oi, 'promo2', o.promo2, '—')}</td>` : ''}
-            <td><button type="button" class="icon-btn danger" data-act="del-option" data-p="${pi}" data-o="${oi}" aria-label="Delete plan" ${p.options.length < 2 ? 'disabled' : ''}>✕</button></td>
-          </tr>`).join('')}</tbody>
-        </table></div>
+        ${p.options.map((o, oi) => planBlock(p, pi, o, oi, dur)).join('')}
         <button type="button" class="btn btn-ghost btn-sm" data-act="add-option" data-p="${pi}">+ Add ${dur ? 'plan' : 'package'}</button>
-        <p class="hint">Leave "2-month price" empty to charge 2 × monthly price. Leave promo prices empty for no promotion.</p>
+        <p class="hint">${dur ? 'Leave a duration price empty to charge monthly price × months (shown in grey). ' : ''}Leave promo prices empty for no promotion.</p>
 
         <div class="promo-box">
           <h4>Promotion ${ps === 'active' ? '<span class="badge b-promo">On</span>' : ps === 'ended' ? '<span class="badge b-muted">Ended</span>' : ''}</h4>
@@ -188,15 +220,33 @@
     if (el.dataset.o !== undefined) {
       const o = p.options[Number(el.dataset.o)];
       if (f === 'label') o.label = el.value;
-      else if (['price2', 'promo', 'promo2'].includes(f)) { if (el.value === '') delete o[f]; else o[f] = Number(el.value); }
-      else o[f] = Number(el.value);
+      else if (f === 'prices' || f === 'promos') {
+        const m = el.dataset.m;
+        o[f] = o[f] || {};
+        if (el.value === '') delete o[f][m]; else o[f][m] = Number(el.value);
+      } else if (f === 'promo') { if (el.value === '') delete o.promo; else o.promo = Number(el.value); }
+      else {
+        o[f] = Number(el.value);
+        // kemas kini anggaran harga (kelabu) untuk tempoh lain
+        if (f === 'price') el.closest('.plan').querySelectorAll('[data-f="prices"]').forEach(i => { i.placeholder = o.price ? (o.price * Number(i.dataset.m)).toFixed(2) : ''; });
+      }
     } else if (f === 'active') p.active = el.checked;
     else if (f === 'needs') p.needs = el.value || null;
     else if (f === 'promoEnds') p.promoEnds = el.value ? new Date(el.value).toISOString() : '';
     else if (f === 'pricing') {
       if (e.type !== 'change') return;
       p.durations = el.value === 'monthly' ? [1, 2] : [];
-      if (!p.durations.length) p.options.forEach(o => { delete o.price2; delete o.promo2; });
+      if (!p.durations.length) p.options.forEach(o => { o.prices = {}; o.promos = {}; });
+      renderCatalog();
+    } else if (f === 'dur') {
+      if (e.type !== 'change') return;
+      const m = Number(el.value);
+      if (el.checked) p.durations = [...new Set([...p.durations, m])].sort((a, b) => a - b);
+      else if (p.durations.length < 2) { el.checked = true; toast('Keep at least one duration.'); return; }
+      else {
+        p.durations = p.durations.filter(d => d !== m);
+        if (m > 1) p.options.forEach(o => { if (o.prices) delete o.prices[m]; if (o.promos) delete o.promos[m]; });
+      }
       renderCatalog();
     } else if (f === 'id') p.id = slug(el.value);
     else {
@@ -249,13 +299,13 @@
       if (!confirm(`Delete "${p.name || 'this product'}"? It will be removed from the website after you save.`)) return;
       products.splice(pi, 1);
     } else if (act === 'add-option') {
-      p.options.push({ key: '', label: '', price: 0, stock: 0 });
+      p.options.push({ key: '', label: '', price: 0, stock: 0, prices: {}, promos: {} });
       p._open = true;
     } else if (act === 'del-option') {
       if (p.options.length < 2) return;
       p.options.splice(Number(b.dataset.o), 1);
     } else if (act === 'clear-promo') {
-      p.options.forEach(o => { delete o.promo; delete o.promo2; });
+      p.options.forEach(o => { delete o.promo; o.promos = {}; });
       p.promoLabel = ''; p.promoLabel_ms = ''; p.promoEnds = '';
     } else return;
     markDirty();
@@ -278,7 +328,7 @@
     products.unshift({
       _new: true, _open: true, id: '', name: '', short: '', category: 'streaming', logo: '', type: 'Private',
       needs: 'device', durations: [1, 2], active: true, desc: '', desc_ms: '',
-      options: [{ key: '', label: 'Private', price: 0, stock: 0 }]
+      options: [{ key: '', label: 'Private', price: 0, stock: 0, prices: {}, promos: {} }]
     });
     markDirty();
     renderCatalog();
@@ -292,7 +342,7 @@
     try {
       const j = await api('/api/catalog', { method: 'POST', body: JSON.stringify({ products: payload }) });
       const open = new Set(products.filter(p => p._open).map(p => p.id));
-      products = j.products.map(p => ({ ...p, _open: open.has(p.id), options: p.options.map(o => ({ ...o })) }));
+      products = j.products.map(p => editable(p, { _open: open.has(p.id) }));
       box.hidden = true;
       clearDirty();
       renderCatalog();
