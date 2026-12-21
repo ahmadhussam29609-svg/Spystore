@@ -65,30 +65,39 @@ function sanitizeCatalog(input) {
       const olabel = str(o && o.label, 60);
       const key = (str(o && o.key, 40).replace(/[^a-zA-Z0-9_-]/g, '')) || slug(olabel, 40);
       const where = `${label} → ${olabel || `plan #${j + 1}`}`;
-      const price = money(o && o.price);
+      // Harga 1 bulan wajib jika produk dijual sebulan atau sebagai pakej; jika tidak, ia pilihan
+      // (digunakan sebagai harga asas: kosong pada tempoh lain = harga bulanan × bulan).
+      const needsBase = !durations.length || durations.includes(1);
+      const rawPrice = money(o && o.price);
+      const price = rawPrice > 0 ? rawPrice : null;
       if (!olabel) errors.push(`${where}: plan name is required.`);
       if (!key) return;
       if (seenOpt.has(key)) { errors.push(`${where}: duplicate plan.`); return; }
-      if (price === null || price <= 0) { errors.push(`${where}: price must be more than 0.`); return; }
+      if (rawPrice === null && o && o.price !== '' && o.price != null && o.price !== 0) { errors.push(`${where}: price is not valid.`); return; }
+      if (needsBase && !price) { errors.push(`${where}: price must be more than 0.`); return; }
       seenOpt.add(key);
-      const opt = { key, label: olabel || key, price, stock: int(o.stock, 9999) };
+      const opt = { key, label: olabel || key, stock: int(o.stock, 9999) };
+      if (price) opt.price = price;
       const promo = money(o.promo);
-      if (promo) {
+      if (promo && price) {
         if (promo >= price) errors.push(`${where}: promo price must be lower than RM${price.toFixed(2)}.`);
         else opt.promo = promo;
       }
-      // Harga & promo untuk tempoh 2–12 bulan (kosong = harga bulanan × bulan)
+      // Harga & promo untuk tempoh 2–12 bulan
       const prices = {}, promos = {};
+      let missing = false;
       durations.filter(d => d > 1).forEach(d => {
         const v = money(mapVal(o.prices, d, d === 2 ? o.price2 : null));
         if (v) prices[d] = v;
-        const normal = v || Math.round(price * d * 100) / 100;
+        const normal = v || (price ? round2(price * d) : null);
+        if (!normal) { errors.push(`${where}: enter a price for ${d === 12 ? '1 year' : `${d} months`}.`); missing = true; return; }
         const pv = money(mapVal(o.promos, d, d === 2 ? o.promo2 : null));
         if (pv) {
           if (pv >= normal) errors.push(`${where}: ${d}-month promo price must be lower than RM${normal.toFixed(2)}.`);
           else promos[d] = pv;
         }
       });
+      if (missing) return;
       if (Object.keys(prices).length) opt.prices = prices;
       if (Object.keys(promos).length) opt.promos = promos;
       options.push(opt);

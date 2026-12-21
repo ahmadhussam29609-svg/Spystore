@@ -141,8 +141,11 @@
     if (pm) return pm;
     return o.promo ? Math.min(regular, round2(o.promo * months)) : regular;
   }
-  const minPrice = p => Math.min(...p.options.map(o => unitPrice(p, o, 1)));
-  const minRegular = p => Math.min(...p.options.map(o => o.price));
+  // Tempoh terpendek yang dijual (tiada minimum: produk boleh dijual 1 tahun sahaja)
+  const firstDur = p => hasDurations(p) ? p.durations[0] : null;
+  const perLabel = p => { const d = firstDur(p); return !d ? '' : d === 1 ? t('price.perMonth') : `/ ${monthsLabel(d)}`; };
+  const minPrice = p => Math.min(...p.options.map(o => unitPrice(p, o, firstDur(p))));
+  const minRegular = p => Math.min(...p.options.map(o => regularPrice(p, o, firstDur(p))));
   // Harga dengan harga asal dipotong jika promosi aktif
   function priceHtml(now, was) {
     return now < was ? `<s class="was">${esc(rm(was))}</s> ${esc(rm(now))}` : esc(rm(now));
@@ -182,12 +185,12 @@
       const ok = inStock(p);
       return `<button type="button" class="product${ok ? '' : ' disabled'}" data-product="${esc(p.id)}">
         <div class="product-top">
-          <img src="${esc(p.logo)}" alt="" width="48" height="48" loading="lazy">
+          <img src="${esc(p.logo || '/assets/img/favicon.png')}" alt="" width="48" height="48" loading="lazy">
           <div><div class="product-name">${esc(p.name)}</div><div class="tags"><span class="tag">${esc(p.type)}</span>${promoBadge(p)}</div></div>
         </div>
         <p class="product-desc">${esc(descOf(p))}</p>
         <div class="product-foot">
-          <span class="price"><small>${esc(t('price.from'))} </small>${priceHtml(minPrice(p), minRegular(p))}${hasDurations(p) ? `<small> ${esc(t('price.perMonth'))}</small>` : ''}</span>
+          <span class="price">${(p.options || []).length > 1 || hasDurations(p) ? `<small>${esc(t('price.from'))} </small>` : ''}${priceHtml(minPrice(p), minRegular(p))}${hasDurations(p) ? `<small> ${esc(perLabel(p))}</small>` : ''}</span>
           <span class="stock${ok ? '' : ' out'}">${esc(t(ok ? 'stock.in' : 'stock.out'))}</span>
         </div>
       </button>`;
@@ -206,11 +209,11 @@
       const o = p.options.find(x => x.key === sel.optionKey);
       const unit = unitPrice(p, o, sel.months);
       const ok = o.stock > 0;
-      const perMo = hasDurations(p) ? ` ${t('price.perMonth')}` : '';
+      const perMo = hasDurations(p) ? ` ${perLabel(p)}` : '';
       body.innerHTML = `
         <button type="button" class="icon-btn modal-close" data-close aria-label="${esc(t('close'))}">✕</button>
         <div class="product-top">
-          <img src="${esc(p.logo)}" alt="" width="48" height="48">
+          <img src="${esc(p.logo || '/assets/img/favicon.png')}" alt="" width="48" height="48">
           <div><h2 id="productModalName" class="modal-title">${esc(p.name)}</h2><div class="tags"><span class="tag">${esc(p.type)}</span>${promoBadge(p)}</div></div>
         </div>
         <p class="muted" style="margin-top:12px">${esc(descOf(p))}</p>
@@ -218,7 +221,7 @@
           <div class="option-label">${esc(t(hasDurations(p) ? 'product.plan' : 'product.package'))}</div>
           <div class="option-grid">${p.options.map(x => `
             <label class="option"><input type="radio" name="opt" value="${esc(x.key)}" ${x.key === sel.optionKey ? 'checked' : ''} ${x.stock > 0 ? '' : 'disabled'}>
-              <span>${esc(x.label)}<small>${x.stock > 0 ? priceHtml(unitPrice(p, x, 1), x.price) + esc(perMo) : esc(t('stock.out'))}</small></span></label>`).join('')}
+              <span>${esc(x.label)}<small>${x.stock > 0 ? priceHtml(unitPrice(p, x, firstDur(p)), regularPrice(p, x, firstDur(p))) + esc(perMo) : esc(t('stock.out'))}</small></span></label>`).join('')}
           </div>` : ''}
         ${hasDurations(p) ? `
           <div class="option-label">${esc(t('product.duration'))}</div>
@@ -299,7 +302,7 @@
     box.innerHTML = `
       <div class="cart-list">${lines.map(l => `
         <div class="cart-item">
-          <img src="${esc(l.p.logo)}" alt="" width="40" height="40">
+          <img src="${esc(l.p.logo || '/assets/img/favicon.png')}" alt="" width="40" height="40">
           <div><div class="n">${esc(l.p.short)} · ${esc(l.o.label)}</div>
             <div class="d">${l.it.months ? `${esc(monthsLabel(l.it.months))} · ` : ''}${l.it.qty} × ${rm2(l.unit)}</div></div>
           <div class="r"><div class="n">${rm2(l.subtotal)}</div><button type="button" data-remove="${l.i}">${esc(t('cart.remove'))}</button></div>
@@ -536,7 +539,7 @@
     $('#platformTabs').innerHTML = apps.map(a => {
       const p = productById(a);
       const label = a === 'all' ? t('trending.all') : (p ? p.short : a);
-      return `<button type="button" class="tab" role="tab" data-app="${a}" aria-selected="${a === state.trendApp}">${p ? `<img src="${esc(p.logo)}" alt="" width="20" height="20">` : ''}${esc(label)}</button>`;
+      return `<button type="button" class="tab" role="tab" data-app="${a}" aria-selected="${a === state.trendApp}">${p ? `<img src="${esc(p.logo || '/assets/img/favicon.png')}" alt="" width="20" height="20">` : ''}${esc(label)}</button>`;
     }).join('');
     const cats = TREND_CATS.filter(c => trendList(c.id).length);
     if (!cats.some(c => c.id === state.trendCat) && cats.length) state.trendCat = cats[0].id;
@@ -560,7 +563,7 @@
         <div class="img-wrap">
           ${it.poster ? `<img src="${esc(it.poster)}" alt="" loading="lazy">` : ''}
           <span class="rank">#${i + 1}</span>
-          ${p ? `<img class="badge-app" src="${esc(p.logo)}" alt="${esc(p.short)}">` : ''}
+          ${p ? `<img class="badge-app" src="${esc(p.logo || '/assets/img/favicon.png')}" alt="${esc(p.short)}">` : ''}
         </div>
         <div class="t">${esc(it.title)}</div>
         <div class="s">${esc([it.year, t(it.mediaType === 'SERIES' ? 'type.series' : 'type.movie')].filter(Boolean).join(' · '))}</div>

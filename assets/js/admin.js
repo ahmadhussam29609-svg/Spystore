@@ -135,7 +135,7 @@
       <table class="dur-table">
         <thead><tr>${dur ? '<th>Duration</th>' : ''}<th>Price (RM)</th><th class="promo-col">Promo price</th></tr></thead>
         <tbody>${rows.map(m => m === 1 ? `<tr>
-            ${dur ? `<td>${sold1 ? '1 month' : '1 month <span class="hint">(base price, not sold)</span>'}</td>` : ''}
+            ${dur ? `<td>${sold1 ? '1 month' : 'Monthly rate <span class="hint">(optional, not sold)</span>'}</td>` : ''}
             <td>${num(pi, oi, 'price', o.price || '')}</td>
             <td class="promo-col">${num(pi, oi, 'promo', o.promo, '—')}</td></tr>` : `<tr>
             <td>${monthName(m)}</td>
@@ -184,15 +184,15 @@
             <option value="package" ${dur ? '' : 'selected'}>One-off package (e.g. Robux)</option></select></div>
         </div>
         ${p._new ? `<div class="grid3"><div><label>Product ID</label><input data-p="${pi}" data-f="id" value="${esc(p.id)}" maxlength="40"><p class="hint">Permanent. Letters, numbers and dashes.</p></div></div>` : `<p class="hint">Product ID: <code>${esc(p.id)}</code></p>`}
-        <div class="desc-grid"><div><label>Description (English)</label><textarea rows="2" maxlength="300" data-p="${pi}" data-f="desc">${esc(p.desc)}</textarea></div><div><label>Description (Malay)</label><textarea rows="2" maxlength="300" data-p="${pi}" data-f="desc_ms">${esc(p.desc_ms || '')}</textarea></div></div>
+        <div class="desc-grid"><div><label>Description (English)</label><textarea rows="3" maxlength="300" data-p="${pi}" data-f="desc">${esc(p.desc)}</textarea></div><div><label>Description (Malay)</label><textarea rows="3" maxlength="300" data-p="${pi}" data-f="desc_ms">${esc(p.desc_ms || '')}</textarea></div></div>
 
         ${dur ? `<h4>Durations offered</h4>
         <div class="dur-chips">${MONTHS.map(m => `<label class="dur-chip"><input type="checkbox" data-p="${pi}" data-f="dur" value="${m}" ${p.durations.includes(m) ? 'checked' : ''}><span>${m === 12 ? '1 yr' : m + ' mo'}</span></label>`).join('')}</div>
-        <p class="hint">Tick the subscription lengths customers can choose (up to 12 months).</p>` : ''}
+        <p class="hint">Tick only the lengths you sell — there is no minimum. For example, untick 1 mo and tick 1 yr for a yearly-only product.</p>` : ''}
         <h4>${dur ? 'Plans' : 'Packages'}</h4>
         ${p.options.map((o, oi) => planBlock(p, pi, o, oi, dur)).join('')}
         <button type="button" class="btn btn-ghost btn-sm" data-act="add-option" data-p="${pi}">+ Add ${dur ? 'plan' : 'package'}</button>
-        <p class="hint">${dur ? 'Leave a duration price empty to charge monthly price × months (shown in grey). ' : ''}Leave promo prices empty for no promotion.</p>
+        <p class="hint">${dur ? 'Leave a duration price empty to charge monthly rate × months (shown in grey). If 1 month is not sold, you can leave the monthly rate empty and enter each price yourself. ' : ''}Leave promo prices empty for no promotion.</p>
 
         <div class="promo-box">
           <h4>Promotion ${ps === 'active' ? '<span class="badge b-promo">On</span>' : ps === 'ended' ? '<span class="badge b-muted">Ended</span>' : ''}</h4>
