@@ -1,33 +1,36 @@
-/* SPYSTORE — where to watch + katalog langganan */
+/* SPYSTORE — where to watch + subscription catalog */
 (() => {
   'use strict';
 
   const WA_NUMBER = '60189066291';
-  const CART_KEY = 'spystore_cart_v2';
-  const CUSTOMER_KEY = 'spystore_customer_v2';
+  const KEYS = { cart: 'spystore_cart_v2', customer: 'spystore_customer_v2', lang: 'spystore_lang', theme: 'spystore_theme' };
   const PLATFORMS = ['netflix', 'disney', 'hbomax', 'primevideo'];
-  const CATEGORY_LABELS = { all: 'Semua', streaming: 'Streaming', music: 'Muzik', creative: 'Kreatif', gaming: 'Gaming' };
   const TREND_CATS = [
-    { id: 'series', label: 'Siri popular', all: 'tv_my', app: 'series' },
-    { id: 'movies', label: 'Filem popular', all: 'movie_my', app: 'movies' },
-    { id: 'new', label: 'Baharu', all: 'new_in', app: 'newReleases' },
-    { id: 'kdrama', label: 'K-Drama', all: 'kdrama', app: 'kdrama' },
-    { id: 'top', label: 'Rating tertinggi', all: 'popcorn', app: 'popcorn' },
-    { id: 'exclusive', label: 'Eksklusif', all: 'only_on', app: 'onlyOn' }
+    { id: 'series', all: 'tv_my', app: 'series' },
+    { id: 'movies', all: 'movie_my', app: 'movies' },
+    { id: 'new', all: 'new_in', app: 'newReleases' },
+    { id: 'kdrama', all: 'kdrama', app: 'kdrama' },
+    { id: 'top', all: 'popcorn', app: 'popcorn' },
+    { id: 'exclusive', all: 'only_on', app: 'onlyOn' }
   ];
-  const NEEDS_FIELDS = {
-    device: { label: 'Peranti yang digunakan', placeholder: 'Cth: Smart TV, telefon, laptop', type: 'text', hint: 'Untuk Netflix, Disney+, HBO Max & Prime Video.' },
-    email: { label: 'E-mel untuk jemputan', placeholder: 'nama@gmail.com', type: 'email', hint: 'Untuk YouTube Premium & Canva Pro (dijemput ke e-mel ini).' },
-    roblox: { label: 'Username Roblox', placeholder: 'Cth: Player_123', type: 'text', hint: 'Username sahaja. Jangan sekali-kali beri kata laluan.' }
+  const NEEDS = {
+    device: { label: 'form.device', ph: 'form.devicePh', hint: 'form.deviceHint', type: 'text' },
+    email: { label: 'form.email', ph: 'form.emailPh', hint: 'form.emailHint', type: 'email' },
+    roblox: { label: 'form.roblox', ph: 'form.robloxPh', hint: 'form.robloxHint', type: 'text' }
   };
 
   const state = {
+    lang: 'en',
     products: [],
-    cart: readJSON(CART_KEY, []),
+    cart: readJSON(KEYS.cart, []),
     trending: null,
     trendApp: 'all',
     trendCat: 'series',
-    catalogFilter: 'all'
+    catalogFilter: 'all',
+    results: null,
+    lastQuery: '',
+    openProduct: null,
+    checkoutDone: null
   };
 
   /* ---------- Utiliti ---------- */
@@ -36,6 +39,14 @@
   const rm = n => 'RM' + Number(n || 0).toFixed(2).replace(/\.00$/, '');
   const rm2 = n => 'RM' + Number(n || 0).toFixed(2);
   const round2 = n => Math.round(n * 100) / 100;
+
+  function t(key, vars) {
+    const dict = window.SPY_I18N || {};
+    let s = (dict[state.lang] && dict[state.lang][key]) ?? (dict.en && dict.en[key]) ?? key;
+    if (vars) for (const [k, v] of Object.entries(vars)) s = s.split(`{${k}}`).join(v);
+    return s;
+  }
+  const monthsLabel = n => t(n > 1 ? 'product.months' : 'product.month', { n });
 
   function readJSON(key, fallback) {
     try { const v = JSON.parse(localStorage.getItem(key)); return v ?? fallback; } catch { return fallback; }
@@ -59,18 +70,51 @@
     return r.json();
   }
 
-  function waLink(text) {
-    return `https://wa.me/${WA_NUMBER}${text ? `?text=${encodeURIComponent(text)}` : ''}`;
+  const waLink = text => `https://wa.me/${WA_NUMBER}${text ? `?text=${encodeURIComponent(text)}` : ''}`;
+  const openDialog = id => { const d = document.getElementById(id); if (!d.open) d.showModal(); };
+  const closeDialog = id => { const d = document.getElementById(id); if (d.open) d.close(); };
+
+  /* ---------- Bahasa & tema ---------- */
+  function applyStatic() {
+    document.documentElement.lang = state.lang;
+    document.querySelectorAll('[data-i18n]').forEach(el => { el.textContent = t(el.dataset.i18n); });
+    document.querySelectorAll('[data-i18n-html]').forEach(el => { el.innerHTML = t(el.dataset.i18nHtml); });
+    document.querySelectorAll('[data-i18n-placeholder]').forEach(el => { el.placeholder = t(el.dataset.i18nPlaceholder); });
+    document.querySelectorAll('[data-i18n-aria]').forEach(el => { el.setAttribute('aria-label', t(el.dataset.i18nAria)); });
+    const lt = $('#langToggle');
+    lt.textContent = state.lang === 'en' ? 'BM' : 'EN';
+    lt.setAttribute('aria-label', t('lang.switch'));
+    lt.title = t('lang.switch');
+    updateThemeButton();
+    document.querySelectorAll('[data-wa]').forEach(a => { a.href = waLink(t('wa.enquiry')); a.target = '_blank'; a.rel = 'noopener'; });
   }
 
-  function openDialog(id) {
-    const d = document.getElementById(id);
-    if (!d.open) d.showModal();
-    return d;
+  function setLang(lang) {
+    state.lang = lang === 'ms' ? 'ms' : 'en';
+    try { localStorage.setItem(KEYS.lang, state.lang); } catch { /* abaikan */ }
+    applyStatic();
+    renderCatalogFilter();
+    renderCatalog();
+    renderTrendTabs();
+    renderTrending();
+    renderSuggestions();
+    if (state.results) renderResults();
+    if ($('#cartDrawer').open) { if (state.checkoutDone) renderDone(); else renderCart(); }
+    if ($('#productModal').open && state.openProduct) state.openProduct();
   }
-  function closeDialog(id) {
-    const d = document.getElementById(id);
-    if (d.open) d.close();
+
+  function currentTheme() { return document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light'; }
+  function updateThemeButton() {
+    const b = $('#themeToggle');
+    const label = t(currentTheme() === 'dark' ? 'theme.light' : 'theme.dark');
+    b.setAttribute('aria-label', label);
+    b.title = label;
+  }
+  function toggleTheme() {
+    const next = currentTheme() === 'dark' ? 'light' : 'dark';
+    document.documentElement.setAttribute('data-theme', next);
+    try { localStorage.setItem(KEYS.theme, next); } catch { /* abaikan */ }
+    updateThemeButton();
   }
 
   /* ---------- Katalog ---------- */
@@ -78,6 +122,7 @@
   const hasDurations = p => Array.isArray(p.durations) && p.durations.length > 0;
   const inStock = p => p.active !== false && p.options.some(o => o.stock > 0);
   const minPrice = p => Math.min(...p.options.map(o => o.price));
+  const descOf = p => (state.lang === 'ms' && p.desc_ms) ? p.desc_ms : p.desc;
   function unitPrice(p, o, months) {
     if (!hasDurations(p)) return o.price;
     return months === 2 ? (o.price2 || round2(o.price * 2)) : o.price;
@@ -85,14 +130,11 @@
 
   async function loadCatalog() {
     try {
-      const d = await getJSON('/api/catalog');
-      state.products = d.products;
+      state.products = (await getJSON('/api/catalog')).products;
     } catch {
-      const d = await getJSON('/data/catalog.json');
-      state.products = d.products;
+      state.products = (await getJSON('/data/catalog.json')).products;
     }
     state.products = state.products.filter(p => p.active !== false);
-    // Buang item troli yang tidak lagi sah
     state.cart = state.cart.filter(it => {
       const p = productById(it.productId);
       return p && p.options.some(o => o.key === it.optionKey);
@@ -105,7 +147,7 @@
   function renderCatalogFilter() {
     const cats = ['all', ...new Set(state.products.map(p => p.category))];
     $('#catalogFilter').innerHTML = cats.map(c =>
-      `<button type="button" class="chip" data-cat="${esc(c)}" aria-pressed="${c === state.catalogFilter}">${esc(CATEGORY_LABELS[c] || c)}</button>`).join('');
+      `<button type="button" class="chip" data-cat="${esc(c)}" aria-pressed="${c === state.catalogFilter}">${esc(t('catalog.' + c))}</button>`).join('');
   }
 
   function renderCatalog() {
@@ -117,10 +159,10 @@
           <img src="${esc(p.logo)}" alt="" width="48" height="48" loading="lazy">
           <div><div class="product-name">${esc(p.name)}</div><span class="tag">${esc(p.type)}</span></div>
         </div>
-        <p class="product-desc">${esc(p.desc)}</p>
+        <p class="product-desc">${esc(descOf(p))}</p>
         <div class="product-foot">
-          <span class="price"><small>dari </small>${rm(minPrice(p))}${hasDurations(p) ? '<small> /bulan</small>' : ''}</span>
-          <span class="stock${ok ? '' : ' out'}">${ok ? 'Ada stok' : 'Stok habis'}</span>
+          <span class="price"><small>${esc(t('price.from'))} </small>${rm(minPrice(p))}${hasDurations(p) ? `<small> ${esc(t('price.perMonth'))}</small>` : ''}</span>
+          <span class="stock${ok ? '' : ' out'}">${esc(t(ok ? 'stock.in' : 'stock.out'))}</span>
         </div>
       </button>`;
     }).join('');
@@ -138,32 +180,33 @@
       const o = p.options.find(x => x.key === sel.optionKey);
       const unit = unitPrice(p, o, sel.months);
       const ok = o.stock > 0;
+      const perMo = hasDurations(p) ? ` ${t('price.perMonth')}` : '';
       body.innerHTML = `
-        <button type="button" class="icon-btn modal-close" data-close aria-label="Tutup">✕</button>
+        <button type="button" class="icon-btn modal-close" data-close aria-label="${esc(t('close'))}">✕</button>
         <div class="product-top">
           <img src="${esc(p.logo)}" alt="" width="48" height="48">
-          <div><h2 id="productModalName" style="margin:0">${esc(p.name)}</h2><span class="tag">${esc(p.type)}</span></div>
+          <div><h2 id="productModalName" class="modal-title">${esc(p.name)}</h2><span class="tag">${esc(p.type)}</span></div>
         </div>
-        <p class="muted" style="margin-top:12px">${esc(p.desc)}</p>
+        <p class="muted" style="margin-top:12px">${esc(descOf(p))}</p>
         ${p.options.length > 1 ? `
-          <div class="option-label">${hasDurations(p) ? 'Jenis pelan' : 'Pakej'}</div>
+          <div class="option-label">${esc(t(hasDurations(p) ? 'product.plan' : 'product.package'))}</div>
           <div class="option-grid">${p.options.map(x => `
             <label class="option"><input type="radio" name="opt" value="${esc(x.key)}" ${x.key === sel.optionKey ? 'checked' : ''} ${x.stock > 0 ? '' : 'disabled'}>
-              <span>${esc(x.label)}<small>${x.stock > 0 ? rm(x.price) + (hasDurations(p) ? ' /bulan' : '') : 'Stok habis'}</small></span></label>`).join('')}
+              <span>${esc(x.label)}<small>${x.stock > 0 ? esc(rm(x.price) + perMo) : esc(t('stock.out'))}</small></span></label>`).join('')}
           </div>` : ''}
         ${hasDurations(p) ? `
-          <div class="option-label">Tempoh</div>
+          <div class="option-label">${esc(t('product.duration'))}</div>
           <div class="option-grid">${p.durations.map(m => `
             <label class="option"><input type="radio" name="months" value="${m}" ${m === sel.months ? 'checked' : ''}>
-              <span>${m} bulan<small>${rm(unitPrice(p, o, m))}</small></span></label>`).join('')}
+              <span>${esc(monthsLabel(m))}<small>${rm(unitPrice(p, o, m))}</small></span></label>`).join('')}
           </div>` : ''}
-        <div class="option-label">Kuantiti</div>
-        <div class="qty"><button type="button" data-qty="-1" aria-label="Kurang">−</button><span aria-live="polite">${sel.qty}</span><button type="button" data-qty="1" aria-label="Tambah">+</button></div>
-        <div class="total-row"><span class="muted">Jumlah</span><strong>${rm2(unit * sel.qty)}</strong></div>
-        ${ok ? '' : '<p class="notice">Pilihan ini kehabisan stok. Hubungi admin untuk semak bila stok baharu masuk.</p>'}
+        <div class="option-label">${esc(t('product.qty'))}</div>
+        <div class="qty"><button type="button" data-qty="-1" aria-label="${esc(t('qty.less'))}">−</button><span aria-live="polite">${sel.qty}</span><button type="button" data-qty="1" aria-label="${esc(t('qty.more'))}">+</button></div>
+        <div class="total-row"><span class="muted">${esc(t('product.total'))}</span><strong>${rm2(unit * sel.qty)}</strong></div>
+        ${ok ? '' : `<p class="notice">${esc(t('product.outNotice'))}</p>`}
         <div class="actions">
-          <button type="button" class="btn btn-ghost" data-add ${ok ? '' : 'disabled'}>Tambah ke troli</button>
-          <button type="button" class="btn btn-primary" data-buy ${ok ? '' : 'disabled'}>Tempah sekarang</button>
+          <button type="button" class="btn btn-ghost" data-add ${ok ? '' : 'disabled'}>${esc(t('product.add'))}</button>
+          <button type="button" class="btn btn-primary" data-buy ${ok ? '' : 'disabled'}>${esc(t('product.buy'))}</button>
         </div>`;
     };
 
@@ -177,16 +220,17 @@
     body.onclick = e => {
       const q = e.target.closest('[data-qty]');
       if (q) { sel.qty = Math.min(10, Math.max(1, sel.qty + Number(q.dataset.qty))); render(); return; }
-      if (e.target.closest('[data-add]')) { addToCart(p.id, sel); closeDialog('productModal'); toast(`${p.short} ditambah ke troli`); return; }
+      if (e.target.closest('[data-add]')) { addToCart(p.id, sel); closeDialog('productModal'); toast(t('product.added', { name: p.short })); return; }
       if (e.target.closest('[data-buy]')) { addToCart(p.id, sel); closeDialog('productModal'); openCart(); }
     };
+    state.openProduct = render;
     render();
     openDialog('productModal');
   }
 
   /* ---------- Troli ---------- */
   function saveCart() {
-    writeJSON(CART_KEY, state.cart);
+    writeJSON(KEYS.cart, state.cart);
     const n = state.cart.reduce((s, it) => s + it.qty, 0);
     const el = $('#cartCount');
     el.textContent = n;
@@ -210,6 +254,7 @@
   }
 
   function openCart() {
+    state.checkoutDone = null;
     renderCart();
     openDialog('cartDrawer');
   }
@@ -218,67 +263,81 @@
     const box = $('#cartContent');
     const lines = cartLines();
     if (!lines.length) {
-      box.innerHTML = `<div class="state">Troli anda kosong.<br><br><button type="button" class="btn btn-primary btn-sm" data-goto-catalog>Lihat katalog</button></div>`;
+      box.innerHTML = `<div class="state">${esc(t('cart.empty'))}<br><br><button type="button" class="btn btn-primary btn-sm" data-goto-catalog>${esc(t('cart.browse'))}</button></div>`;
       return;
     }
     const total = round2(lines.reduce((s, l) => s + l.subtotal, 0));
     const needs = [...new Set(lines.map(l => l.p.needs).filter(Boolean))];
-    const saved = readJSON(CUSTOMER_KEY, {});
+    const form = $('#checkoutForm');
+    const saved = form ? Object.fromEntries(new FormData(form)) : readJSON(KEYS.customer, {});
     box.innerHTML = `
-      <div>${lines.map(l => `
+      <div class="cart-list">${lines.map(l => `
         <div class="cart-item">
           <img src="${esc(l.p.logo)}" alt="" width="40" height="40">
           <div><div class="n">${esc(l.p.short)} · ${esc(l.o.label)}</div>
-            <div class="d">${l.it.months ? `${l.it.months} bulan · ` : ''}${l.it.qty} × ${rm2(l.unit)}</div></div>
-          <div class="r"><div class="n">${rm2(l.subtotal)}</div><button type="button" data-remove="${l.i}">Buang</button></div>
-        </div>`).join('<hr style="border:0;border-top:1px solid var(--border);margin:12px 0">')}
+            <div class="d">${l.it.months ? `${esc(monthsLabel(l.it.months))} · ` : ''}${l.it.qty} × ${rm2(l.unit)}</div></div>
+          <div class="r"><div class="n">${rm2(l.subtotal)}</div><button type="button" data-remove="${l.i}">${esc(t('cart.remove'))}</button></div>
+        </div>`).join('')}
       </div>
-      <div class="total-row" style="margin:0"><span class="muted">Jumlah</span><strong>${rm2(total)}</strong></div>
+      <div class="total-row" style="margin:0"><span class="muted">${esc(t('product.total'))}</span><strong>${rm2(total)}</strong></div>
       <form class="form" id="checkoutForm" novalidate>
-        <div class="field"><label for="fName">Nama</label><input id="fName" name="name" autocomplete="name" required maxlength="80" value="${esc(saved.name || '')}"></div>
-        <div class="field"><label for="fPhone">Nombor WhatsApp</label><input id="fPhone" name="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="0123456789" required maxlength="20" value="${esc(saved.phone || '')}"></div>
+        <div class="field"><label for="fName">${esc(t('form.name'))}</label><input id="fName" name="name" autocomplete="name" required maxlength="80" value="${esc(saved.name || '')}"></div>
+        <div class="field"><label for="fPhone">${esc(t('form.phone'))}</label><input id="fPhone" name="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="0123456789" required maxlength="20" value="${esc(saved.phone || '')}"></div>
         ${needs.map(n => {
-          const f = NEEDS_FIELDS[n];
-          return `<div class="field"><label for="f_${n}">${esc(f.label)}</label><input id="f_${n}" name="${n}" type="${f.type}" placeholder="${esc(f.placeholder)}" required maxlength="120" value="${esc(saved[n] || '')}"><div class="hint">${esc(f.hint)}</div></div>`;
+          const f = NEEDS[n];
+          return `<div class="field"><label for="f_${n}">${esc(t(f.label))}</label><input id="f_${n}" name="${n}" type="${f.type}" placeholder="${esc(t(f.ph))}" required maxlength="120" value="${esc(saved[n] || '')}"><div class="hint">${esc(t(f.hint))}</div></div>`;
         }).join('')}
-        <p class="notice">Kami <strong>tidak akan</strong> meminta kata laluan anda. Bayaran dibuat selepas admin sahkan stok di WhatsApp.</p>
-        <button type="submit" class="btn btn-primary btn-block">Teruskan ke WhatsApp</button>
+        <p class="notice">${t('form.notice')}</p>
+        <button type="submit" class="btn btn-primary btn-block">${esc(t('form.submit'))}</button>
       </form>`;
   }
 
   function validateCheckout(f) {
     const v = name => (f.elements[name] ? f.elements[name].value.trim() : '');
     const data = { name: v('name'), phone: v('phone').replace(/[^\d+]/g, ''), details: {} };
-    if (data.name.length < 2) return { error: 'Sila isi nama anda.', field: 'name' };
+    if (data.name.length < 2) return { error: t('err.name'), field: 'name' };
     if (/^0\d{8,10}$/.test(data.phone)) data.phone = '6' + data.phone;
-    if (!/^\+?\d{9,15}$/.test(data.phone)) return { error: 'Nombor WhatsApp tidak sah.', field: 'phone' };
-    for (const n of ['device', 'email', 'roblox']) {
+    data.phone = data.phone.replace(/^\+/, '');
+    if (!/^\d{9,15}$/.test(data.phone)) return { error: t('err.phone'), field: 'phone' };
+    for (const n of Object.keys(NEEDS)) {
       if (!f.elements[n]) continue;
       const val = v(n);
-      if (!val) return { error: `Sila isi ${NEEDS_FIELDS[n].label.toLowerCase()}.`, field: n };
-      if (n === 'email' && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(val)) return { error: 'E-mel tidak sah.', field: n };
-      if (n === 'roblox' && !/^[A-Za-z0-9_]{3,20}$/.test(val)) return { error: 'Username Roblox tidak sah (3–20 huruf, nombor atau _).', field: n };
+      if (!val) return { error: t('err.required', { field: t(NEEDS[n].label) }), field: n };
+      if (n === 'email' && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(val)) return { error: t('err.email'), field: n };
+      if (n === 'roblox' && !/^[A-Za-z0-9_]{3,20}$/.test(val)) return { error: t('err.roblox'), field: n };
       data.details[n] = val;
     }
     return { data };
   }
 
-  function buildWaText(ref, lines, total, data) {
-    const rows = lines.map(l => `• ${l.name} ${l.optionLabel}${l.months ? ` · ${l.months} bulan` : ''}${l.qty > 1 ? ` × ${l.qty}` : ''} — ${rm2(l.subtotal)}`);
+  // Templat mesej WhatsApp kepada admin (format *tebal* WhatsApp).
+  function buildWaText(order, data) {
+    const date = new Intl.DateTimeFormat(state.lang === 'ms' ? 'ms-MY' : 'en-GB', {
+      timeZone: 'Asia/Kuala_Lumpur', day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit'
+    }).format(order.createdAt ? new Date(order.createdAt) : new Date());
+    const items = order.lines.map((l, i) => {
+      const plan = [l.optionLabel, l.months ? monthsLabel(l.months) : ''].filter(Boolean).join(' · ');
+      return `${i + 1}. ${l.name} — ${plan}${l.qty > 1 ? ` × ${l.qty}` : ''}\n    ${rm2(l.subtotal)}`;
+    });
     const d = data.details;
     return [
-      'Hai SPYSTORE, saya nak buat tempahan:',
+      `*${t('wa.header')}*`,
+      `${t('wa.ref')}: ${order.ref}`,
+      `${t('wa.date')}: ${date}`,
       '',
-      ...rows,
+      `*${t('wa.items')}*`,
+      ...items,
       '',
-      `Jumlah: ${rm2(total)}`,
-      `Rujukan: ${ref}`,
-      `Nama: ${data.name}`,
-      d.device ? `Peranti: ${d.device}` : null,
-      d.email ? `E-mel: ${d.email}` : null,
-      d.roblox ? `Username Roblox: ${d.roblox}` : null,
+      `*${t('wa.total')}: ${rm2(order.total)}*`,
       '',
-      'Mohon sahkan stok & maklumat bayaran. Terima kasih!'
+      `*${t('wa.customer')}*`,
+      `${t('wa.name')}: ${data.name}`,
+      `${t('wa.phone')}: +${data.phone}`,
+      d.device ? `${t('wa.device')}: ${d.device}` : null,
+      d.email ? `${t('wa.email')}: ${d.email}` : null,
+      d.roblox ? `${t('wa.roblox')}: ${d.roblox}` : null,
+      '',
+      t('wa.closing')
     ].filter(x => x !== null).join('\n');
   }
 
@@ -286,108 +345,123 @@
     const res = validateCheckout(form);
     if (res.error) {
       toast(res.error);
-      form.elements[res.field] && form.elements[res.field].focus();
+      if (form.elements[res.field]) form.elements[res.field].focus();
       return;
     }
     const data = res.data;
-    writeJSON(CUSTOMER_KEY, { name: data.name, phone: form.elements.phone.value.trim(), ...data.details });
+    writeJSON(KEYS.customer, { name: data.name, phone: form.elements.phone.value.trim(), ...data.details });
     const btn = form.querySelector('[type="submit"]');
     btn.disabled = true;
-    btn.textContent = 'Menghantar…';
+    btn.textContent = t('form.sending');
 
     const items = state.cart.map(it => ({ productId: it.productId, optionKey: it.optionKey, months: it.months, qty: it.qty }));
-    let ref, lines, total;
+    let order;
     try {
-      const r = await fetch('/api/orders', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...data, items }) });
+      const r = await fetch('/api/orders', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...data, items, lang: state.lang }) });
       const j = await r.json().catch(() => ({}));
       if (r.status === 400) {
-        toast(j.error || 'Tempahan tidak sah.');
-        btn.disabled = false; btn.textContent = 'Teruskan ke WhatsApp';
+        toast(j.error || t('err.order'));
+        btn.disabled = false;
+        btn.textContent = t('form.submit');
         return;
       }
       if (!r.ok || !j.ref) throw new Error('server');
-      ({ ref, lines, total } = j);
+      order = j;
     } catch {
       // Pelayan tidak dapat dihubungi — jangan halang pelanggan, terus ke WhatsApp.
       const local = cartLines();
-      ref = 'SPY-' + Date.now().toString(36).toUpperCase();
-      lines = local.map(l => ({ name: l.p.short, optionLabel: l.o.label, months: l.it.months, qty: l.it.qty, subtotal: l.subtotal }));
-      total = round2(local.reduce((s, l) => s + l.subtotal, 0));
+      order = {
+        ref: 'SPY-' + Date.now().toString(36).toUpperCase(),
+        lines: local.map(l => ({ name: l.p.short, optionLabel: l.o.label, months: l.it.months, qty: l.it.qty, subtotal: l.subtotal })),
+        total: round2(local.reduce((s, l) => s + l.subtotal, 0))
+      };
     }
 
-    const link = waLink(buildWaText(ref, lines, total, data));
     state.cart = [];
     saveCart();
+    state.checkoutDone = { order, data };
+    renderDone();
+  }
+
+  function renderDone() {
+    const { order, data } = state.checkoutDone;
     $('#toast').hidden = true;
     $('#cartContent').innerHTML = `
       <div class="success">
         <div class="ok" aria-hidden="true">✓</div>
-        <h3>Satu langkah lagi</h3>
-        <p class="muted">Tekan butang di bawah untuk hantar tempahan kepada admin di WhatsApp.</p>
-        <p>Rujukan: <span class="ref">${esc(ref)}</span></p>
-        <p><strong>${rm2(total)}</strong></p>
-        <a class="btn btn-wa btn-block" href="${esc(link)}" target="_blank" rel="noopener">Hantar di WhatsApp</a>
+        <h3>${esc(t('done.title'))}</h3>
+        <p class="muted">${esc(t('done.text'))}</p>
+        <p>${esc(t('done.ref'))}: <span class="ref">${esc(order.ref)}</span></p>
+        <p><strong>${rm2(order.total)}</strong></p>
+        <a class="btn btn-wa btn-block" href="${esc(waLink(buildWaText(order, data)))}" target="_blank" rel="noopener">${esc(t('done.button'))}</a>
       </div>`;
   }
 
   /* ---------- Carian ---------- */
-  function appButton(appId, label) {
-    const p = productById(appId);
+  function appChip(app) {
+    const p = productById(app.id);
     const logo = p ? p.logo : '';
+    const likely = app.estimated ? `<span class="likely" title="${esc(t('watch.likelyHint'))}">${esc(t('watch.likely'))}</span>` : '';
     return `<span class="provider">
       ${logo ? `<img src="${esc(logo)}" alt="" width="26" height="26">` : ''}
-      <span class="provider-name">${esc(label || (p && p.short) || appId)}</span>
-      ${p && inStock(p) ? `<button type="button" class="btn btn-primary" data-product="${esc(p.id)}">Langgan · ${rm(minPrice(p))}</button>` : ''}
+      <span class="provider-name">${esc(app.label || (p && p.short) || app.id)}</span>${likely}
+      ${p && inStock(p) ? `<button type="button" class="btn btn-primary" data-product="${esc(p.id)}">${esc(t('watch.subscribe', { price: rm(minPrice(p)) }))}</button>` : ''}
     </span>`;
   }
 
   function providersBlock(item) {
-    const apps = item.availableApps || (item.platformId ? [{ id: item.platformId, label: item.platformLabel }] : []);
+    const apps = item.availableApps || (item.platformId ? [{ id: item.platformId, label: item.platformLabel, estimated: item.estimated }] : []);
     const others = item.otherProviders || [];
-    let html = '<div class="watch-label">Tonton di</div>';
-    if (apps.length) {
-      html += `<div class="provider-list">${apps.map(a => appButton(a.id, a.label)).join('')}</div>`;
-    } else {
-      html += '<div class="not-available">Belum tersedia di platform yang kami jual di Malaysia.</div>';
-    }
+    let html = `<div class="watch-label">${esc(t('watch.on'))}</div>`;
+    html += apps.length
+      ? `<div class="provider-list">${apps.map(appChip).join('')}</div>`
+      : `<div class="not-available">${esc(t('watch.notAvailable'))}</div>`;
+    if (apps.some(a => a.estimated)) html += `<p class="estimate-note">${esc(t('watch.likelyHint'))}</p>`;
     if (others.length) {
-      html += `<div class="watch-label" style="margin-top:12px">Juga di</div><div class="provider-list">${others.map(o =>
+      html += `<div class="watch-label" style="margin-top:12px">${esc(t('watch.also'))}</div><div class="provider-list">${others.map(o =>
         `<span class="provider other">${o.logo ? `<img src="${esc(o.logo)}" alt="" width="26" height="26" loading="lazy">` : ''}<span class="provider-name">${esc(o.name)}</span></span>`).join('')}</div>`;
     }
     return html;
   }
 
-  const metaLine = it => [it.year && it.year !== '-' ? it.year : '', it.mediaType === 'SERIES' ? 'Siri' : 'Filem', it.rating && it.rating !== 'N/A' ? `★ ${it.rating}` : '']
-    .filter(Boolean).map(x => `<span>${esc(x)}</span>`).join('');
+  function metaLine(it) {
+    const parts = [
+      it.year && it.year !== '-' ? it.year : '',
+      t(it.mediaType === 'SERIES' ? 'type.series' : 'type.movie'),
+      it.seasons ? t('title.seasons', { n: it.seasons }) : '',
+      it.rating && it.rating !== 'N/A' ? `★ ${it.rating}` : ''
+    ].filter(Boolean).map(x => `<span>${esc(x)}</span>`).join('');
+    return parts + (it.upcoming ? `<span class="badge-soon">${esc(t('watch.upcoming'))}</span>` : '');
+  }
 
-  let lastResults = [];
   async function runSearch(q) {
     q = q.trim();
     if (!q) return;
+    state.lastQuery = q;
     const sec = $('#searchResults');
     sec.hidden = false;
-    $('#searchTitle').textContent = `Hasil untuk “${q}”`;
+    $('#searchTitle').textContent = t('search.resultsFor', { q });
     $('#resultsList').innerHTML = Array.from({ length: 3 }, () =>
-      '<div class="result"><div class="poster skeleton"></div><div><div class="skeleton" style="height:18px;width:60%;border-radius:6px"></div></div></div>').join('');
+      '<div class="result result-skeleton"><div class="poster skeleton"></div><div><div class="skeleton" style="height:18px;width:60%;border-radius:6px"></div></div></div>').join('');
     sec.scrollIntoView({ behavior: 'smooth', block: 'start' });
     try {
       const d = await getJSON(`/api/search-title?q=${encodeURIComponent(q)}&region=MY`);
-      lastResults = d.items || [];
-      renderResults();
+      if (q !== state.lastQuery) return;
+      state.results = d.items || [];
     } catch {
-      $('#resultsList').innerHTML = '<div class="state">Carian gagal. Sila cuba lagi sebentar.</div>';
+      state.results = 'error';
     }
+    renderResults();
   }
 
   function renderResults() {
     const box = $('#resultsList');
-    if (!lastResults.length) {
-      box.innerHTML = '<div class="state">Tiada tajuk dijumpai. Cuba ejaan lain atau nama dalam Bahasa Inggeris.</div>';
-      return;
-    }
-    box.innerHTML = lastResults.map((it, i) => `
+    $('#searchTitle').textContent = t('search.resultsFor', { q: state.lastQuery });
+    if (state.results === 'error') { box.innerHTML = `<div class="state">${esc(t('search.failed'))}</div>`; return; }
+    if (!state.results.length) { box.innerHTML = `<div class="state">${esc(t('search.none'))}</div>`; return; }
+    box.innerHTML = state.results.map((it, i) => `
       <article class="result">
-        ${it.poster ? `<img class="poster" src="${esc(it.poster)}" alt="Poster ${esc(it.title)}" loading="lazy" data-result="${i}">` : `<div class="poster" data-result="${i}"></div>`}
+        ${it.poster ? `<img class="poster" src="${esc(it.poster)}" alt="${esc(it.title)}" loading="lazy" data-result="${i}">` : `<div class="poster" data-result="${i}"></div>`}
         <div>
           <h3 class="result-title" data-result="${i}">${esc(it.title)}</h3>
           <div class="meta">${metaLine(it)}</div>
@@ -398,63 +472,60 @@
 
   /* ---------- Butiran tajuk ---------- */
   function openTitle(it) {
-    const body = $('#titleModalBody');
+    if (!it) return;
     const bg = it.backdrop || it.poster;
-    body.innerHTML = `
-      <button type="button" class="icon-btn modal-close" data-close aria-label="Tutup">✕</button>
+    $('#titleModalBody').innerHTML = `
+      <button type="button" class="icon-btn modal-close" data-close aria-label="${esc(t('close'))}">✕</button>
       <div class="title-hero" style="${bg ? `background-image:url('${esc(bg)}')` : ''}"></div>
       <div class="title-head">
         ${it.poster ? `<img src="${esc(it.poster)}" alt="" width="84">` : ''}
-        <div><h2 id="titleModalName" style="margin:0">${esc(it.title)}</h2><div class="meta" style="margin:4px 0 0">${metaLine(it)}${(it.genres || []).slice(0, 3).map(g => `<span>${esc(g)}</span>`).join('')}</div></div>
+        <div><h2 id="titleModalName" class="modal-title">${esc(it.title)}</h2><div class="meta" style="margin:4px 0 0">${metaLine(it)}${(it.genres || []).map(g => `<span>${esc(g)}</span>`).join('')}</div></div>
       </div>
-      <p class="overview" style="margin-top:14px">${esc(it.overview || 'Tiada sinopsis.')}</p>
+      <p class="overview">${esc(it.overview || t('title.noOverview'))}</p>
       ${providersBlock(it)}`;
     openDialog('titleModal');
   }
 
   /* ---------- Trending ---------- */
   async function loadTrending() {
-    renderTrendingSkeleton();
-    try {
-      state.trending = await getJSON('/api/trending');
-    } catch {
-      state.trending = null;
-    }
+    $('#trendingRow').innerHTML = Array.from({ length: 5 }, () => '<div class="poster-card"><div class="img-wrap skeleton"></div></div>').join('');
+    try { state.trending = await getJSON('/api/trending'); } catch { state.trending = null; }
     renderTrendTabs();
     renderTrending();
     renderSuggestions();
   }
 
-  function renderTrendingSkeleton() {
-    $('#trendingRow').innerHTML = Array.from({ length: 5 }, () => '<div class="poster-card"><div class="img-wrap skeleton"></div></div>').join('');
-  }
-
   function trendList(catId, app = state.trendApp) {
-    const t = state.trending;
-    if (!t) return [];
+    const tr = state.trending;
+    if (!tr) return [];
     const c = TREND_CATS.find(x => x.id === catId);
-    if (app === 'all') return (t.categories && t.categories[c.all]) || [];
-    return (t.byApp && t.byApp[app] && t.byApp[app][c.app]) || [];
+    if (app === 'all') return (tr.categories && tr.categories[c.all]) || [];
+    return (tr.byApp && tr.byApp[app] && tr.byApp[app][c.app]) || [];
   }
 
   function renderTrendTabs() {
-    const apps = ['all', ...PLATFORMS.filter(a => state.trending && state.trending.byApp && state.trending.byApp[a])];
+    if (!state.trending) { $('#platformTabs').innerHTML = ''; $('#categoryChips').innerHTML = ''; return; }
+    const apps = ['all', ...PLATFORMS.filter(a => state.trending.byApp && state.trending.byApp[a] && (state.trending.byApp[a].all || []).length)];
+    if (!apps.includes(state.trendApp)) state.trendApp = 'all';
     $('#platformTabs').innerHTML = apps.map(a => {
       const p = productById(a);
-      const label = a === 'all' ? 'Semua platform' : (p ? p.short : a);
+      const label = a === 'all' ? t('trending.all') : (p ? p.short : a);
       return `<button type="button" class="tab" role="tab" data-app="${a}" aria-selected="${a === state.trendApp}">${p ? `<img src="${esc(p.logo)}" alt="" width="20" height="20">` : ''}${esc(label)}</button>`;
     }).join('');
     const cats = TREND_CATS.filter(c => trendList(c.id).length);
     if (!cats.some(c => c.id === state.trendCat) && cats.length) state.trendCat = cats[0].id;
     $('#categoryChips').innerHTML = cats.map(c =>
-      `<button type="button" class="chip" data-trend-cat="${c.id}" aria-pressed="${c.id === state.trendCat}">${esc(c.label)}</button>`).join('');
+      `<button type="button" class="chip" data-trend-cat="${c.id}" aria-pressed="${c.id === state.trendCat}">${esc(t('cat.' + c.id))}</button>`).join('');
+    const note = $('#trendNote');
+    note.hidden = state.trendApp !== 'disney';
+    note.textContent = t('trending.disneyNote');
   }
 
   function renderTrending() {
     const list = trendList(state.trendCat).slice(0, 10);
     const row = $('#trendingRow');
     if (!list.length) {
-      row.innerHTML = '<div class="state" style="grid-column:1/-1">Senarai trending tidak tersedia buat masa ini.</div>';
+      row.innerHTML = `<div class="state" style="grid-column:1/-1">${esc(t('trending.empty'))}</div>`;
       return;
     }
     row.innerHTML = list.map((it, i) => {
@@ -466,7 +537,7 @@
           ${p ? `<img class="badge-app" src="${esc(p.logo)}" alt="${esc(p.short)}">` : ''}
         </div>
         <div class="t">${esc(it.title)}</div>
-        <div class="s">${esc([it.year, it.mediaType === 'SERIES' ? 'Siri' : 'Filem'].filter(Boolean).join(' · '))}</div>
+        <div class="s">${esc([it.year, t(it.mediaType === 'SERIES' ? 'type.series' : 'type.movie')].filter(Boolean).join(' · '))}</div>
       </button>`;
     }).join('');
     row.scrollLeft = 0;
@@ -475,72 +546,69 @@
   function renderSuggestions() {
     const picks = [...trendList('series', 'all').slice(0, 2), ...trendList('movies', 'all').slice(0, 2)];
     $('#suggestions').innerHTML = picks.length
-      ? '<span class="muted" style="font-size:.85rem;align-self:center">Popular:</span>' + picks.map(it => `<button type="button" data-suggest="${esc(it.title)}">${esc(it.title)}</button>`).join('')
+      ? `<span class="muted suggest-label">${esc(t('search.popular'))}</span>` + picks.map(it => `<button type="button" data-suggest="${esc(it.title)}">${esc(it.title)}</button>`).join('')
       : '';
   }
 
   /* ---------- Acara ---------- */
   function bindEvents() {
     $('#searchForm').addEventListener('submit', e => { e.preventDefault(); runSearch($('#searchInput').value); });
-    $('#clearSearch').addEventListener('click', () => { $('#searchResults').hidden = true; $('#searchInput').value = ''; $('#searchInput').focus(); });
+    $('#clearSearch').addEventListener('click', () => { $('#searchResults').hidden = true; state.results = null; $('#searchInput').value = ''; $('#searchInput').focus(); });
+    $('#langToggle').addEventListener('click', () => setLang(state.lang === 'en' ? 'ms' : 'en'));
+    $('#themeToggle').addEventListener('click', toggleTheme);
 
     document.addEventListener('click', e => {
-      const t = e.target;
-      const prod = t.closest('[data-product]');
+      const el = e.target;
+      const prod = el.closest('[data-product]');
       if (prod) {
-        const inTitle = t.closest('#titleModal');
-        if (inTitle) closeDialog('titleModal');
+        if (el.closest('#titleModal')) closeDialog('titleModal');
         openProduct(prod.dataset.product);
         return;
       }
-      const sug = t.closest('[data-suggest]');
+      const sug = el.closest('[data-suggest]');
       if (sug) { $('#searchInput').value = sug.dataset.suggest; runSearch(sug.dataset.suggest); return; }
-      const res = t.closest('[data-result]');
-      if (res) { openTitle(lastResults[Number(res.dataset.result)]); return; }
-      const tr = t.closest('[data-trend]');
+      const res = el.closest('[data-result]');
+      if (res && Array.isArray(state.results)) { openTitle(state.results[Number(res.dataset.result)]); return; }
+      const tr = el.closest('[data-trend]');
       if (tr) { openTitle(trendList(state.trendCat).slice(0, 10)[Number(tr.dataset.trend)]); return; }
-      const tab = t.closest('[data-app]');
+      const tab = el.closest('[data-app]');
       if (tab) { state.trendApp = tab.dataset.app; renderTrendTabs(); renderTrending(); return; }
-      const tc = t.closest('[data-trend-cat]');
+      const tc = el.closest('[data-trend-cat]');
       if (tc) { state.trendCat = tc.dataset.trendCat; renderTrendTabs(); renderTrending(); return; }
-      const cf = t.closest('[data-cat]');
+      const cf = el.closest('[data-cat]');
       if (cf) { state.catalogFilter = cf.dataset.cat; renderCatalogFilter(); renderCatalog(); return; }
-      if (t.closest('[data-open-cart]')) { openCart(); return; }
-      const rmBtn = t.closest('[data-remove]');
+      if (el.closest('[data-open-cart]')) { openCart(); return; }
+      const rmBtn = el.closest('[data-remove]');
       if (rmBtn) { state.cart.splice(Number(rmBtn.dataset.remove), 1); saveCart(); renderCart(); return; }
-      if (t.closest('[data-goto-catalog]')) { closeDialog('cartDrawer'); location.hash = '#katalog'; return; }
-      const close = t.closest('[data-close]');
+      if (el.closest('[data-goto-catalog]')) { closeDialog('cartDrawer'); location.hash = '#catalog'; return; }
+      const close = el.closest('[data-close]');
       if (close) { close.closest('dialog').close(); return; }
-      // Klik pada latar belakang dialog menutupnya
-      if (t.tagName === 'DIALOG') t.close();
+      if (el.tagName === 'DIALOG') el.close();
     });
 
     document.addEventListener('submit', e => {
       if (e.target.id === 'checkoutForm') { e.preventDefault(); submitCheckout(e.target); }
     });
-
-    document.querySelectorAll('[data-wa]').forEach(a => {
-      a.href = waLink('Hai SPYSTORE, saya ada pertanyaan.');
-      a.target = '_blank';
-      a.rel = 'noopener';
-    });
+    $('#productModal').addEventListener('close', () => { state.openProduct = null; });
   }
 
   // Laman lama menyimpan akaun, kata laluan & pesanan dalam pelayar — padam semuanya.
   function cleanupOldStorage() {
     try {
-      Object.keys(localStorage).forEach(k => {
-        if (/^spystore_/i.test(k) && k !== CART_KEY && k !== CUSTOMER_KEY) localStorage.removeItem(k);
-      });
+      const keep = new Set(Object.values(KEYS));
+      Object.keys(localStorage).forEach(k => { if (/^spystore_/i.test(k) && !keep.has(k)) localStorage.removeItem(k); });
     } catch { /* abaikan */ }
   }
 
   function init() {
+    cleanupOldStorage();
+    let saved = null;
+    try { saved = localStorage.getItem(KEYS.lang); } catch { /* abaikan */ }
+    state.lang = saved === 'ms' || saved === 'my' ? 'ms' : 'en';
     $('#year').textContent = new Date().getFullYear();
+    applyStatic();
     bindEvents();
     saveCart();
-    cleanupOldStorage();
-    // Pautan terus ke carian: /?q=tajuk
     const q = new URLSearchParams(location.search).get('q');
     if (q) $('#searchInput').value = q;
     loadCatalog().then(() => {

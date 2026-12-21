@@ -11,6 +11,21 @@ const COLLECTION = 'spystore_orders';
 const STATUSES = ['baru', 'dibayar', 'selesai', 'batal'];
 const str = (v, n) => String(v ?? '').trim().slice(0, n);
 
+const MSG = {
+  en: {
+    empty: 'Your cart is empty.', tooMany: 'Too many items in one order.', unavailable: 'This product is no longer available.',
+    option: p => `Invalid plan for ${p}.`, stock: (p, o) => `${p} (${o}) is out of stock.`, duration: p => `Invalid duration for ${p}.`,
+    qty: 'Invalid quantity.', name: 'Please enter your name.', phone: 'Please enter a valid WhatsApp number.',
+    device: 'Please tell us which device you will use.', email: 'Please enter a valid email address.', roblox: 'Invalid Roblox username.'
+  },
+  ms: {
+    empty: 'Troli anda kosong.', tooMany: 'Terlalu banyak item dalam satu tempahan.', unavailable: 'Produk ini tidak lagi tersedia.',
+    option: p => `Pelan untuk ${p} tidak sah.`, stock: (p, o) => `${p} (${o}) kehabisan stok.`, duration: p => `Tempoh untuk ${p} tidak sah.`,
+    qty: 'Kuantiti tidak sah.', name: 'Sila isi nama anda.', phone: 'Sila isi nombor WhatsApp yang sah.',
+    device: 'Sila nyatakan peranti yang digunakan.', email: 'Sila isi alamat e-mel yang sah.', roblox: 'Username Roblox tidak sah.'
+  }
+};
+
 function makeRef() {
   const d = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kuala_Lumpur', year: '2-digit', month: '2-digit', day: '2-digit' })
     .format(new Date()).replace(/-/g, '');
@@ -18,22 +33,23 @@ function makeRef() {
 }
 
 // Kira semula setiap baris tempahan. Pulangkan { lines, total, needs } atau { error }.
-function priceOrder(items, products) {
-  if (!Array.isArray(items) || !items.length) return { error: 'Troli kosong.' };
-  if (items.length > 15) return { error: 'Terlalu banyak item.' };
+function priceOrder(items, products, lang = 'en') {
+  const M = MSG[lang] || MSG.en;
+  if (!Array.isArray(items) || !items.length) return { error: M.empty };
+  if (items.length > 15) return { error: M.tooMany };
   const lines = [];
   const needs = new Set();
   for (const it of items) {
     const p = products.find(x => x.id === str(it && it.productId, 40));
-    if (!p || p.active === false) return { error: 'Produk tidak tersedia.' };
+    if (!p || p.active === false) return { error: M.unavailable };
     const o = (p.options || []).find(x => x.key === str(it.optionKey, 40));
-    if (!o) return { error: `Pilihan untuk ${p.short} tidak sah.` };
-    if (!(o.stock > 0)) return { error: `${p.short} (${o.label}) kehabisan stok.` };
+    if (!o) return { error: M.option(p.short) };
+    if (!(o.stock > 0)) return { error: M.stock(p.short, o.label) };
     const hasDur = Array.isArray(p.durations) && p.durations.length > 0;
     const months = hasDur ? Number(it.months) : null;
-    if (hasDur && !p.durations.includes(months)) return { error: `Tempoh untuk ${p.short} tidak sah.` };
+    if (hasDur && !p.durations.includes(months)) return { error: M.duration(p.short) };
     const qty = Math.floor(Number(it.qty));
-    if (!(qty >= 1 && qty <= 10)) return { error: 'Kuantiti tidak sah.' };
+    if (!(qty >= 1 && qty <= 10)) return { error: M.qty };
     const unit = unitPrice(p, o, months);
     if (p.needs) needs.add(p.needs);
     lines.push({
@@ -45,13 +61,40 @@ function priceOrder(items, products) {
   return { lines, total, needs: [...needs] };
 }
 
-function orderText(o) {
-  const rows = o.lines.map(l => `• ${l.name} ${l.optionLabel}${l.months ? ` · ${l.months} bulan` : ''}${l.qty > 1 ? ` × ${l.qty}` : ''} — RM${l.subtotal.toFixed(2)}`);
-  const extra = [];
-  if (o.details.device) extra.push(`Peranti: ${o.details.device}`);
-  if (o.details.email) extra.push(`E-mel: ${o.details.email}`);
-  if (o.details.roblox) extra.push(`Roblox: ${o.details.roblox}`);
-  return [`🛒 Tempahan baharu ${o.ref}`, ...rows, `Jumlah: RM${o.total.toFixed(2)}`, `Nama: ${o.name}`, `WhatsApp: ${o.phone}`, ...extra].join('\n');
+const html = v => String(v ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const money = n => 'RM' + Number(n).toFixed(2);
+
+// Templat notifikasi Telegram (HTML) untuk admin.
+function telegramText(o) {
+  const when = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Kuala_Lumpur', day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }).format(new Date(o.createdAt));
+  const items = o.lines.map((l, i) => {
+    const plan = [l.optionLabel, l.months ? `${l.months} month${l.months > 1 ? 's' : ''}` : ''].filter(Boolean).join(' · ');
+    return `${i + 1}. <b>${html(l.name)}</b> — ${html(plan)}${l.qty > 1 ? ` × ${l.qty}` : ''}\n    ${money(l.subtotal)}`;
+  });
+  const d = o.details;
+  const customer = [
+    `Name: ${html(o.name)}`,
+    `WhatsApp: <a href="https://wa.me/${o.phone.replace(/\D/g, '')}">+${html(o.phone.replace(/\D/g, ''))}</a>`,
+    d.device ? `Device: ${html(d.device)}` : '',
+    d.email ? `Email: ${html(d.email)}` : '',
+    d.roblox ? `Roblox username: ${html(d.roblox)}` : ''
+  ].filter(Boolean);
+  const site = process.env.VERCEL_PROJECT_PRODUCTION_URL;
+  return [
+    `🛒 <b>New order</b>  <code>${html(o.ref)}</code>`,
+    `${when} (MYT) · ${o.lang === 'ms' ? 'Malay' : 'English'} site`,
+    '',
+    '<b>Items</b>',
+    ...items,
+    '',
+    `<b>Total: ${money(o.total)}</b>`,
+    '',
+    '<b>Customer</b>',
+    ...customer,
+    '',
+    'Status: <b>New</b> — awaiting payment confirmation.',
+    site ? `Manage orders: https://${site}/admin` : ''
+  ].filter((x, i, a) => !(x === '' && a[i - 1] === '')).join('\n').trim();
 }
 
 async function notifyTelegram(text) {
@@ -63,7 +106,7 @@ async function notifyTelegram(text) {
     const t = setTimeout(() => ctrl.abort(), 4000);
     await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ chat_id: chatId, text: text.slice(0, 4000) }), signal: ctrl.signal
+      body: JSON.stringify({ chat_id: chatId, text: text.slice(0, 4000), parse_mode: 'HTML', disable_web_page_preview: true }), signal: ctrl.signal
     });
     clearTimeout(t);
   } catch (e) {
@@ -77,13 +120,15 @@ module.exports = async (req, res) => {
 
   if (req.method === 'POST') {
     const b = req.body || {};
+    const lang = b.lang === 'ms' ? 'ms' : 'en';
+    const M = MSG[lang];
     const name = str(b.name, 80);
     const phone = str(b.phone, 20).replace(/[^\d+]/g, '');
-    if (name.length < 2) return res.status(400).json({ error: 'Sila isi nama anda.' });
-    if (!/^\+?\d{9,15}$/.test(phone)) return res.status(400).json({ error: 'Nombor WhatsApp tidak sah.' });
+    if (name.length < 2) return res.status(400).json({ error: M.name });
+    if (!/^\+?\d{9,15}$/.test(phone)) return res.status(400).json({ error: M.phone });
 
     const { products } = await loadCatalog(db);
-    const priced = priceOrder(b.items, products);
+    const priced = priceOrder(b.items, products, lang);
     if (priced.error) return res.status(400).json({ error: priced.error });
 
     const d = b.details || {};
@@ -92,12 +137,12 @@ module.exports = async (req, res) => {
       email: priced.needs.includes('email') ? str(d.email, 120) : '',
       roblox: priced.needs.includes('roblox') ? str(d.roblox, 40) : ''
     };
-    if (priced.needs.includes('device') && !details.device) return res.status(400).json({ error: 'Sila nyatakan peranti yang digunakan.' });
-    if (priced.needs.includes('email') && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(details.email)) return res.status(400).json({ error: 'Sila isi e-mel yang sah.' });
-    if (priced.needs.includes('roblox') && !/^[A-Za-z0-9_]{3,20}$/.test(details.roblox)) return res.status(400).json({ error: 'Username Roblox tidak sah.' });
+    if (priced.needs.includes('device') && !details.device) return res.status(400).json({ error: M.device });
+    if (priced.needs.includes('email') && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(details.email)) return res.status(400).json({ error: M.email });
+    if (priced.needs.includes('roblox') && !/^[A-Za-z0-9_]{3,20}$/.test(details.roblox)) return res.status(400).json({ error: M.roblox });
 
     const order = {
-      ref: makeRef(), createdAt: new Date().toISOString(), status: 'baru',
+      ref: makeRef(), createdAt: new Date().toISOString(), status: 'baru', lang,
       name, phone, details, lines: priced.lines, total: priced.total
     };
     let saved = false;
@@ -109,13 +154,13 @@ module.exports = async (req, res) => {
         console.error('[orders] save error:', e.message);
       }
     }
-    await notifyTelegram(orderText(order));
-    return res.status(200).json({ ok: true, saved, ref: order.ref, lines: order.lines, total: order.total });
+    await notifyTelegram(telegramText(order));
+    return res.status(200).json({ ok: true, saved, ref: order.ref, createdAt: order.createdAt, lines: order.lines, total: order.total });
   }
 
   if (req.method === 'GET') {
     if (!requireAdmin(req, res)) return;
-    if (!db) return res.status(200).json({ orders: [], note: 'Firestore belum dikonfigurasi.' });
+    if (!db) return res.status(200).json({ orders: [], note: 'Firestore is not configured.' });
     try {
       const snap = await db.collection(COLLECTION).orderBy('createdAt', 'desc').limit(200).get();
       const orders = [];
@@ -123,7 +168,7 @@ module.exports = async (req, res) => {
       return res.status(200).json({ orders });
     } catch (e) {
       console.error('[orders] list error:', e.message);
-      return res.status(500).json({ error: 'Gagal membaca tempahan.' });
+      return res.status(500).json({ error: 'Could not load orders.' });
     }
   }
 
@@ -131,15 +176,15 @@ module.exports = async (req, res) => {
     if (!requireAdmin(req, res)) return;
     const ref = str(req.body && req.body.ref, 40);
     const status = str(req.body && req.body.status, 20);
-    if (!/^SPY-\d{6}-[A-F0-9]{6}$/.test(ref) || !STATUSES.includes(status)) return res.status(400).json({ error: 'Data tidak sah.' });
-    if (!db) return res.status(503).json({ error: 'Firestore belum dikonfigurasi.' });
+    if (!/^SPY-\d{6}-[A-F0-9]{6}$/.test(ref) || !STATUSES.includes(status)) return res.status(400).json({ error: 'Invalid data.' });
+    if (!db) return res.status(503).json({ error: 'Firestore is not configured.' });
     try {
       await db.collection(COLLECTION).doc(ref).update({ status, updatedAt: new Date().toISOString() });
       return res.status(200).json({ ok: true });
     } catch (e) {
-      if (e.code === 5 || /not.?found/i.test(e.message)) return res.status(404).json({ error: 'Tempahan tidak dijumpai.' });
+      if (e.code === 5 || /not.?found/i.test(e.message)) return res.status(404).json({ error: 'Order not found.' });
       console.error('[orders] update error:', e.message);
-      return res.status(500).json({ error: 'Gagal mengemas kini.' });
+      return res.status(500).json({ error: 'Update failed.' });
     }
   }
 
@@ -147,3 +192,4 @@ module.exports = async (req, res) => {
 };
 
 module.exports.priceOrder = priceOrder;
+module.exports.telegramText = telegramText;

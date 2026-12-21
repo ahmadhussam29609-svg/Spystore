@@ -15,7 +15,7 @@ function isAdminRequest(req) {
 function requireAdmin(req, res) {
   if (isAdminRequest(req)) return true;
   if (!process.env.ADMIN_API_KEY) console.error('[auth] ADMIN_API_KEY belum ditetapkan — semua permintaan admin ditolak.');
-  res.status(401).json({ error: 'Unauthorized: kunci admin diperlukan.' });
+  res.status(401).json({ error: 'Unauthorized: admin key required.' });
   return false;
 }
 

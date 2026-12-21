@@ -1,204 +1,146 @@
+// /api/search-title?q=...&region=MY — cari filem/siri dan platform tontonan.
 const TMDB_KEY = process.env.TMDB_API_KEY || '';
+const TMDB = 'https://api.themoviedb.org/3';
 
-const APP_META = {
-  netflix: { id: 'netflix', label: 'Netflix', shortLabel: 'Netflix' },
-  disney: { id: 'disney', label: 'Disney+', shortLabel: 'Disney+' },
-  hbomax: { id: 'hbomax', label: 'HBO Max', shortLabel: 'HBO Max' },
-  primevideo: { id: 'primevideo', label: 'Prime Video', shortLabel: 'Prime Video' }
+const APPS = {
+  netflix: { id: 'netflix', label: 'Netflix' },
+  disney: { id: 'disney', label: 'Disney+' },
+  hbomax: { id: 'hbomax', label: 'HBO Max' },
+  primevideo: { id: 'primevideo', label: 'Prime Video' }
 };
-
+// ID penyedia TMDB → aplikasi yang kami jual
 const PROVIDER_MAP = {
-  8: APP_META.netflix,
-  1796: APP_META.netflix,
-  337: APP_META.disney,
-  122: APP_META.disney,
-  390: APP_META.disney,
-  1899: APP_META.hbomax,
-  384: APP_META.hbomax,
-  118: APP_META.hbomax,
-  119: APP_META.primevideo,
-  9: APP_META.primevideo,
-  10: APP_META.primevideo
+  8: 'netflix', 1796: 'netflix',
+  337: 'disney', 122: 'disney', 390: 'disney',
+  1899: 'hbomax', 384: 'hbomax', 118: 'hbomax', 280: 'hbomax',
+  119: 'primevideo', 9: 'primevideo', 10: 'primevideo'
 };
+// Data Disney+ untuk Malaysia di TMDB/JustWatch hampir kosong. Katalog Disney+ AS
+// (Disney, Pixar, Marvel, Star Wars, Hulu/Star) digunakan sebagai anggaran.
+const DISNEY_FALLBACK_REGION = 'US';
+const DISNEY_PROVIDER_IDS = [337, 122, 390];
 
-function dedupeApps(apps = []) {
-  const seen = new Set();
-  return apps.filter(a => {
-    if (!a || !a.id || seen.has(a.id)) return false;
-    seen.add(a.id);
-    return true;
-  });
-}
+const BLOCKED = ['fan film', 'fan-made', 'fanmade', 'parody', 'making of', 'behind the scenes', 'featurette', 'deleted scenes', 'gag reel', 'bloopers'];
+const compact = s => String(s || '').toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]/g, '');
 
-function tokenizeQuery(rawQuery) {
-  return String(rawQuery || '')
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, ' ')
-    .trim()
-    .split(/\s+/)
-    .filter(Boolean);
-}
-
-function matchesStrictKeyword(title, rawQuery) {
-  const tLower = String(title || '').toLowerCase();
-  const tCompact = tLower.replace(/[^a-z0-9]/g, '');
-  const qLower = String(rawQuery || '').toLowerCase().trim();
-  const qCompact = qLower.replace(/[^a-z0-9]/g, '');
-  if (!qCompact) return false;
-
-  const tokens = tokenizeQuery(rawQuery);
-  if (tokens.length > 1) {
-    const allTokensPresent = tokens.every(tok => {
-      const tokCompact = tok.replace(/[^a-z0-9]/g, '');
-      return tCompact.includes(tokCompact) || tLower.includes(tok);
-    });
-    if (allTokensPresent) return true;
+function matchScore(item, q) {
+  const qc = compact(q);
+  let best = 0;
+  for (const t of [item.title, item.name, item.original_title, item.original_name]) {
+    const tc = compact(t);
+    if (!tc || !qc) continue;
+    if (tc === qc) best = Math.max(best, 2.5);
+    else if (tc.startsWith(qc)) best = Math.max(best, 1.5);
+    else if (tc.includes(qc)) best = Math.max(best, 1);
   }
-
-  return tCompact.includes(qCompact) || tLower.includes(qLower);
+  return best;
 }
 
-// Tapis kandungan bukan tajuk sebenar (parodi, featurette, fan film, dll.)
-const BLOCKED_TITLE_PATTERNS = [
-  'fan film', 'fan-made', 'fanmade', 'parody', 'making of', 'behind the scenes', 'behind-the-scenes',
-  'featurette', 'deleted scenes', 'gag reel', 'bloopers', 'premiere special'
-];
-
-function isBlockedNonExistentOrFake(title, yearStr) {
-  const t = String(title || '').toLowerCase().trim();
-  if (!t) return true;
-  if (BLOCKED_TITLE_PATTERNS.some(pat => t.includes(pat))) return true;
-  const yNum = parseInt(String(yearStr || ''), 10);
-  const maxYear = new Date().getFullYear() + 1;
-  return !isNaN(yNum) && yNum > maxYear;
+// Kedudukan: padanan tajuk + populariti sebenar (bilangan undian) — elak tajuk lama yang tidak dikenali mendahului.
+function rankScore(item, q) {
+  return matchScore(item, q) + 1.5 * Math.log10((item.vote_count || 0) + 1) + Math.log10((item.popularity || 0) + 1);
 }
 
-function normalizeMatchScore(title, query) {
-  const t = String(title || '').toLowerCase().replace(/[^a-z0-9]/g, '');
-  const q = String(query || '').toLowerCase().replace(/[^a-z0-9]/g, '');
-  if (!t || !q) return 0;
-  let score = 0;
-  if (t === q) score = 1000;
-  else if (t.startsWith(q)) score = 700;
-  else if (t.includes(q)) score = 500;
-  return score;
+async function tmdb(path, params = {}) {
+  const u = new URL(TMDB + path);
+  u.searchParams.set('api_key', TMDB_KEY);
+  for (const [k, v] of Object.entries(params)) u.searchParams.set(k, v);
+  const r = await fetch(u.toString());
+  if (!r.ok) throw new Error(`TMDB ${r.status}`);
+  return r.json();
+}
+
+function providersFor(wp, region) {
+  const apps = [];
+  const others = [];
+  const reg = (wp && wp.results && wp.results[region]) || {};
+  const list = [...(reg.flatrate || []), ...(reg.free || []), ...(reg.ads || [])];
+  for (const p of list) {
+    const app = PROVIDER_MAP[p.provider_id];
+    if (app) {
+      if (!apps.some(a => a.id === app)) apps.push({ ...APPS[app], estimated: false });
+    } else if (p.provider_name && !others.some(o => o.name === p.provider_name)) {
+      others.push({ name: p.provider_name, logo: p.logo_path ? `https://image.tmdb.org/t/p/w92${p.logo_path}` : '' });
+    }
+  }
+  if (!apps.some(a => a.id === 'disney')) {
+    const us = (wp && wp.results && wp.results[DISNEY_FALLBACK_REGION]) || {};
+    if ((us.flatrate || []).some(p => DISNEY_PROVIDER_IDS.includes(p.provider_id))) {
+      apps.push({ ...APPS.disney, estimated: true });
+    }
+  }
+  return { apps, others: others.slice(0, 6) };
 }
 
 module.exports = async (req, res) => {
-  res.setHeader('Access-Control-Allow-Origin', '*');
-  res.setHeader('Cache-Control', 'public, s-maxage=600, stale-while-revalidate=3600');
-
-  const q = String(req.query.q || '').trim();
+  res.setHeader('Cache-Control', 'public, s-maxage=1800, stale-while-revalidate=86400');
+  const q = String(req.query.q || '').trim().slice(0, 100);
   const region = /^[A-Z]{2}$/i.test(String(req.query.region || '')) ? String(req.query.region).toUpperCase() : 'MY';
 
-  if (!q) {
-    return res.status(200).json({ items: [] });
-  }
-
-  if (!TMDB_KEY) {
-    return res.status(200).json({
-      items: [],
-      note: 'Set TMDB_API_KEY in Vercel environment variables to search live movies and TV shows.'
-    });
-  }
+  if (!q) return res.status(200).json({ items: [] });
+  if (!TMDB_KEY) return res.status(503).json({ items: [], error: 'TMDB_API_KEY is not configured.' });
 
   try {
-    const qVar = q.slice(0, 100);
-    const tasks = [];
-    for (const pg of [1, 2]) {
-      {
-        tasks.push(
-          (async () => {
-            const u = `https://api.themoviedb.org/3/search/multi?api_key=${encodeURIComponent(TMDB_KEY)}&query=${encodeURIComponent(qVar)}&include_adult=false&language=en-US&page=${pg}`;
-            const r = await fetch(u);
-            if (!r.ok) return [];
-            const j = await r.json();
-            return Array.isArray(j.results) ? j.results : [];
-          })()
-        );
-      }
-    }
-
-    const nestedResults = await Promise.all(tasks);
-    const combinedRaw = nestedResults.flat().filter(r => r && (r.media_type === 'movie' || r.media_type === 'tv'));
-
-    const seenMedia = new Set();
-    const uniqueRaw = combinedRaw.filter(r => {
-      const k = `${r.media_type}-${r.id}`;
-      if (seenMedia.has(k)) return false;
-      seenMedia.add(k);
+    const pages = await Promise.all([1, 2].map(page =>
+      tmdb('/search/multi', { query: q, include_adult: 'false', language: 'en-US', page: String(page) }).catch(() => ({ results: [] }))));
+    const maxYear = new Date().getFullYear() + 2;
+    const seen = new Set();
+    const candidates = pages.flatMap(p => p.results || []).filter(r => {
+      if (!r || (r.media_type !== 'movie' && r.media_type !== 'tv')) return false;
+      const key = `${r.media_type}-${r.id}`;
+      if (seen.has(key)) return false;
+      seen.add(key);
+      const title = String(r.title || r.name || '').toLowerCase();
+      if (!title || BLOCKED.some(b => title.includes(b))) return false;
+      const year = parseInt(String(r.release_date || r.first_air_date || '').slice(0, 4), 10);
+      if (year > maxYear) return false;
+      // Buang entri tanpa poster dan hampir tiada undian (biasanya data sampah)
+      if (!r.poster_path && (r.vote_count || 0) < 5) return false;
       return true;
     });
 
-    const filteredRaw = uniqueRaw.filter(r => {
-      const t = r.title || r.name || '';
-      const rel = r.release_date || r.first_air_date || '';
-      const yr = rel ? rel.slice(0, 4) : '';
-      if (isBlockedNonExistentOrFake(t, yr)) return false;
-      return matchesStrictKeyword(t, q);
-    });
+    const top = candidates
+      .map(r => ({ r, s: rankScore(r, q) }))
+      .sort((a, b) => b.s - a.s)
+      .slice(0, 12)
+      .map(x => x.r);
 
-    const rawResults = filteredRaw
-      .sort((a, b) => {
-        const sa = normalizeMatchScore(a.title || a.name, q) + (a.popularity || 0);
-        const sb = normalizeMatchScore(b.title || b.name, q) + (b.popularity || 0);
-        return sb - sa;
-      })
-      .slice(0, 12);
-
-    const enriched = await Promise.all(rawResults.map(async (item) => {
-      const mType = item.media_type === 'tv' ? 'tv' : 'movie';
-      const title = item.title || item.name || 'Untitled';
-      const releaseDate = item.release_date || item.first_air_date || '';
-      const year = releaseDate ? releaseDate.slice(0, 4) : '-';
-      let availableApps = [];
-      const otherProviders = [];
-      let detailsJson = null;
+    const today = new Date().toISOString().slice(0, 10);
+    const items = await Promise.all(top.map(async item => {
+      const type = item.media_type;
+      let d = null;
       try {
-        const [wpRes, dRes] = await Promise.all([
-          fetch(`https://api.themoviedb.org/3/${mType}/${item.id}/watch/providers?api_key=${encodeURIComponent(TMDB_KEY)}`),
-          fetch(`https://api.themoviedb.org/3/${mType}/${item.id}?api_key=${encodeURIComponent(TMDB_KEY)}&language=en-US`)
-        ]);
-        if (dRes.ok) detailsJson = await dRes.json();
-        if (wpRes.ok) {
-          const wpData = await wpRes.json();
-          const regObj = wpData?.results?.[region] || {};
-          [
-            ...(Array.isArray(regObj.flatrate) ? regObj.flatrate : []),
-            ...(Array.isArray(regObj.free) ? regObj.free : []),
-            ...(Array.isArray(regObj.ads) ? regObj.ads : [])
-          ].forEach(p => {
-            const mapped = PROVIDER_MAP[p.provider_id];
-            if (mapped) availableApps.push(mapped);
-            else if (p.provider_name && !otherProviders.some(x => x.name === p.provider_name)) {
-              otherProviders.push({ name: p.provider_name, logo: p.logo_path ? `https://image.tmdb.org/t/p/w92${p.logo_path}` : '' });
-            }
-          });
-        }
+        d = await tmdb(`/${type}/${item.id}`, { language: 'en-US', append_to_response: 'watch/providers' });
       } catch (e) {
-        console.error('[search-title] enrich error:', e.message);
+        console.error('[search-title] details:', e.message);
       }
-
+      const { apps, others } = providersFor(d && d['watch/providers'], region);
+      const releaseDate = item.release_date || item.first_air_date || '';
       return {
-        id: `${mType}-${item.id}`,
-        title,
-        year,
+        id: `${type}-${item.id}`,
+        title: item.title || item.name || 'Untitled',
+        originalTitle: item.original_title || item.original_name || '',
+        year: releaseDate.slice(0, 4) || '',
         releaseDate,
-        mediaType: mType === 'tv' ? 'SERIES' : 'MOVIE',
-        rating: typeof item.vote_average === 'number' && item.vote_average > 0 ? item.vote_average.toFixed(1) : 'N/A',
-        overview: (detailsJson?.overview || item.overview || '').trim(),
-        runtime: detailsJson?.runtime || (Array.isArray(detailsJson?.episode_run_time) && detailsJson.episode_run_time[0]) || null,
-        genres: Array.isArray(detailsJson?.genres) ? detailsJson.genres.map(g => g.name).filter(Boolean) : [],
+        upcoming: Boolean(releaseDate && releaseDate > today),
+        mediaType: type === 'tv' ? 'SERIES' : 'MOVIE',
+        rating: item.vote_average > 0 && item.vote_count >= 5 ? item.vote_average.toFixed(1) : '',
+        overview: String((d && d.overview) || item.overview || '').trim(),
+        runtime: (d && (d.runtime || (d.episode_run_time || [])[0])) || null,
+        seasons: (d && d.number_of_seasons) || null,
+        genres: ((d && d.genres) || []).map(g => g.name).filter(Boolean).slice(0, 3),
         poster: item.poster_path ? `https://image.tmdb.org/t/p/w342${item.poster_path}` : '',
         backdrop: item.backdrop_path ? `https://image.tmdb.org/t/p/w780${item.backdrop_path}` : '',
-        availableApps: dedupeApps(availableApps),
-        otherProviders: otherProviders.slice(0, 6)
+        availableApps: apps,
+        otherProviders: others
       };
     }));
 
-    return res.status(200).json({ region, items: enriched });
+    return res.status(200).json({ region, items });
   } catch (err) {
-    console.error('[search-title] error:', err);
-    return res.status(500).json({ error: 'Search failed', items: [] });
+    console.error('[search-title] error:', err.message);
+    return res.status(502).json({ error: 'Search failed', items: [] });
   }
 };
+
+module.exports._test = { rankScore, providersFor };

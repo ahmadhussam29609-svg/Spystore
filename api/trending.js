@@ -21,6 +21,9 @@ const PROVIDER_MAP = {
   10: 'primevideo'
 };
 
+// TMDB/JustWatch hampir tiada data Disney+ untuk Malaysia — guna katalog Disney+ AS sebagai anggaran.
+const REGION_BY_APP = { disney: 'US' };
+
 const PROVIDER_IDS_BY_APP = {
   netflix: '8|1796',
   disney: '337|122|390',
@@ -89,6 +92,7 @@ function mapTmdbRawItem(item, mType, appId, dayKey, extraFlags = {}) {
     isKdrama,
     isRewatched: Boolean(extraFlags.isRewatched || popScore >= 80),
     isOnlyOn: Boolean(extraFlags.isOnlyOn),
+    estimated: Boolean(REGION_BY_APP[appId]),
     overview: (item.overview || `${title} (${year}) — streaming on ${APP_META[appId]?.label || 'Platform'}.`).trim(),
     poster: item.poster_path ? `https://image.tmdb.org/t/p/w342${item.poster_path}` : '',
     backdrop: item.backdrop_path ? `https://image.tmdb.org/t/p/w780${item.backdrop_path}` : ''
@@ -114,8 +118,9 @@ module.exports = async (req, res) => {
 
     await Promise.all(appKeys.map(async (appId) => {
       const provStr = encodeURIComponent(PROVIDER_IDS_BY_APP[appId]);
-      const baseMov = `https://api.themoviedb.org/3/discover/movie?api_key=${encodeURIComponent(TMDB_KEY)}&watch_region=MY&with_watch_providers=${provStr}&with_watch_monetization_types=flatrate|free&primary_release_date.gte=${startKey}&primary_release_date.lte=${dayKey}&language=en-US`;
-      const baseTv = `https://api.themoviedb.org/3/discover/tv?api_key=${encodeURIComponent(TMDB_KEY)}&watch_region=MY&with_watch_providers=${provStr}&with_watch_monetization_types=flatrate|free&first_air_date.gte=${startKey}&first_air_date.lte=${dayKey}&language=en-US`;
+      const wRegion = REGION_BY_APP[appId] || 'MY';
+      const baseMov = `https://api.themoviedb.org/3/discover/movie?api_key=${encodeURIComponent(TMDB_KEY)}&watch_region=${wRegion}&with_watch_providers=${provStr}&with_watch_monetization_types=flatrate|free&primary_release_date.gte=${startKey}&primary_release_date.lte=${dayKey}&language=en-US`;
+      const baseTv = `https://api.themoviedb.org/3/discover/tv?api_key=${encodeURIComponent(TMDB_KEY)}&watch_region=${wRegion}&with_watch_providers=${provStr}&with_watch_monetization_types=flatrate|free&first_air_date.gte=${startKey}&first_air_date.lte=${dayKey}&language=en-US`;
 
       const [movPop, movNew, tvPop, tvNew, kdPop] = await Promise.all([
         fetchJsonSafe(`${baseMov}&sort_by=popularity.desc&vote_count.gte=5&page=1`),
@@ -159,7 +164,7 @@ module.exports = async (req, res) => {
       await Promise.all(onlyOnCandidates.map(async (it) => {
         const mType = it.mediaType === 'SERIES' ? 'tv' : 'movie';
         const wp = await fetchJsonSafe(`https://api.themoviedb.org/3/${mType}/${it.id}/watch/providers?api_key=${encodeURIComponent(TMDB_KEY)}`);
-        const myObj = wp?.results?.MY || {};
+        const myObj = wp?.results?.[wRegion] || {};
         const flat = [...(Array.isArray(myObj.flatrate) ? myObj.flatrate : []), ...(Array.isArray(myObj.free) ? myObj.free : [])];
         const mappedApps = new Set();
         for (const p of flat) {
