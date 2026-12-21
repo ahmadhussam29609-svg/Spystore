@@ -14,6 +14,8 @@
   --radius: 14px;
   --radius-sm: 10px;
   --shadow: 0 1px 2px rgba(11, 21, 48, .06), 0 8px 24px rgba(11, 21, 48, .06);
+  --shadow-soft: 0 2px 6px rgba(11, 21, 48, .04), 0 16px 36px rgba(11, 21, 48, .07);
+  --shadow-rest: 0 0 0 rgba(11, 21, 48, 0), 0 0 0 rgba(11, 21, 48, 0);
   --font: "Plus Jakarta Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --header-bg: rgba(255, 255, 255, .92);
   --primary-hover: #1449d6;
@@ -41,6 +43,8 @@
   --success: #3ccf91;
   --danger: #ff7a7a;
   --shadow: 0 1px 2px rgba(0, 0, 0, .3), 0 8px 24px rgba(0, 0, 0, .35);
+  --shadow-soft: 0 2px 6px rgba(0, 0, 0, .18), 0 16px 36px rgba(0, 0, 0, .28);
+  --shadow-rest: 0 0 0 rgba(0, 0, 0, 0), 0 0 0 rgba(0, 0, 0, 0);
   --header-bg: rgba(11, 16, 32, .85);
   --skeleton: #1c2640;
   --notice-bg: rgba(255, 176, 32, .1); --notice-border: rgba(255, 176, 32, .35); --notice-text: #ffd48a;
@@ -298,6 +302,21 @@ dialog[open].modal { animation: pop-in .18s ease-out; }
   .modal { width: 100%; max-width: 100%; max-height: 92vh; margin: auto 0 0; border-radius: 18px 18px 0 0; }
   .actions { grid-template-columns: 1fr; }
 }
+
+/* ===== Animasi halus (assets/js/anim.js) =====
+   Kelas .anim ditambah oleh theme.js hanya pada laman utama dan jika pelawat tidak memilih
+   "kurangkan gerakan". .anim-ready ditambah oleh anim.js selepas elemen disediakan.
+   Jika skrip gagal dimuatkan, elemen tetap muncul selepas 3 saat (jaminan). */
+.anim:not(.anim-ready) main :is(h1, h2):not(#searchTitle) { visibility: hidden; animation: anim-show 0s 3s forwards; }
+.anim:not(.anim-ready) #help :is(.steps > li, .feature) { opacity: 0; animation: anim-show 0s 3s forwards; }
+@keyframes anim-show { to { visibility: visible; opacity: 1; } }
+/* Lenis: tatalan lancar dikawal skrip, bukan pelayar */
+html.lenis, html.lenis body { height: auto; }
+html.lenis.lenis-smooth { scroll-behavior: auto !important; }
+.lenis.lenis-smooth iframe { pointer-events: none; }
+/* Angkat & bayang kad dikawal Motion; elak peralihan CSS berlaga dengannya */
+.anim-ready .product { transition: border-color .15s; }
+.anim-ready .product:hover { transform: none; box-shadow: none; }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
