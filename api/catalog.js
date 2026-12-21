@@ -16,19 +16,19 @@ module.exports = async (req, res) => {
     if (!requireAdmin(req, res)) return;
     const body = req.body || {};
     if (body.reset === true) {
-      if (!db) return res.status(503).json({ error: 'Firestore belum dikonfigurasi.' });
+      if (!db) return res.status(503).json({ error: 'Firestore is not configured.' });
       await db.collection('spystore_config').doc('catalog_v2').delete();
       return res.status(200).json({ ok: true, products: DEFAULT.products, source: 'default' });
     }
     const products = sanitizeCatalog(body.products);
-    if (!products) return res.status(400).json({ error: 'Katalog tidak sah.' });
-    if (!db) return res.status(503).json({ error: 'Firestore belum dikonfigurasi.' });
+    if (!products) return res.status(400).json({ error: 'Invalid catalog.' });
+    if (!db) return res.status(503).json({ error: 'Firestore is not configured.' });
     try {
       const updatedAt = await saveCatalog(db, products);
       return res.status(200).json({ ok: true, products, source: 'custom', updatedAt });
     } catch (e) {
       console.error('[catalog] save error:', e.message);
-      return res.status(500).json({ error: 'Gagal menyimpan katalog.' });
+      return res.status(500).json({ error: 'Could not save catalog.' });
     }
   }
 

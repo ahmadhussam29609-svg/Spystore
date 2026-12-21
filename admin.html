@@ -1,11 +1,12 @@
 <!DOCTYPE html>
-<html lang="ms">
+<html lang="en" data-theme="light">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex, nofollow">
   <title>Admin — SPYSTORE</title>
   <link rel="icon" type="image/png" href="/assets/img/favicon.png">
+  <script src="/assets/js/theme.js"></script>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap">
   <link rel="stylesheet" href="/assets/css/style.css">
   <style>
@@ -28,6 +29,10 @@
     table { width: 100%; border-collapse: collapse; font-size: .9rem; }
     th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--border); }
     td input { width: 100%; max-width: 110px; font: inherit; border: 1px solid var(--border); border-radius: 8px; padding: 6px 8px; }
+    .admin-wrap textarea { background: var(--surface); color: var(--text); }
+    td input { background: var(--surface); color: var(--text); }
+    .desc-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 8px; }
+    .desc-grid label { font-size: .78rem; font-weight: 700; color: var(--muted); }
     textarea { width: 100%; font: inherit; border: 1px solid var(--border); border-radius: 8px; padding: 8px; }
     .filters { display: flex; gap: 8px; flex-wrap: wrap; }
   </style>
@@ -37,38 +42,38 @@
     <div class="container header-inner">
       <a href="/" class="brand"><img src="/assets/img/wordmark.webp" alt="SPYSTORE" width="123" height="32"></a>
       <nav class="main-nav" id="adminNav" hidden>
-        <a href="#tempahan" data-view="orders">Tempahan</a>
-        <a href="#katalog" data-view="catalog">Katalog</a>
+        <a href="#orders" data-view="orders">Orders</a>
+        <a href="#catalog" data-view="catalog">Catalog</a>
       </nav>
-      <button type="button" class="btn btn-ghost btn-sm" id="logoutBtn" hidden>Log keluar</button>
+      <button type="button" class="btn btn-ghost btn-sm" id="logoutBtn" hidden>Log out</button>
     </div>
   </header>
 
   <main class="container admin-wrap">
     <section id="loginView" class="card login">
-      <h1 style="font-size:1.4rem">Log masuk admin</h1>
-      <p class="muted">Masukkan kunci admin (nilai <code>ADMIN_API_KEY</code> di Vercel).</p>
+      <h1 style="font-size:1.4rem">Admin sign in</h1>
+      <p class="muted">Enter your admin key (the <code>ADMIN_API_KEY</code> value in Vercel).</p>
       <form id="loginForm" class="form">
-        <div class="field"><label for="adminKey">Kunci admin</label><input id="adminKey" type="password" autocomplete="current-password" required></div>
-        <button class="btn btn-primary btn-block" type="submit">Masuk</button>
+        <div class="field"><label for="adminKey">Admin key</label><input id="adminKey" type="password" autocomplete="current-password" required></div>
+        <button class="btn btn-primary btn-block" type="submit">Sign in</button>
       </form>
     </section>
 
     <section id="ordersView" hidden>
       <div class="toolbar">
-        <h1 style="font-size:1.4rem;margin:0">Tempahan</h1>
+        <h1 style="font-size:1.4rem;margin:0">Orders</h1>
         <div class="filters" id="orderFilters"></div>
-        <button type="button" class="btn btn-ghost btn-sm" id="refreshOrders">Muat semula</button>
+        <button type="button" class="btn btn-ghost btn-sm" id="refreshOrders">Refresh</button>
       </div>
       <div class="orders" id="ordersList"></div>
     </section>
 
     <section id="catalogView" hidden>
       <div class="toolbar">
-        <div><h1 style="font-size:1.4rem;margin:0">Katalog</h1><p class="muted" id="catalogSource" style="margin:0"></p></div>
+        <div><h1 style="font-size:1.4rem;margin:0">Catalog</h1><p class="muted" id="catalogSource" style="margin:0"></p></div>
         <div style="display:flex;gap:8px">
-          <button type="button" class="btn btn-ghost btn-sm" id="resetCatalog">Set semula ke lalai</button>
-          <button type="button" class="btn btn-primary btn-sm" id="saveCatalog">Simpan perubahan</button>
+          <button type="button" class="btn btn-ghost btn-sm" id="resetCatalog">Reset to defaults</button>
+          <button type="button" class="btn btn-primary btn-sm" id="saveCatalog">Save changes</button>
         </div>
       </div>
       <div id="catalogEditor"></div>

@@ -49,6 +49,7 @@ function sanitizeCatalog(input) {
       durations: (Array.isArray(p.durations) ? p.durations : []).map(Number).filter(d => d === 1 || d === 2),
       active: p.active !== false,
       desc: str(p.desc, 300),
+      desc_ms: str(p.desc_ms, 300),
       options
     });
   }

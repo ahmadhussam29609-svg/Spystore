@@ -1,17 +1,20 @@
 <!DOCTYPE html>
-<html lang="ms">
+<html lang="en" data-theme="light">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>SPYSTORE — Cari di mana nak tonton & langgan dengan mudah</title>
-  <meta name="description" content="Cari mana-mana filem atau siri dan lihat platform mana ia tersedia di Malaysia. Langgan Netflix, Disney+, HBO Max, Prime Video, YouTube, Spotify, Canva, CapCut dan top-up Robux dengan harga berpatutan.">
-  <meta name="theme-color" content="#ffffff">
+  <title>SPYSTORE — Find where to watch & subscribe easily</title>
+  <meta name="description" content="Search any film or series and see which streaming platforms have it in Malaysia. Subscribe to Netflix, Disney+, HBO Max, Prime Video, YouTube, Spotify, Canva, CapCut and top up Robux at fair prices.">
+  <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0b1020" media="(prefers-color-scheme: dark)">
+  <meta name="color-scheme" content="light dark">
   <link rel="icon" type="image/png" href="/assets/img/favicon.png">
   <link rel="apple-touch-icon" href="/assets/img/apple-touch-icon.png">
   <meta property="og:type" content="website">
-  <meta property="og:title" content="SPYSTORE — Cari di mana nak tonton">
-  <meta property="og:description" content="Cari filem & siri, lihat platform yang tersedia di Malaysia, dan langgan terus melalui WhatsApp.">
+  <meta property="og:title" content="SPYSTORE — Find where to watch">
+  <meta property="og:description" content="Search films & series, see where they stream in Malaysia, and subscribe via WhatsApp.">
   <meta property="og:image" content="/assets/img/og.jpg">
+  <script src="/assets/js/theme.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap">
@@ -19,107 +22,111 @@
   <link rel="stylesheet" href="/assets/css/style.css">
 </head>
 <body>
-  <a class="skip-link" href="#main">Langkau ke kandungan</a>
+  <a class="skip-link" href="#main" data-i18n="skip">Skip to content</a>
 
   <header class="site-header">
     <div class="container header-inner">
-      <a href="#" class="brand" aria-label="SPYSTORE — laman utama">
+      <a href="#" class="brand" aria-label="SPYSTORE">
         <img src="/assets/img/wordmark.webp" alt="SPYSTORE" width="123" height="32">
       </a>
-      <nav class="main-nav" aria-label="Navigasi utama">
-        <a href="#cari">Cari</a>
-        <a href="#trending">Trending</a>
-        <a href="#katalog">Katalog</a>
-        <a href="#bantuan">Bantuan</a>
+      <nav class="main-nav" aria-label="Main">
+        <a href="#search" data-i18n="nav.search">Search</a>
+        <a href="#trending" data-i18n="nav.trending">Trending</a>
+        <a href="#catalog" data-i18n="nav.catalog">Catalog</a>
+        <a href="#help" data-i18n="nav.help">Help</a>
       </nav>
-      <button class="cart-btn" type="button" data-open-cart aria-label="Buka troli">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6h15l-1.5 9h-12z"/><path d="M6 6 5 3H2"/><circle cx="9" cy="20" r="1.4"/><circle cx="18" cy="20" r="1.4"/></svg>
-        <span>Troli</span>
-        <span class="cart-count" id="cartCount" hidden>0</span>
-      </button>
+      <div class="header-actions">
+        <button type="button" class="pill-btn" id="langToggle" aria-label="Bahasa Melayu">BM</button>
+        <button type="button" class="pill-btn icon-only" id="themeToggle" aria-label="Dark mode">
+          <svg class="i-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z"/></svg>
+          <svg class="i-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+        </button>
+        <button class="cart-btn" type="button" data-open-cart data-i18n-aria="cart.open" aria-label="Open cart">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6h15l-1.5 9h-12z"/><path d="M6 6 5 3H2"/><circle cx="9" cy="20" r="1.4"/><circle cx="18" cy="20" r="1.4"/></svg>
+          <span class="cart-label" data-i18n="cart.label">Cart</span>
+          <span class="cart-count" id="cartCount" hidden>0</span>
+        </button>
+      </div>
     </div>
   </header>
 
   <main id="main">
-    <!-- Carian -->
-    <section class="hero" id="cari">
+    <section class="hero" id="search">
       <div class="container hero-inner">
-        <p class="eyebrow">Where to watch · Malaysia</p>
-        <h1>Nak tonton apa hari ini?</h1>
-        <p class="lead">Taip nama filem atau siri. Kami tunjukkan platform mana ia tersedia di Malaysia, dan anda boleh langgan terus di sini.</p>
+        <p class="eyebrow" data-i18n="hero.eyebrow">Where to watch · Malaysia</p>
+        <h1 data-i18n="hero.title">What do you want to watch today?</h1>
+        <p class="lead" data-i18n="hero.lead">Type any film or series. We'll show you where it's streaming in Malaysia — and you can subscribe right here.</p>
         <form class="search" id="searchForm" role="search">
           <svg class="search-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-          <label for="searchInput" class="sr-only">Cari filem atau siri</label>
-          <input id="searchInput" type="search" placeholder="Cth: Squid Game, Moana 2, The Last of Us…" autocomplete="off" maxlength="100">
-          <button type="submit" class="btn btn-primary">Cari</button>
+          <label for="searchInput" class="sr-only" data-i18n="search.label">Search films or series</label>
+          <input id="searchInput" type="search" data-i18n-placeholder="search.placeholder" placeholder="e.g. Squid Game, Moana 2, The Last of Us…" autocomplete="off" maxlength="100" enterkeyhint="search">
+          <button type="submit" class="btn btn-primary" data-i18n="search.button">Search</button>
         </form>
-        <div class="suggestions" id="suggestions" aria-label="Cadangan carian"></div>
+        <div class="suggestions" id="suggestions"></div>
       </div>
     </section>
 
     <section class="section" id="searchResults" hidden aria-live="polite">
       <div class="container">
         <div class="section-head">
-          <h2 id="searchTitle">Hasil carian</h2>
-          <button type="button" class="link-btn" id="clearSearch">Kosongkan</button>
+          <h2 id="searchTitle"></h2>
+          <button type="button" class="link-btn" id="clearSearch" data-i18n="search.clear">Clear</button>
         </div>
         <div class="results" id="resultsList"></div>
       </div>
     </section>
 
-    <!-- Trending -->
     <section class="section" id="trending">
       <div class="container">
         <div class="section-head">
           <div>
-            <h2>Trending di Malaysia</h2>
-            <p class="muted">Tajuk popular 12 bulan terakhir, dikemas kini setiap hari.</p>
+            <h2 data-i18n="trending.title">Trending in Malaysia</h2>
+            <p class="muted" data-i18n="trending.sub">Popular titles from the last 12 months, updated daily.</p>
           </div>
         </div>
-        <div class="tabs" role="tablist" aria-label="Platform" id="platformTabs"></div>
-        <div class="chips" id="categoryChips" aria-label="Kategori"></div>
+        <div class="tabs" role="tablist" id="platformTabs"></div>
+        <div class="chips" id="categoryChips"></div>
+        <p class="estimate-note" id="trendNote" hidden></p>
         <div class="poster-row" id="trendingRow" aria-live="polite"></div>
       </div>
     </section>
 
-    <!-- Katalog -->
-    <section class="section section-alt" id="katalog">
+    <section class="section section-alt" id="catalog">
       <div class="container">
         <div class="section-head">
           <div>
-            <h2>Katalog langganan</h2>
-            <p class="muted">Harga jelas, waranti sepanjang tempoh langganan.</p>
+            <h2 data-i18n="catalog.title">Subscription catalog</h2>
+            <p class="muted" data-i18n="catalog.sub">Clear pricing, with warranty for your full subscription period.</p>
           </div>
         </div>
-        <div class="chips" id="catalogFilter" aria-label="Tapis kategori"></div>
+        <div class="chips" id="catalogFilter"></div>
         <div class="product-grid" id="productGrid"></div>
       </div>
     </section>
 
-    <!-- Cara tempah -->
-    <section class="section" id="bantuan">
+    <section class="section" id="help">
       <div class="container">
-        <h2 class="center">Cara tempah</h2>
+        <h2 class="center" data-i18n="how.title">How ordering works</h2>
         <ol class="steps">
-          <li><span class="step-no">1</span><h3>Pilih langganan</h3><p>Pilih aplikasi, pelan dan tempoh. Tambah ke troli.</p></li>
-          <li><span class="step-no">2</span><h3>Hantar melalui WhatsApp</h3><p>Isi nama & nombor WhatsApp. Tempahan dihantar terus kepada admin.</p></li>
-          <li><span class="step-no">3</span><h3>Bayar & terima akses</h3><p>Admin sahkan stok, hantar maklumat bayaran, kemudian butiran akaun dalam 5–15 minit.</p></li>
+          <li><span class="step-no">1</span><h3 data-i18n="how.s1t">Choose a plan</h3><p data-i18n="how.s1d">Pick an app, plan and duration, then add it to your cart.</p></li>
+          <li><span class="step-no">2</span><h3 data-i18n="how.s2t">Send via WhatsApp</h3><p data-i18n="how.s2d">Enter your name and WhatsApp number. Your order goes straight to our team.</p></li>
+          <li><span class="step-no">3</span><h3 data-i18n="how.s3t">Pay & get access</h3><p data-i18n="how.s3d">We confirm stock and payment details, then send your access within 5–15 minutes.</p></li>
         </ol>
 
         <div class="features">
-          <div class="feature"><h3>Waranti penuh</h3><p>Dilindungi sepanjang tempoh aktif. Ada masalah log masuk? Kami ganti.</p></div>
-          <div class="feature"><h3>Pantas</h3><p>Kebanyakan tempahan siap dalam 5–15 minit selepas pembayaran disahkan.</p></div>
-          <div class="feature"><h3>Sokongan sebenar</h3><p>Bercakap terus dengan admin melalui WhatsApp — bukan bot.</p></div>
+          <div class="feature"><h3 data-i18n="feat.1t">Full warranty</h3><p data-i18n="feat.1d">Covered for your entire active period. Login issue? We fix or replace it.</p></div>
+          <div class="feature"><h3 data-i18n="feat.2t">Fast delivery</h3><p data-i18n="feat.2d">Most orders are completed within 5–15 minutes after payment is confirmed.</p></div>
+          <div class="feature"><h3 data-i18n="feat.3t">Real support</h3><p data-i18n="feat.3d">Talk to a real person on WhatsApp — not a bot.</p></div>
         </div>
 
         <div class="faq">
-          <h2 class="center">Soalan lazim</h2>
-          <details><summary>Apa beza Private, Invite dan Share?</summary><p><strong>Private</strong> — profil/akaun untuk anda sahaja. <strong>Invite</strong> — anda dijemput ke pelan keluarga menggunakan e-mel anda sendiri. <strong>Share</strong> — akaun dikongsi dengan pengguna lain pada harga lebih rendah.</p></details>
-          <details><summary>Bagaimana cara membayar?</summary><p>Selepas tempahan dihantar, admin akan sahkan stok dan beri maklumat pindahan bank atau DuitNow di WhatsApp. Pembayaran dalam talian akan ditambah tidak lama lagi.</p></details>
-          <details><summary>Berapa lama untuk terima akaun?</summary><p>Biasanya 5–15 minit selepas pembayaran disahkan, dalam waktu operasi.</p></details>
-          <details><summary>Apa yang dilindungi oleh waranti?</summary><p>Jika akaun tidak boleh digunakan dalam tempoh langganan, kami akan baiki atau ganti. Waranti terbatal jika tetapan akaun, kata laluan atau maklumat pembayaran diubah, atau peraturan peranti dilanggar.</p></details>
-          <details><summary>Adakah saya perlu beri kata laluan Roblox?</summary><p>Tidak. Kami hanya perlukan username Roblox. Jangan sekali-kali kongsi kata laluan atau kod sandaran anda dengan sesiapa.</p></details>
-          <details><summary>Dari mana maklumat "di mana nak tonton"?</summary><p>Data ketersediaan dari TMDB/JustWatch untuk rantau Malaysia. Katalog platform boleh berubah — sila semak semula sebelum melanggan.</p></details>
+          <h2 class="center" data-i18n="faq.title">Frequently asked questions</h2>
+          <details><summary data-i18n="faq.q1">What's the difference between Private, Invite and Share?</summary><p data-i18n-html="faq.a1"></p></details>
+          <details><summary data-i18n="faq.q2">How do I pay?</summary><p data-i18n="faq.a2"></p></details>
+          <details><summary data-i18n="faq.q3">How long until I get access?</summary><p data-i18n="faq.a3"></p></details>
+          <details><summary data-i18n="faq.q4">What does the warranty cover?</summary><p data-i18n="faq.a4"></p></details>
+          <details><summary data-i18n="faq.q5">Do I need to give my Roblox password?</summary><p data-i18n="faq.a5"></p></details>
+          <details><summary data-i18n="faq.q6">Where does the "where to watch" data come from?</summary><p data-i18n="faq.a6"></p></details>
         </div>
       </div>
     </section>
@@ -131,46 +138,37 @@
         <img src="/assets/img/mascot.webp" alt="" width="48" height="48" loading="lazy">
         <div>
           <strong>SPYSTORE by SAMS</strong>
-          <p class="muted">Langganan digital pada harga berpatutan.</p>
+          <p class="muted" data-i18n="footer.tag">Digital subscriptions at fair prices.</p>
         </div>
       </div>
       <div class="footer-links">
-        <a href="#" data-wa>WhatsApp admin</a>
-        <a href="#katalog">Katalog</a>
-        <a href="#bantuan">Soalan lazim</a>
+        <a href="#" data-wa data-i18n="footer.wa">WhatsApp us</a>
+        <a href="#catalog" data-i18n="nav.catalog">Catalog</a>
+        <a href="#help" data-i18n="footer.faq">FAQ</a>
       </div>
-      <p class="fine-print">Data filem & siri disediakan oleh <a href="https://www.themoviedb.org/" target="_blank" rel="noopener">TMDB</a>. Produk ini menggunakan API TMDB tetapi tidak disokong atau diperakui oleh TMDB. Netflix, Disney+, HBO Max, Prime Video, YouTube, Spotify, Canva, CapCut dan Roblox ialah tanda dagangan pemilik masing-masing; SPYSTORE bukan rakan rasmi mereka.</p>
+      <p class="fine-print" data-i18n-html="footer.legal"></p>
       <p class="fine-print">© <span id="year"></span> SPYSTORE by SAMS</p>
     </div>
   </footer>
 
-  <a class="wa-float" href="#" data-wa aria-label="Hubungi admin di WhatsApp">
+  <a class="wa-float" href="#" data-wa data-i18n-aria="footer.wa" aria-label="WhatsApp us">
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2Zm0 18.2a8.2 8.2 0 0 1-4.2-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2Zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8-.2-.1-.4-.1-.6.1l-.8 1c-.1.2-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.3-.4.3-.4.7-1.4.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.2 5.2 0 0 0 1.1 2.7 11.8 11.8 0 0 0 4.5 4c1.7.7 2.3.8 3.2.6.5-.1 1.5-.6 1.7-1.2.2-.6.2-1.1.1-1.2l-.4-.2Z"/></svg>
   </a>
 
-  <!-- Butiran tajuk -->
-  <dialog class="modal" id="titleModal" aria-labelledby="titleModalName">
-    <div class="modal-body" id="titleModalBody"></div>
-  </dialog>
-
-  <!-- Butiran produk -->
-  <dialog class="modal" id="productModal" aria-labelledby="productModalName">
-    <div class="modal-body" id="productModalBody"></div>
-  </dialog>
-
-  <!-- Troli -->
+  <dialog class="modal" id="titleModal" aria-labelledby="titleModalName"><div class="modal-body" id="titleModalBody"></div></dialog>
+  <dialog class="modal" id="productModal" aria-labelledby="productModalName"><div class="modal-body" id="productModalBody"></div></dialog>
   <dialog class="drawer" id="cartDrawer" aria-labelledby="cartTitle">
     <div class="drawer-inner">
       <div class="drawer-head">
-        <h2 id="cartTitle">Troli anda</h2>
-        <button type="button" class="icon-btn" data-close aria-label="Tutup">✕</button>
+        <h2 id="cartTitle" data-i18n="cart.title">Your cart</h2>
+        <button type="button" class="icon-btn" data-close data-i18n-aria="close" aria-label="Close">✕</button>
       </div>
       <div id="cartContent"></div>
     </div>
   </dialog>
 
   <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
-
+  <script src="/assets/js/i18n.js" defer></script>
   <script src="/assets/js/app.js" defer></script>
 </body>
 </html>

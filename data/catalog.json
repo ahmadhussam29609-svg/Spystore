@@ -2,72 +2,277 @@
   "version": 2,
   "products": [
     {
-      "id": "netflix", "name": "Netflix Premium", "short": "Netflix", "category": "streaming",
-      "logo": "/assets/img/apps/netflix.webp", "type": "Private", "needs": "device", "durations": [1, 2], "active": true,
-      "desc": "Akaun private, kualiti 4K UHD. Tonton filem & siri Netflix tanpa had.",
-      "options": [{ "key": "private", "label": "Private", "price": 18, "stock": 5 }]
-    },
-    {
-      "id": "disney", "name": "Disney+ Premium", "short": "Disney+", "category": "streaming",
-      "logo": "/assets/img/apps/disney.webp", "type": "Private", "needs": "device", "durations": [1, 2], "active": true,
-      "desc": "Disney, Pixar, Marvel, Star Wars & National Geographic dalam satu akaun.",
-      "options": [{ "key": "private", "label": "Private", "price": 16, "stock": 4 }]
-    },
-    {
-      "id": "hbomax", "name": "HBO Max", "short": "HBO Max", "category": "streaming",
-      "logo": "/assets/img/apps/hbomax.webp", "type": "Private", "needs": "device", "durations": [1, 2], "active": true,
-      "desc": "Siri HBO, filem Warner Bros. dan DC dalam satu tempat.",
-      "options": [{ "key": "private", "label": "Private", "price": 16, "stock": 4 }]
-    },
-    {
-      "id": "primevideo", "name": "Prime Video", "short": "Prime Video", "category": "streaming",
-      "logo": "/assets/img/apps/primevideo.webp", "type": "Private", "needs": "device", "durations": [1, 2], "active": true,
-      "desc": "Amazon Originals, filem box office dan siri eksklusif.",
-      "options": [{ "key": "private", "label": "Private", "price": 10, "stock": 4 }]
-    },
-    {
-      "id": "youtube", "name": "YouTube Premium", "short": "YouTube", "category": "streaming",
-      "logo": "/assets/img/apps/youtube.webp", "type": "Invite", "needs": "email", "durations": [1, 2], "active": true,
-      "desc": "Tanpa iklan, main di latar belakang & muat turun. Termasuk YouTube Music.",
-      "options": [{ "key": "invite", "label": "Invite", "price": 5, "stock": 4 }]
-    },
-    {
-      "id": "spotify", "name": "Spotify Premium", "short": "Spotify", "category": "music",
-      "logo": "/assets/img/apps/spotify.webp", "type": "Invite", "needs": null, "durations": [1, 2], "active": true,
-      "desc": "Muzik tanpa iklan, kualiti tinggi dan boleh dengar luar talian.",
-      "options": [{ "key": "invite", "label": "Invite", "price": 13, "stock": 4 }]
-    },
-    {
-      "id": "canva", "name": "Canva Pro", "short": "Canva", "category": "creative",
-      "logo": "/assets/img/apps/canva.webp", "type": "Invite", "needs": "email", "durations": [1, 2], "active": true,
-      "desc": "Templat premium, buang latar belakang dan alat reka bentuk Pro.",
-      "options": [{ "key": "invite", "label": "Invite", "price": 5, "stock": 20 }]
-    },
-    {
-      "id": "capcut", "name": "CapCut Pro", "short": "CapCut", "category": "creative",
-      "logo": "/assets/img/apps/capcut.webp", "type": "Share / Private", "needs": null, "durations": [1, 2], "active": true,
-      "desc": "Edit video tanpa watermark dengan kesan & templat Pro.",
+      "id": "netflix",
+      "name": "Netflix Premium",
+      "short": "Netflix",
+      "category": "streaming",
+      "logo": "/assets/img/apps/netflix.webp",
+      "type": "Private",
+      "needs": "device",
+      "durations": [
+        1,
+        2
+      ],
+      "active": true,
+      "desc": "Private account in 4K UHD. Unlimited Netflix films and series.",
       "options": [
-        { "key": "share", "label": "Share", "price": 10, "stock": 5 },
-        { "key": "private", "label": "Private", "price": 15, "stock": 3 }
-      ]
+        {
+          "key": "private",
+          "label": "Private",
+          "price": 18,
+          "stock": 5
+        }
+      ],
+      "desc_ms": "Akaun private, kualiti 4K UHD. Tonton filem & siri Netflix tanpa had."
     },
     {
-      "id": "robux", "name": "Robux (Roblox)", "short": "Robux", "category": "gaming",
-      "logo": "/assets/img/apps/robux.webp", "type": "Top-up", "needs": "roblox", "durations": [], "active": true,
-      "desc": "Top-up Robux ke akaun Roblox anda. Kami tidak akan minta kata laluan anda.",
+      "id": "disney",
+      "name": "Disney+ Premium",
+      "short": "Disney+",
+      "category": "streaming",
+      "logo": "/assets/img/apps/disney.webp",
+      "type": "Private",
+      "needs": "device",
+      "durations": [
+        1,
+        2
+      ],
+      "active": true,
+      "desc": "Disney, Pixar, Marvel, Star Wars and National Geographic in one account.",
       "options": [
-        { "key": "500", "label": "500 Robux", "price": 19.9, "stock": 20 },
-        { "key": "1000", "label": "1,000 Robux", "price": 39.9, "stock": 20 },
-        { "key": "1500", "label": "1,500 Robux", "price": 59.9, "stock": 15 },
-        { "key": "2000", "label": "2,000 Robux", "price": 79.9, "stock": 15 },
-        { "key": "2500", "label": "2,500 Robux", "price": 99.9, "stock": 10 },
-        { "key": "3000", "label": "3,000 Robux", "price": 119.9, "stock": 10 },
-        { "key": "3500", "label": "3,500 Robux", "price": 139.9, "stock": 10 },
-        { "key": "4000", "label": "4,000 Robux", "price": 159.9, "stock": 10 },
-        { "key": "4500", "label": "4,500 Robux", "price": 179.9, "stock": 10 },
-        { "key": "5000", "label": "5,000 Robux", "price": 199.9, "stock": 10 }
-      ]
+        {
+          "key": "private",
+          "label": "Private",
+          "price": 16,
+          "stock": 4
+        }
+      ],
+      "desc_ms": "Disney, Pixar, Marvel, Star Wars & National Geographic dalam satu akaun."
+    },
+    {
+      "id": "hbomax",
+      "name": "HBO Max",
+      "short": "HBO Max",
+      "category": "streaming",
+      "logo": "/assets/img/apps/hbomax.webp",
+      "type": "Private",
+      "needs": "device",
+      "durations": [
+        1,
+        2
+      ],
+      "active": true,
+      "desc": "HBO series plus Warner Bros. and DC films in one place.",
+      "options": [
+        {
+          "key": "private",
+          "label": "Private",
+          "price": 16,
+          "stock": 4
+        }
+      ],
+      "desc_ms": "Siri HBO, filem Warner Bros. dan DC dalam satu tempat."
+    },
+    {
+      "id": "primevideo",
+      "name": "Prime Video",
+      "short": "Prime Video",
+      "category": "streaming",
+      "logo": "/assets/img/apps/primevideo.webp",
+      "type": "Private",
+      "needs": "device",
+      "durations": [
+        1,
+        2
+      ],
+      "active": true,
+      "desc": "Amazon Originals, blockbuster films and exclusive series.",
+      "options": [
+        {
+          "key": "private",
+          "label": "Private",
+          "price": 10,
+          "stock": 4
+        }
+      ],
+      "desc_ms": "Amazon Originals, filem box office dan siri eksklusif."
+    },
+    {
+      "id": "youtube",
+      "name": "YouTube Premium",
+      "short": "YouTube",
+      "category": "streaming",
+      "logo": "/assets/img/apps/youtube.webp",
+      "type": "Invite",
+      "needs": "email",
+      "durations": [
+        1,
+        2
+      ],
+      "active": true,
+      "desc": "Ad-free, background play and downloads. Includes YouTube Music.",
+      "options": [
+        {
+          "key": "invite",
+          "label": "Invite",
+          "price": 5,
+          "stock": 4
+        }
+      ],
+      "desc_ms": "Tanpa iklan, main di latar belakang & muat turun. Termasuk YouTube Music."
+    },
+    {
+      "id": "spotify",
+      "name": "Spotify Premium",
+      "short": "Spotify",
+      "category": "music",
+      "logo": "/assets/img/apps/spotify.webp",
+      "type": "Invite",
+      "needs": null,
+      "durations": [
+        1,
+        2
+      ],
+      "active": true,
+      "desc": "Ad-free music in high quality with offline listening.",
+      "options": [
+        {
+          "key": "invite",
+          "label": "Invite",
+          "price": 13,
+          "stock": 4
+        }
+      ],
+      "desc_ms": "Muzik tanpa iklan, kualiti tinggi dan boleh dengar luar talian."
+    },
+    {
+      "id": "canva",
+      "name": "Canva Pro",
+      "short": "Canva",
+      "category": "creative",
+      "logo": "/assets/img/apps/canva.webp",
+      "type": "Invite",
+      "needs": "email",
+      "durations": [
+        1,
+        2
+      ],
+      "active": true,
+      "desc": "Premium templates, background remover and all Pro design tools.",
+      "options": [
+        {
+          "key": "invite",
+          "label": "Invite",
+          "price": 5,
+          "stock": 20
+        }
+      ],
+      "desc_ms": "Templat premium, buang latar belakang dan alat reka bentuk Pro."
+    },
+    {
+      "id": "capcut",
+      "name": "CapCut Pro",
+      "short": "CapCut",
+      "category": "creative",
+      "logo": "/assets/img/apps/capcut.webp",
+      "type": "Share / Private",
+      "needs": null,
+      "durations": [
+        1,
+        2
+      ],
+      "active": true,
+      "desc": "Watermark-free video editing with Pro effects and templates.",
+      "options": [
+        {
+          "key": "share",
+          "label": "Share",
+          "price": 10,
+          "stock": 5
+        },
+        {
+          "key": "private",
+          "label": "Private",
+          "price": 15,
+          "stock": 3
+        }
+      ],
+      "desc_ms": "Edit video tanpa watermark dengan kesan & templat Pro."
+    },
+    {
+      "id": "robux",
+      "name": "Robux (Roblox)",
+      "short": "Robux",
+      "category": "gaming",
+      "logo": "/assets/img/apps/robux.webp",
+      "type": "Top-up",
+      "needs": "roblox",
+      "durations": [],
+      "active": true,
+      "desc": "Robux top-up to your Roblox account. We never ask for your password.",
+      "options": [
+        {
+          "key": "500",
+          "label": "500 Robux",
+          "price": 19.9,
+          "stock": 20
+        },
+        {
+          "key": "1000",
+          "label": "1,000 Robux",
+          "price": 39.9,
+          "stock": 20
+        },
+        {
+          "key": "1500",
+          "label": "1,500 Robux",
+          "price": 59.9,
+          "stock": 15
+        },
+        {
+          "key": "2000",
+          "label": "2,000 Robux",
+          "price": 79.9,
+          "stock": 15
+        },
+        {
+          "key": "2500",
+          "label": "2,500 Robux",
+          "price": 99.9,
+          "stock": 10
+        },
+        {
+          "key": "3000",
+          "label": "3,000 Robux",
+          "price": 119.9,
+          "stock": 10
+        },
+        {
+          "key": "3500",
+          "label": "3,500 Robux",
+          "price": 139.9,
+          "stock": 10
+        },
+        {
+          "key": "4000",
+          "label": "4,000 Robux",
+          "price": 159.9,
+          "stock": 10
+        },
+        {
+          "key": "4500",
+          "label": "4,500 Robux",
+          "price": 179.9,
+          "stock": 10
+        },
+        {
+          "key": "5000",
+          "label": "5,000 Robux",
+          "price": 199.9,
+          "stock": 10
+        }
+      ],
+      "desc_ms": "Top-up Robux ke akaun Roblox anda. Kami tidak akan minta kata laluan anda."
     }
   ]
 }
