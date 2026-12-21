@@ -27,6 +27,9 @@
     $('#catalogView').hidden = view !== 'catalog';
     $('#adminNav').hidden = view === 'login';
     $('#logoutBtn').hidden = view === 'login';
+    document.querySelectorAll('#adminNav a').forEach(a => {
+      if (a.dataset.view === view) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
+    });
   }
 
   function logout() { sessionStorage.removeItem(KEY); show('login'); }
