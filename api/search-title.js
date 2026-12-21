@@ -23,10 +23,17 @@ const DISNEY_SEA_REGIONS = ['SG', 'ID', 'TH', 'PH'];
 const DISNEY_LAST_RESORT = 'US';
 const DISNEY_PROVIDER_IDS = [337, 122, 390];
 
-// Pengesahan Disney+ Malaysia yang tepat melalui Streaming Availability API (Movie of the Night,
-// melalui RapidAPI). Aktif hanya jika STREAMING_AVAILABILITY_KEY ditetapkan; jika tidak, anggaran kekal.
+// Pengesahan Disney+ Malaysia yang tepat melalui Streaming Availability API (Movie of the Night).
+// Aktif hanya jika STREAMING_AVAILABILITY_KEY ditetapkan; jika tidak, anggaran kekal.
+// Lalai: API rasmi Movie of the Night (developers.movieofthenight.com).
+// Set STREAMING_AVAILABILITY_PROVIDER=rapidapi hanya jika kunci itu dari RapidAPI.
 const SA_KEY = process.env.STREAMING_AVAILABILITY_KEY || '';
-const SA_HOST = 'streaming-availability.p.rapidapi.com';
+const SA_VIA_RAPIDAPI = String(process.env.STREAMING_AVAILABILITY_PROVIDER || '').toLowerCase() === 'rapidapi';
+const SA_RAPID_HOST = 'streaming-availability.p.rapidapi.com';
+const SA_BASE = SA_VIA_RAPIDAPI ? `https://${SA_RAPID_HOST}` : 'https://api.movieofthenight.com/v4';
+const SA_HEADERS = SA_VIA_RAPIDAPI
+  ? { 'X-RapidAPI-Key': SA_KEY, 'X-RapidAPI-Host': SA_RAPID_HOST }
+  : { 'X-API-Key': SA_KEY };
 const SA_MAX_LOOKUPS = 6;          // had semakan API bagi setiap carian (jimat kuota)
 const SA_CACHE_MS = 3 * 24 * 3600 * 1000;
 const SA_COLLECTION = 'spystore_disney_my';
@@ -56,8 +63,8 @@ async function disneyInMalaysia(type, id) {
   }
   let available = null;
   try {
-    const r = await fetch(`https://${SA_HOST}/shows/${type}/${id}?country=my`, {
-      headers: { 'X-RapidAPI-Key': SA_KEY, 'X-RapidAPI-Host': SA_HOST },
+    const r = await fetch(`${SA_BASE}/shows/${type}/${id}?country=my`, {
+      headers: SA_HEADERS,
       signal: AbortSignal.timeout(3000)
     });
     if (r.status === 404) available = false;
