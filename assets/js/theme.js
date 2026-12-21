@@ -8,4 +8,8 @@
     var l = localStorage.getItem('spystore_lang');
     root.lang = l === 'ms' || l === 'my' ? 'ms' : 'en';
   } catch (e) { /* storan disekat */ }
+  // Animasi halus: hanya pada halaman yang memintanya (data-anim) dan jika tidak "kurangkan gerakan".
+  try {
+    if (root.hasAttribute('data-anim') && !(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches)) root.classList.add('anim');
+  } catch (e) { /* abaikan */ }
 })();
