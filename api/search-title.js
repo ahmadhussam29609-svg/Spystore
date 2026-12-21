@@ -23,6 +23,73 @@ const DISNEY_SEA_REGIONS = ['SG', 'ID', 'TH', 'PH'];
 const DISNEY_LAST_RESORT = 'US';
 const DISNEY_PROVIDER_IDS = [337, 122, 390];
 
+// Pengesahan Disney+ Malaysia yang tepat melalui Streaming Availability API (Movie of the Night,
+// melalui RapidAPI). Aktif hanya jika STREAMING_AVAILABILITY_KEY ditetapkan; jika tidak, anggaran kekal.
+const SA_KEY = process.env.STREAMING_AVAILABILITY_KEY || '';
+const SA_HOST = 'streaming-availability.p.rapidapi.com';
+const SA_MAX_LOOKUPS = 6;          // had semakan API bagi setiap carian (jimat kuota)
+const SA_CACHE_MS = 3 * 24 * 3600 * 1000;
+const SA_COLLECTION = 'spystore_disney_my';
+
+let dbPromise = null;
+function cacheDb() {
+  if (!dbPromise) {
+    dbPromise = Promise.resolve().then(() => {
+      try { return require('./_lib/firebase').getDb(); } catch (e) { return null; }
+    });
+  }
+  return dbPromise;
+}
+
+// true = ada di Disney+ Malaysia, false = tiada, null = tidak dapat dipastikan
+async function disneyInMalaysia(type, id) {
+  const key = `${type}-${id}`;
+  const db = await cacheDb();
+  if (db) {
+    try {
+      const snap = await db.collection(SA_COLLECTION).doc(key).get();
+      if (snap.exists) {
+        const c = snap.data();
+        if (typeof c.available === 'boolean' && Date.now() - (c.checkedAt || 0) < SA_CACHE_MS) return c.available;
+      }
+    } catch (e) { console.error('[search-title] cache read:', e.message); }
+  }
+  let available = null;
+  try {
+    const r = await fetch(`https://${SA_HOST}/shows/${type}/${id}?country=my`, {
+      headers: { 'X-RapidAPI-Key': SA_KEY, 'X-RapidAPI-Host': SA_HOST }
+    });
+    if (r.status === 404) available = false;
+    else if (r.ok) {
+      const j = await r.json();
+      const opts = (j && j.streamingOptions && j.streamingOptions.my) || [];
+      available = opts.some(o => o && o.service && o.service.id === 'disney' && (o.type === 'subscription' || o.type === 'addon'));
+    } else {
+      console.error('[search-title] streaming-availability:', r.status);
+    }
+  } catch (e) {
+    console.error('[search-title] streaming-availability:', e.message);
+  }
+  if (db && available !== null) {
+    db.collection(SA_COLLECTION).doc(key).set({ available, checkedAt: Date.now() }).catch(() => {});
+  }
+  return available;
+}
+
+// Sahkan/buang Disney+ pada senarai hasil (mengikut kedudukan, maksimum SA_MAX_LOOKUPS semakan).
+async function verifyDisney(items) {
+  if (!SA_KEY) return;
+  const targets = items.filter(it => !it.upcoming && !it.availableApps.some(a => a.id === 'disney' && !a.estimated))
+    .slice(0, SA_MAX_LOOKUPS);
+  await Promise.all(targets.map(async it => {
+    const [type, id] = [it._type, it._tmdbId];
+    const ok = await disneyInMalaysia(type, id);
+    if (ok === null) return;
+    it.availableApps = it.availableApps.filter(a => a.id !== 'disney');
+    if (ok) it.availableApps.push({ ...APPS.disney, estimated: false });
+  }));
+}
+
 const BLOCKED = ['fan film', 'fan-made', 'fanmade', 'parody', 'making of', 'behind the scenes', 'featurette', 'deleted scenes', 'gag reel', 'bloopers'];
 const compact = s => String(s || '').toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]/g, '');
 
@@ -136,9 +203,14 @@ module.exports = async (req, res) => {
         poster: item.poster_path ? `https://image.tmdb.org/t/p/w342${item.poster_path}` : '',
         backdrop: item.backdrop_path ? `https://image.tmdb.org/t/p/w780${item.backdrop_path}` : '',
         availableApps: apps,
-        otherProviders: others
+        otherProviders: others,
+        _type: type,
+        _tmdbId: item.id
       };
     }));
+
+    await verifyDisney(items);
+    for (const it of items) { delete it._type; delete it._tmdbId; }
 
     return res.status(200).json({ region, items });
   } catch (err) {
@@ -147,4 +219,4 @@ module.exports = async (req, res) => {
   }
 };
 
-module.exports._test = { rankScore, providersFor };
+module.exports._test = { rankScore, providersFor, verifyDisney };
