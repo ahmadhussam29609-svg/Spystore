@@ -5,7 +5,7 @@
 const crypto = require('crypto');
 const { getDb } = require('./_lib/firebase');
 const { requireAdmin } = require('./_lib/auth');
-const { loadCatalog, unitPrice } = require('./_lib/catalog');
+const { loadCatalog, unitPrice, promoActive } = require('./_lib/catalog');
 
 const COLLECTION = 'spystore_orders';
 const STATUSES = ['baru', 'dibayar', 'selesai', 'batal'];
@@ -51,11 +51,14 @@ function priceOrder(items, products, lang = 'en') {
     const qty = Math.floor(Number(it.qty));
     if (!(qty >= 1 && qty <= 10)) return { error: M.qty };
     const unit = unitPrice(p, o, months);
+    const regular = unitPrice({ ...p, options: [] }, o, months); // harga tanpa promosi
     if (p.needs) needs.add(p.needs);
-    lines.push({
+    const line = {
       productId: p.id, name: p.short, optionKey: o.key, optionLabel: o.label,
       months, qty, unit, subtotal: Math.round(unit * qty * 100) / 100
-    });
+    };
+    if (promoActive(p) && unit < regular) { line.promo = true; line.regular = regular; }
+    lines.push(line);
   }
   const total = Math.round(lines.reduce((s, l) => s + l.subtotal, 0) * 100) / 100;
   return { lines, total, needs: [...needs] };
@@ -69,7 +72,8 @@ function telegramText(o) {
   const when = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Kuala_Lumpur', day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }).format(new Date(o.createdAt));
   const items = o.lines.map((l, i) => {
     const plan = [l.optionLabel, l.months ? `${l.months} month${l.months > 1 ? 's' : ''}` : ''].filter(Boolean).join(' · ');
-    return `${i + 1}. <b>${html(l.name)}</b> — ${html(plan)}${l.qty > 1 ? ` × ${l.qty}` : ''}\n    ${money(l.subtotal)}`;
+    const promo = l.promo ? ` <i>(promo, was ${money(l.regular)})</i>` : '';
+    return `${i + 1}. <b>${html(l.name)}</b> — ${html(plan)}${l.qty > 1 ? ` × ${l.qty}` : ''}\n    ${money(l.subtotal)}${promo}`;
   });
   const d = o.details;
   const customer = [

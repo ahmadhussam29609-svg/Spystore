@@ -15,45 +15,98 @@ const int = (v, max) => {
   return Number.isFinite(n) && n >= 0 ? Math.min(n, max) : 0;
 };
 
-// Bersihkan katalog dari admin supaya hanya medan yang dikenali disimpan.
+const LOGO_PATH = /^\/assets\/[a-zA-Z0-9/_.-]+$/;
+const LOGO_DATA = /^data:image\/(webp|png|jpeg);base64,[A-Za-z0-9+/=]+$/;
+const MAX_LOGO_CHARS = 60000;      // ~45 KB imej (admin mengecilkan ke 96px sebelum muat naik)
+const MAX_CATALOG_CHARS = 900000;  // had dokumen Firestore ialah 1 MB
+const slug = (v, n) => String(v ?? '').toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '')
+  .replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, n);
+
+function cleanLogo(v) {
+  const s = String(v || '');
+  if (LOGO_PATH.test(s)) return s;
+  if (s.length <= MAX_LOGO_CHARS && LOGO_DATA.test(s)) return s;
+  return '';
+}
+
+function cleanDate(v) {
+  if (!v) return '';
+  const t = Date.parse(v);
+  return Number.isFinite(t) ? new Date(t).toISOString() : '';
+}
+
+// Bersihkan katalog dari admin. Pulangkan { products, errors }: errors tidak kosong = jangan simpan.
 function sanitizeCatalog(input) {
-  if (!Array.isArray(input)) return null;
+  const errors = [];
+  if (!Array.isArray(input) || !input.length) return { products: null, errors: ['The catalog is empty.'] };
+  if (input.length > 50) errors.push('Maximum 50 products.');
   const seen = new Set();
   const out = [];
-  for (const p of input.slice(0, 50)) {
-    if (!p || typeof p !== 'object') continue;
-    const id = str(p.id, 40).toLowerCase().replace(/[^a-z0-9-]/g, '');
-    if (!id || seen.has(id)) continue;
+  input.slice(0, 50).forEach((p, i) => {
+    if (!p || typeof p !== 'object') { errors.push(`Product #${i + 1} is invalid.`); return; }
+    const name = str(p.name, 80);
+    const label = name || `Product #${i + 1}`;
+    const id = slug(p.id || name, 40);
+    if (!name) errors.push(`${label}: name is required.`);
+    if (!id) { errors.push(`${label}: ID is required.`); return; }
+    if (seen.has(id)) { errors.push(`${label}: ID "${id}" is used twice.`); return; }
+    seen.add(id);
+
+    const durations = (Array.isArray(p.durations) ? p.durations : []).map(Number).filter(d => d === 1 || d === 2);
     const options = [];
     const seenOpt = new Set();
-    for (const o of (Array.isArray(p.options) ? p.options : []).slice(0, 30)) {
-      const key = str(o && o.key, 40).replace(/[^a-zA-Z0-9_-]/g, '');
+    const rawOpts = Array.isArray(p.options) ? p.options.slice(0, 30) : [];
+    if (!rawOpts.length) errors.push(`${label}: add at least one plan/package.`);
+    rawOpts.forEach((o, j) => {
+      const olabel = str(o && o.label, 60);
+      const key = (str(o && o.key, 40).replace(/[^a-zA-Z0-9_-]/g, '')) || slug(olabel, 40);
+      const where = `${label} → ${olabel || `plan #${j + 1}`}`;
       const price = money(o && o.price);
-      if (!key || seenOpt.has(key) || price === null) continue;
+      if (!olabel) errors.push(`${where}: plan name is required.`);
+      if (!key) return;
+      if (seenOpt.has(key)) { errors.push(`${where}: duplicate plan.`); return; }
+      if (price === null || price <= 0) { errors.push(`${where}: price must be more than 0.`); return; }
       seenOpt.add(key);
-      const opt = { key, label: str(o.label, 60) || key, price, stock: int(o.stock, 9999) };
+      const opt = { key, label: olabel || key, price, stock: int(o.stock, 9999) };
       const p2 = money(o.price2);
-      if (p2) opt.price2 = p2;
+      if (durations.length && p2) opt.price2 = p2;
+      const promo = money(o.promo);
+      if (promo) {
+        if (promo >= price) errors.push(`${where}: promo price must be lower than RM${price.toFixed(2)}.`);
+        else opt.promo = promo;
+      }
+      const promo2 = money(o.promo2);
+      if (durations.length && promo2) {
+        const normal2 = opt.price2 || Math.round(price * 2 * 100) / 100;
+        if (promo2 >= normal2) errors.push(`${where}: 2-month promo price must be lower than RM${normal2.toFixed(2)}.`);
+        else opt.promo2 = promo2;
+      }
       options.push(opt);
-    }
-    if (!options.length) continue;
-    seen.add(id);
+    });
+
+    const logo = cleanLogo(p.logo);
+    if (p.logo && !logo) errors.push(`${label}: logo image is too large or not supported (use PNG, JPG or WebP).`);
+
     out.push({
       id,
-      name: str(p.name, 80) || id,
-      short: str(p.short, 40) || str(p.name, 40) || id,
+      name: name || id,
+      short: str(p.short, 40) || name.slice(0, 40) || id,
       category: CATEGORIES.includes(p.category) ? p.category : 'streaming',
-      logo: /^\/assets\/[a-zA-Z0-9/_.-]+$/.test(String(p.logo || '')) ? p.logo : '',
+      logo,
       type: str(p.type, 40),
       needs: NEEDS.includes(p.needs) ? p.needs : null,
-      durations: (Array.isArray(p.durations) ? p.durations : []).map(Number).filter(d => d === 1 || d === 2),
+      durations,
       active: p.active !== false,
       desc: str(p.desc, 300),
       desc_ms: str(p.desc_ms, 300),
+      promoLabel: str(p.promoLabel, 30),
+      promoLabel_ms: str(p.promoLabel_ms, 30),
+      promoEnds: cleanDate(p.promoEnds),
       options
     });
-  }
-  return out.length ? out : null;
+  });
+  if (JSON.stringify(out).length > MAX_CATALOG_CHARS) errors.push('Catalog is too large — use smaller logo images.');
+  return { products: out.length ? out : null, errors };
 }
 
 async function loadCatalog(db) {
@@ -77,11 +130,21 @@ async function saveCatalog(db, products) {
   return updatedAt;
 }
 
-// Harga sebenar untuk satu pilihan & tempoh (pelayan sentiasa kira semula).
-function unitPrice(product, option, months) {
-  if (!product.durations || !product.durations.length) return option.price;
-  if (months === 2) return option.price2 || Math.round(option.price * 2 * 100) / 100;
-  return option.price;
+// Promosi aktif jika ada harga promo dan belum melepasi tarikh tamat (jika ditetapkan).
+function promoActive(product, now = Date.now()) {
+  if (!product.options || !product.options.some(o => o.promo || o.promo2)) return false;
+  return !product.promoEnds || now < Date.parse(product.promoEnds);
 }
 
-module.exports = { DEFAULT, sanitizeCatalog, loadCatalog, saveCatalog, unitPrice };
+// Harga sebenar untuk satu pilihan & tempoh (pelayan sentiasa kira semula).
+function unitPrice(product, option, months, now = Date.now()) {
+  const promo = promoActive(product, now);
+  const base1 = promo && option.promo ? option.promo : option.price;
+  if (!product.durations || !product.durations.length || months !== 2) return base1;
+  const normal2 = option.price2 || Math.round(option.price * 2 * 100) / 100;
+  if (!promo) return normal2;
+  if (option.promo2) return option.promo2;
+  return Math.min(normal2, Math.round(base1 * 2 * 100) / 100);
+}
+
+module.exports = { DEFAULT, sanitizeCatalog, loadCatalog, saveCatalog, unitPrice, promoActive };

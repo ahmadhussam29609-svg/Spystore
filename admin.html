@@ -6,9 +6,9 @@
   <meta name="robots" content="noindex, nofollow">
   <title>Admin — SPYSTORE</title>
   <link rel="icon" type="image/png" href="/assets/img/favicon.png">
-  <script src="/assets/js/theme.js?v=20261221"></script>
+  <script src="/assets/js/theme.js?v=20261221c"></script>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap">
-  <link rel="stylesheet" href="/assets/css/style.css?v=20261221">
+  <link rel="stylesheet" href="/assets/css/style.css?v=20261221c">
   <style>
     body { background: var(--bg-alt); }
     .admin-wrap { padding: 32px 0 64px; }
@@ -23,9 +23,42 @@
     .st-dibayar { border-left: 4px solid var(--primary); }
     .st-selesai { border-left: 4px solid var(--success); }
     .st-batal { border-left: 4px solid #9aa3b5; opacity: .75; }
-    .cat-prod { margin-bottom: 14px; }
-    .cat-prod h3 { display: flex; align-items: center; gap: 10px; }
-    .cat-prod h3 img { width: 32px; height: 32px; border-radius: 8px; }
+    .cat-prod { margin-bottom: 12px; padding: 0; }
+    .cat-prod > summary { display: flex; align-items: center; gap: 10px; padding: 14px 16px; cursor: pointer; list-style: none; font-weight: 700; }
+    .cat-prod > summary::-webkit-details-marker { display: none; }
+    .cat-prod > summary img { width: 36px; height: 36px; border-radius: 9px; object-fit: cover; }
+    .cat-prod[open] > summary { border-bottom: 1px solid var(--border); }
+    .sum-main { flex: 1 1 auto; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+    .sum-name { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .sum-actions { margin-left: auto; display: flex; gap: 4px; flex-shrink: 0; }
+    .icon-btn { border: 1px solid var(--border); background: var(--surface); border-radius: 8px; min-width: 32px; height: 32px; cursor: pointer; color: var(--text); }
+    .icon-btn:disabled { opacity: .35; cursor: default; }
+    .icon-btn.danger:hover:not(:disabled) { border-color: var(--danger); color: var(--danger); }
+    .badge { font-size: .7rem; font-weight: 700; padding: 2px 8px; border-radius: 999px; white-space: nowrap; }
+    .b-muted { background: var(--bg-alt); color: var(--muted); }
+    .b-warn { background: var(--likely-bg); color: var(--likely-text); }
+    .b-promo { background: #d92d2d; color: #fff; }
+    .prod-body { padding: 16px; }
+    .prod-body h4 { margin: 18px 0 8px; display: flex; gap: 8px; align-items: center; }
+    .prod-body label { display: block; font-size: .78rem; font-weight: 700; color: var(--muted); margin-bottom: 4px; }
+    .prod-body input:not([type=checkbox]):not([type=file]), .prod-body select { width: 100%; font: inherit; border: 1px solid var(--border); border-radius: 8px; padding: 7px 9px; background: var(--surface); color: var(--text); }
+    .grid3 { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px; margin-bottom: 10px; }
+    .hint { font-size: .76rem; color: var(--muted); margin: 4px 0 0; }
+    .logo-row { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin-bottom: 14px; }
+    .logo-preview { width: 64px; height: 64px; border-radius: 14px; object-fit: cover; border: 1px solid var(--border); }
+    .logo-row label.btn { display: inline-flex; margin: 0; color: var(--text); font-size: .85rem; cursor: pointer; }
+    .vis { margin-left: auto !important; display: flex !important; align-items: center; gap: 6px; font-size: .88rem !important; color: var(--text) !important; }
+    .table-wrap { overflow-x: auto; }
+    .table-wrap table { min-width: 560px; }
+    .table-wrap td input { max-width: 110px; }
+    .table-wrap td input.wide { max-width: 180px; }
+    .promo-col { background: color-mix(in srgb, #d92d2d 6%, transparent); }
+    .promo-box { margin-top: 16px; border: 1px dashed var(--border); border-radius: 12px; padding: 12px 14px; }
+    .promo-box h4 { margin-top: 0; }
+    .cat-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    .dirty { font-size: .82rem; font-weight: 700; color: var(--likely-text); background: var(--likely-bg); padding: 4px 10px; border-radius: 999px; }
+    .errors-box { border: 1px solid var(--danger); background: color-mix(in srgb, var(--danger) 8%, var(--surface)); color: var(--text); border-radius: 12px; padding: 12px 16px; margin-bottom: 14px; }
+    .errors-box ul { margin: 6px 0 0; padding-left: 18px; }
     table { width: 100%; border-collapse: collapse; font-size: .9rem; }
     th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--border); }
     td input { width: 100%; max-width: 110px; font: inherit; border: 1px solid var(--border); border-radius: 8px; padding: 6px 8px; }
@@ -35,6 +68,16 @@
     .desc-grid label { font-size: .78rem; font-weight: 700; color: var(--muted); }
     textarea { width: 100%; font: inherit; border: 1px solid var(--border); border-radius: 8px; padding: 8px; }
     .filters { display: flex; gap: 8px; flex-wrap: wrap; }
+    /* Tab admin mesti kelihatan di telefon juga */
+    #adminNav { display: flex; gap: 4px; }
+    #adminNav[hidden] { display: none; }
+    #adminNav a[aria-current="page"] { color: var(--text); background: var(--bg-alt); }
+    #logoutBtn { margin-left: auto; }
+    @media (max-width: 720px) {
+      .site-header .header-inner { gap: 8px; }
+      #adminNav a { padding: 8px 10px; font-size: .9rem; }
+      .site-header .brand img { height: 22px; width: auto; }
+    }
   </style>
 </head>
 <body>
@@ -71,16 +114,20 @@
     <section id="catalogView" hidden>
       <div class="toolbar">
         <div><h1 style="font-size:1.4rem;margin:0">Catalog</h1><p class="muted" id="catalogSource" style="margin:0"></p></div>
-        <div style="display:flex;gap:8px">
+        <div class="cat-actions">
+          <span class="dirty" id="dirtyNote" hidden>Unsaved changes</span>
           <button type="button" class="btn btn-ghost btn-sm" id="resetCatalog">Reset to defaults</button>
+          <button type="button" class="btn btn-ghost btn-sm" id="addProduct">+ Add product</button>
           <button type="button" class="btn btn-primary btn-sm" id="saveCatalog">Save changes</button>
         </div>
       </div>
+      <p class="muted" style="margin-top:-6px">Tap a product to edit its name, logo, plans, prices, stock and promotion. Changes go live after you press <strong>Save changes</strong>.</p>
+      <div class="errors-box" id="catalogErrors" role="alert" hidden></div>
       <div id="catalogEditor"></div>
     </section>
   </main>
 
   <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
-  <script src="/assets/js/admin.js?v=20261221" defer></script>
+  <script src="/assets/js/admin.js?v=20261221c" defer></script>
 </body>
 </html>
