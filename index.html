@@ -2310,6 +2310,22 @@
       line-height: 1.45;
     }
 
+
+    html.lenis, html.lenis body {
+      height: auto;
+    }
+    .lenis.lenis-smooth {
+      scroll-behavior: auto !important;
+    }
+    .gsap-word-wrap {
+      display: inline-block;
+      overflow: hidden;
+      vertical-align: bottom;
+    }
+    .gsap-word {
+      display: inline-block;
+      will-change: transform, opacity;
+    }
   </style>
 </head>
 <body>
@@ -3296,6 +3312,10 @@
 <script src="https://accounts.google.com/gsi/client" async defer></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/ScrollTrigger.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/lenis@1.1.18/dist/lenis.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/motion@11.15.0/dist/motion.js"></script>
 <script>
   const ADMIN_WA = '60189066291';
   const OWNER_EMAIL = 'ahmadhussam29609@gmail.com';
@@ -6437,7 +6457,7 @@
     document.getElementById('ownerAdminToolsModal')?.classList.remove('open');
   }
 
-  // Live Trending Discovery (/api/trending + Fallback) & Verified MY Catalog Search UI
+  // Live Trending Discovery (/api/trending + Verified 2026 MY Catalog)
   let _trendingFetchedFromApi = false;
   let _showAllInlineSearch = false;
 
@@ -6448,9 +6468,18 @@
       return new Date().toISOString().slice(0, 10);
     }
   }
-  const TRENDING_CACHE_KEY = `spystore_trending_daily_${getTodaySearchDayKey()}`;
-  const MEDIA_META_CACHE_KEY = 'spystore_media_meta_cache_v1';
+  const TRENDING_CACHE_KEY = `spystore_trending_2026_v3_${getTodaySearchDayKey()}`;
+  const MEDIA_META_CACHE_KEY = 'spystore_media_meta_cache_v3';
   const TRENDING_INTERVAL_MS = 12 * 60 * 60 * 1000;
+
+  // Purge any old cached trending keys from previous builds
+  try {
+    Object.keys(localStorage).forEach(k => {
+      if ((k.startsWith('spystore_trending_daily_') && k !== TRENDING_CACHE_KEY) || k === 'spystore_media_meta_cache_v1') {
+        localStorage.removeItem(k);
+      }
+    });
+  } catch (e) {}
 
   function getMediaMetaCache() {
     try {
@@ -6470,7 +6499,8 @@
         backdrop: patch.backdrop || prev.backdrop || '',
         overview: (patch.overview && patch.overview.trim()) ? patch.overview.trim() : (prev.overview || ''),
         rating: (patch.rating && patch.rating !== 'N/A') ? patch.rating : (prev.rating || ''),
-        year: (patch.year && patch.year !== '-') ? patch.year : (prev.year || '')
+        year: (patch.year && patch.year !== '-') ? patch.year : (prev.year || ''),
+        releaseDate: patch.releaseDate || prev.releaseDate || ''
       };
       localStorage.setItem(MEDIA_META_CACHE_KEY, JSON.stringify(cache));
     } catch (e) {}
@@ -6479,207 +6509,83 @@
   function applyCachedMetaToItem(item) {
     if (!item || !item.title) return item;
     const cache = getMediaMetaCache();
-    const hit = cache[normalizeSearchText(item.title)] ||
-                cache[normalizeSearchText(String(item.title).replace(/:\s*(Final Season|Season\s*\d+|Part\s*\d+)$/i, ''))];
+    const hit = cache[normalizeSearchText(item.title)];
     if (!hit) return item;
-    const isBND = /spider-?man:\s*brand\s*new\s*day/i.test(String(item.title || ''));
-    const isAouad = /all\s+of\s+us\s+are\s+dead/i.test(String(item.title || ''));
-    const safeRating = isBND ? '8.2' : (isAouad && (hit.rating === '8.4' || !hit.rating) ? '7.6' : (hit.rating || item.rating || 'N/A'));
-    const safeYear = isAouad && (hit.year === '2026' || !hit.year) ? '2022' : (hit.year || item.year || '2026');
-    const safeOverview = isAouad && /mutated infection/i.test(String(hit.overview || ''))
-      ? 'Trapped students must escape their high school which has become ground zero for a zombie virus outbreak.'
-      : (hit.overview || item.overview || '');
     return {
       ...item,
       poster: hit.poster || item.poster || '',
       backdrop: hit.backdrop || item.backdrop || '',
-      overview: safeOverview,
-      rating: safeRating,
-      year: safeYear
+      overview: (hit.overview && hit.overview.trim()) ? hit.overview.trim() : (item.overview || ''),
+      rating: (hit.rating && hit.rating !== 'N/A') ? hit.rating : (item.rating || 'N/A'),
+      year: (hit.year && /^2026$/.test(String(hit.year))) ? String(hit.year) : (item.year || ''),
+      releaseDate: hit.releaseDate || item.releaseDate || ''
     };
   }
 
-  function buildFallbackTrendingData() {
-    const rawByApp = {
-      netflix: [
-        { id: 969681, title: 'Spider-Man: Brand New Day', year: '2026', mediaType: 'MOVIE', rating: '8.2', popularity: 100, isNew: true, isOnlyOn: false, overview: 'Peter Parker begins a fresh street-level chapter in New York following the events that erased his identity from the world.', backdrop: 'https://image.tmdb.org/t/p/w780/kYgQzzjNis5jJalYtIHgrom0gOx.jpg', poster: '' },
-        { id: 93405, title: 'Squid Game', year: '2026', mediaType: 'SERIES', rating: '8.3', popularity: 99, isNew: true, isKdrama: true, isRewatched: true, isOnlyOn: true, overview: 'Gi-hun returns to dismantle the deadly games from within as the final arena begins.', backdrop: 'https://image.tmdb.org/t/p/w780/2meX1nrgRGOBhLkZajsFtfWjFgO.jpg', poster: 'https://image.tmdb.org/t/p/w342/dDlEmu3EZ0Pgg93K2SVNLCjCSvE.jpg' },
-        { id: 66732, title: 'Stranger Things', year: '2026', mediaType: 'SERIES', rating: '8.8', popularity: 98, isNew: true, isRewatched: true, isOnlyOn: true, overview: 'Hawkins faces its ultimate showdown against Vecna and the Upside Down.', backdrop: 'https://image.tmdb.org/t/p/w780/56v2KjBlU4XaOv9rVYEQxpJR7o.jpg', poster: 'https://image.tmdb.org/t/p/w342/49WJfeN0moxb9IPfGn8AIqMGskD.jpg' },
-        { id: 119051, title: 'Wednesday', year: '2026', mediaType: 'SERIES', rating: '8.5', popularity: 97, isNew: true, isRewatched: true, isOnlyOn: true, overview: 'Wednesday Addams returns to Nevermore Academy with darker visions and new threats.', backdrop: 'https://image.tmdb.org/t/p/w780/iHSwvRVsRyxpX7MV7b637N0gG1z.jpg', poster: 'https://image.tmdb.org/t/p/w342/9PFonBhy4cQy7Jz20PpGkgtgaOI.jpg' },
-        { id: 247881, title: 'When Life Gives You Tangerines', year: '2026', mediaType: 'SERIES', rating: '8.9', popularity: 94, isKdrama: true, isRewatched: true, isOnlyOn: true, overview: 'An unforgettable Jeju Island romance spanning decades of hardship and devotion.', backdrop: 'https://image.tmdb.org/t/p/w780/7iMBZzVZtG0oBug4TfqDb9ZxAOa.jpg', poster: 'https://image.tmdb.org/t/p/w342/q29q6AByKv53N7NagCEIdxPUvjU.jpg' },
-        { id: 250111, title: 'Weak Hero Class 2', year: '2026', mediaType: 'SERIES', rating: '8.6', popularity: 93, isNew: true, isKdrama: true, isRewatched: true, isOnlyOn: true, overview: 'Yeon Si-eun transfers to Eunjang High and faces harsher school violence while forging new bonds.', backdrop: '', poster: '' },
-        { id: 251222, title: 'XO, Kitty', year: '2026', mediaType: 'SERIES', rating: '7.9', popularity: 91, isNew: true, isRewatched: true, isOnlyOn: true, overview: 'Kitty returns to KISS in Seoul for a new semester filled with romance, secrets, and surprises.', backdrop: '', poster: '' },
-        { id: 252333, title: 'The Night Agent', year: '2026', mediaType: 'SERIES', rating: '8.0', popularity: 90, isNew: true, isRewatched: true, isOnlyOn: true, overview: 'Peter Sutherland is pulled into a high-stakes international intelligence conspiracy.', backdrop: '', poster: '' }
-      ],
-      disney: [
-        { id: 986056, title: 'Thunderbolts*', year: '2026', mediaType: 'MOVIE', rating: '7.8', popularity: 97, isNew: true, isOnlyOn: true, overview: 'An unconventional squad of antiheroes takes on a covert mission for the government.', backdrop: '', poster: 'https://image.tmdb.org/t/p/w342/m9EtP1Yrzv6v7dMaC9mRaGhd1um.jpg' },
-        { id: 822119, title: 'Captain America: Brave New World', year: '2026', mediaType: 'MOVIE', rating: '7.2', popularity: 96, isNew: true, isOnlyOn: true, overview: 'Sam Wilson uncovers a global conspiracy after a meeting with President Thaddeus Ross.', backdrop: '', poster: 'https://image.tmdb.org/t/p/w342/pzIddUEMWhWzfvLI3TwxUG2wGoi.jpg' },
-        { id: 138501, title: 'Daredevil: Born Again', year: '2026', mediaType: 'SERIES', rating: '8.6', popularity: 96, isNew: true, isOnlyOn: true, overview: 'Matt Murdock fights for justice in New York while Wilson Fisk rises in politics.', backdrop: 'https://image.tmdb.org/t/p/w780/2w8FaLwwJTWr6eDNUdeVN222.jpg', poster: 'https://image.tmdb.org/t/p/w342/9lLuhV703HGCbnz6FxnqCwIwzAZ.jpg' },
-        { id: 82684, title: 'The Mandalorian', year: '2026', mediaType: 'SERIES', rating: '8.5', popularity: 95, isRewatched: true, isOnlyOn: true, overview: 'Din Djarin and Grogu navigate a dangerous galaxy after the fall of the Empire.', backdrop: 'https://image.tmdb.org/t/p/w780/9ijMwnOugjLpaJJ1oPWoD7LpNJx.jpg', poster: 'https://image.tmdb.org/t/p/w342/eU1i6eHXlzMOlEq0ku1Rzq7Y4wA.jpg' },
-        { id: 231857, title: 'A Shop for Killers', year: '2026', mediaType: 'SERIES', rating: '8.4', popularity: 92, isNew: true, isKdrama: true, isOnlyOn: true, overview: 'A young woman defends herself against elite assassins after inheriting her uncle’s secret warehouse.', backdrop: '', poster: '' },
-        { id: 253444, title: 'Percy Jackson and the Olympians', year: '2026', mediaType: 'SERIES', rating: '8.2', popularity: 91, isNew: true, isRewatched: true, isOnlyOn: true, overview: 'Percy sets out on a perilous quest into the Sea of Monsters to save Camp Half-Blood.', backdrop: '', poster: '' },
-        { id: 254555, title: 'Andor', year: '2026', mediaType: 'SERIES', rating: '8.7', popularity: 93, isNew: true, isRewatched: true, isOnlyOn: true, overview: 'Cassian Andor’s journey deepens as the rebellion against the Empire reaches a boiling point.', backdrop: '', poster: '' },
-        { id: 255666, title: 'Zootopia 2', year: '2026', mediaType: 'MOVIE', rating: '8.1', popularity: 94, isNew: true, isRewatched: true, isOnlyOn: true, overview: 'Judy Hopps and Nick Wilde track a mysterious new arrival turning Zootopia upside down.', backdrop: '', poster: '' }
-      ],
-      hbomax: [
-        { id: 94997, title: 'House of the Dragon', year: '2026', mediaType: 'SERIES', rating: '8.6', popularity: 98, isNew: true, isRewatched: true, isOnlyOn: true, overview: 'The Targaryen civil war escalates into full-scale dragon warfare across Westeros.', backdrop: 'https://image.tmdb.org/t/p/w780/etj8E2o0Bud0HkONVQPjyCkIvpv.jpg', poster: 'https://image.tmdb.org/t/p/w342/t9XkeE7HzOsdQcDDDapDYh8Rrmt.jpg' },
-        { id: 87472, title: 'The Last of Us', year: '2026', mediaType: 'SERIES', rating: '8.8', popularity: 97, isNew: true, isRewatched: true, isOnlyOn: true, overview: 'Joel and Ellie face devastating consequences in Jackson and Seattle.', backdrop: 'https://image.tmdb.org/t/p/w780/uDgy6hyPd82kOHh6I95FLtLnj6p.jpg', poster: 'https://image.tmdb.org/t/p/w342/uKvVjHNqB5VmOrdxqAt2F7J78ED.jpg' },
-        { id: 256777, title: 'Peacemaker', year: '2026', mediaType: 'SERIES', rating: '8.4', popularity: 92, isNew: true, isRewatched: true, isOnlyOn: true, overview: 'Chris Smith faces new threats and alternate realities while chasing peace at any cost.', backdrop: '', poster: '' },
-        { id: 257888, title: 'IT: Welcome to Derry', year: '2026', mediaType: 'SERIES', rating: '8.3', popularity: 93, isNew: true, isRewatched: true, isOnlyOn: true, overview: 'Uncover the chilling origins of Pennywise and the dark history of Derry, Maine.', backdrop: '', poster: '' },
-        { id: 258999, title: 'The White Lotus', year: '2026', mediaType: 'SERIES', rating: '8.2', popularity: 91, isNew: true, isRewatched: true, isOnlyOn: true, overview: 'Guests and staff at a luxury resort in Thailand get caught in a web of secrets and desires.', backdrop: '', poster: '' }
-      ],
-      primevideo: [
-        { id: 76600, title: 'The Boys', year: '2026', mediaType: 'SERIES', rating: '8.7', popularity: 98, isNew: true, isRewatched: true, isOnlyOn: true, overview: 'Billy Butcher and The Boys make their final stand against Homelander’s regime.', backdrop: 'https://image.tmdb.org/t/p/w780/7cqAs6lymRigctavaTGkziYx9l7.jpg', poster: 'https://image.tmdb.org/t/p/w342/2zmTngn1tYC1AvfnrFLhxeD82hz.jpg' },
-        { id: 84621, title: 'Reacher', year: '2026', mediaType: 'SERIES', rating: '8.3', popularity: 95, isNew: true, isRewatched: true, isOnlyOn: true, overview: 'Jack Reacher goes undercover to rescue a DEA informant from a deadly criminal enterprise.', backdrop: 'https://image.tmdb.org/t/p/w780/31GlRQMiBQ9h8Z1o4Z5Z7x9x1n7.jpg', poster: 'https://image.tmdb.org/t/p/w342/jFuH0vh4i716n5152626953467.jpg' },
-        { id: 259111, title: 'Invincible', year: '2026', mediaType: 'SERIES', rating: '8.8', popularity: 94, isNew: true, isRewatched: true, isOnlyOn: true, overview: 'Mark Grayson faces tougher Viltrumite threats and moral choices as Earth’s hero.', backdrop: '', poster: '' },
-        { id: 260222, title: 'Gen V', year: '2026', mediaType: 'SERIES', rating: '8.1', popularity: 90, isNew: true, isRewatched: true, isOnlyOn: true, overview: 'Godolkin University students confront dangerous experiments tied to Vought’s dark agenda.', backdrop: '', poster: '' }
-      ]
-    };
-
-    const appMeta = {
-      netflix: { label: 'Netflix', price: 18 },
-      disney: { label: 'Disney+', price: 16 },
-      hbomax: { label: 'HBO Max', price: 16 },
-      primevideo: { label: 'Prime Video', price: 10 }
-    };
-
-    const byApp = {};
-    const allFlat = [];
-    Object.keys(appMeta).forEach(appKey => {
-      const meta = appMeta[appKey];
-      const prod = products.find(p => p.id === appKey);
-      const unitPrice = prod ? Number(prod.price) : meta.price;
-      const list = (rawByApp[appKey] || []).map((x, i) => applyCachedMetaToItem({
-        rank: i + 1,
-        id: x.id,
-        title: x.title,
-        year: x.year || '2026',
-        mediaType: x.mediaType,
-        platformId: appKey,
-        platformLabel: meta.label,
-        platforms: [{ id: appKey, label: meta.label }],
-        price: unitPrice,
-        rating: x.rating,
-        popularity: x.popularity || (95 - i * 4),
-        isNew: Boolean(x.isNew),
-        isKdrama: Boolean(x.isKdrama),
-        isRewatched: Boolean(x.isRewatched),
-        isOnlyOn: Boolean(x.isOnlyOn),
-        overview: x.overview,
-        backdrop: x.backdrop || '',
-        poster: x.poster || ''
-      }));
-      const movies = list.filter(i => i.mediaType === 'MOVIE');
-      const series = list.filter(i => i.mediaType === 'SERIES');
-      const newReleases = list.filter(i => i.isNew);
-      const kdramaList = list.filter(i => i.isKdrama);
-      const rewatchedList = list.filter(i => i.isRewatched);
-      const onlyOnList = list.filter(i => i.isOnlyOn);
-      byApp[appKey] = {
-        label: meta.label,
-        price: unitPrice,
-        all: list,
-        movies: movies.length ? movies : list,
-        series: series.length ? series : list,
-        newMovies: newReleases.filter(i => i.mediaType === 'MOVIE'),
-        newSeries: newReleases.filter(i => i.mediaType === 'SERIES'),
-        newReleases: newReleases.length ? newReleases : list.slice(0, 5),
-        popcorn: (movies.length ? movies : list).slice().sort((a, b) => Number(b.rating) - Number(a.rating)),
-        kdrama: kdramaList.length ? kdramaList : list.slice(0, 4),
-        rewatched: (rewatchedList.length ? rewatchedList : series).slice().sort((a, b) => (b.popularity * Number(b.rating)) - (a.popularity * Number(a.rating))),
-        onlyOn: onlyOnList.length ? onlyOnList : list.slice(0, 6)
-      };
-      allFlat.push(...list);
-    });
-
-    const heroFeatured = [
-      byApp.netflix.all.find(x => x.title === 'Spider-Man: Brand New Day') || byApp.netflix.all[0],
-      byApp.netflix.all.find(x => x.title.includes('Squid Game')) || byApp.netflix.all[1],
-      byApp.disney.all[0],
-      byApp.hbomax.all[0],
-      byApp.primevideo.all[0],
-      byApp.netflix.all.find(x => x.title.includes('Stranger Things')) || byApp.netflix.all[2]
-    ].filter(Boolean).map((it, idx) => ({ ...it, rank: idx + 1 }));
-
-    return {
-      byApp,
-      categories: {
-        tv_my: allFlat.filter(i => i.mediaType === 'SERIES').sort((a, b) => b.popularity - a.popularity).slice(0, 10),
-        movie_my: allFlat.filter(i => i.mediaType === 'MOVIE').sort((a, b) => b.popularity - a.popularity).slice(0, 10),
-        new_in: allFlat.filter(i => i.isNew).sort((a, b) => b.popularity - a.popularity).slice(0, 10),
-        popcorn: allFlat.filter(i => i.mediaType === 'MOVIE').sort((a, b) => Number(b.rating) - Number(a.rating)).slice(0, 10),
-        kdrama: allFlat.filter(i => i.isKdrama).sort((a, b) => b.popularity - a.popularity).slice(0, 10),
-        rewatched: allFlat.filter(i => i.isRewatched || i.mediaType === 'SERIES').sort((a, b) => b.popularity - a.popularity).slice(0, 10),
-        only_on: allFlat.filter(i => i.isOnlyOn).sort((a, b) => b.popularity - a.popularity).slice(0, 10)
-      },
-      items: heroFeatured
-    };
-  }
-
-  const KNOWN_KDRAMA_TITLES = [
-    'when life gives you tangerines', 'weak hero class 2', 'squid game', 'a shop for killers',
-    '100 days of deception', 'gyeongseong creature', 'bloodhounds', 'sweet home',
-    'weak hero class 1', 'the glory', 'moving', 'marry my husband', 'daily dose of sunshine', 'mask girl'
+  const UNRELEASED_OR_FAKE_BLACKLIST = [
+    'dune: part three', 'dune part three', 'dune: part 3', 'dune 3', 'dune: messiah',
+    'avengers: doomsday', 'the odyssey',
+    'the hunger games: sunrise on the reaping', 'sunrise on the reaping',
+    'clayface', 'blade runner 2099', 'the remarried empress',
+    'street fighter', 'hexed', 'whalefall', 'holiday ever after',
+    'marshals', 'you can see everything', 'the rules', 'the body',
+    'fool night', 'dragon ball super: beerus', '100 days of deception',
+    'love in disguise', 'hope'
   ];
 
-  const NON_KDRAMA_BLACKLIST = [
-    'spider-man', 'spiderman', 'street fighter', 'hexed', 'blade runner', 'whalefall',
-    'holiday ever after', 'marshals', 'hunger games', 'clayface', 'you can see everything',
-    'the remarried empress', 'love in disguise', 'hope',
-    'the boys', 'reacher', 'house of the dragon', 'the last of us', 'stranger things',
-    'wednesday', 'thunderbolts', 'captain america', 'zootopia', 'invincible', 'peacemaker',
-    'gen v', 'the mandalorian', 'daredevil', 'percy jackson', 'andor', 'it: welcome to derry',
-    'the white lotus', 'xo, kitty', 'the night agent', 'inside out', 'dune', 'the batman',
-    'avengers', 'the odyssey'
+  const OLD_PRE_2026_BLACKLIST = [
+    'squid game', 'stranger things', 'wednesday', 'all of us are dead',
+    'the glory', 'moving', 'a shop for killers', 'marry my husband',
+    'lovely runner', 'queen of tears', 'crash landing on you', 'goblin',
+    'vincenzo', 'sweet home', 'signal', 'hospital playlist', 'business proposal',
+    'alchemy of souls', 'itaewon class', 'bloodhounds', 'gyeongseong creature',
+    'daily dose of sunshine', 'mask girl', 'd.p.', 'twenty-five twenty-one',
+    'our beloved summer', 'flower of evil', 'vagabond', 'stranger', 'happiness',
+    'extracurricular', 'move to heaven', 'mr. sunshine', 'reply 1988',
+    'weak hero class 1', 'the mandalorian', 'andor', 'the boys', 'reacher',
+    'house of the dragon', 'the last of us', 'peacemaker', 'the white lotus',
+    'xo, kitty', 'the night agent', 'inside out', 'dune', 'the batman',
+    'extraction', 'captain america: brave new world', 'thunderbolts',
+    'daredevil: born again', 'percy jackson', 'zootopia 2', 'invincible', 'gen v'
   ];
 
-  const KDRAMA_ORDER_BY_APP = {
-    netflix: [
-      'squid game', 'when life gives you tangerines', 'weak hero class 2', 'all of us are dead',
-      'the glory', 'bloodhounds', 'gyeongseong creature', 'sweet home', 'daily dose of sunshine', 'mask girl'
-    ],
-    disney: [
-      'a shop for killers', 'moving', 'weak hero class 2', 'squid game',
-      'when life gives you tangerines', 'all of us are dead', 'bloodhounds', 'the glory', 'sweet home', '100 days of deception'
-    ],
-    hbomax: [
-      '100 days of deception', 'weak hero class 2', 'squid game', 'when life gives you tangerines',
-      'all of us are dead', 'a shop for killers', 'moving', 'the glory', 'bloodhounds', 'sweet home'
-    ],
-    primevideo: [
-      'marry my husband', 'weak hero class 2', 'all of us are dead', 'squid game',
-      'when life gives you tangerines', 'a shop for killers', '100 days of deception', 'moving', 'the glory', 'bloodhounds'
-    ]
-  };
-
-  function isStrictKdramaCandidate(item) {
+  function isStrictlyReleased2026Item(item) {
     if (!item || !item.title) return false;
     const t = String(item.title || '').toLowerCase().trim();
-    const ov = String(item.overview || '').toLowerCase();
-    if (NON_KDRAMA_BLACKLIST.some(bad => t.includes(bad))) return false;
-    if (KNOWN_KDRAMA_TITLES.some(k => t.includes(k))) return true;
-    const koreanSignals = /k-drama|kdrama|korean drama|seoul|jeju|gyeongseong|chaebol|joseon/i;
-    return koreanSignals.test(`${t} ${ov}`);
-  }
+    if (UNRELEASED_OR_FAKE_BLACKLIST.some(bad => t.includes(bad))) return false;
+    if (OLD_PRE_2026_BLACKLIST.some(oldT => t === oldT || t.includes(oldT))) return false;
 
-  function isFreshTrendingCandidate(item) {
-    if (!item || !item.title) return false;
-    const t = String(item.title || '').toLowerCase();
-    if (/the\s+odyssey|avengers:\s*doomsday|iron\s+man(?!\s+heart)/i.test(t)) return false;
-    const yrMatch = String(item.year || '').match(/\b(20\d{2})\b/);
+    const todayStr = getTodaySearchDayKey();
+    const rel = String(item.releaseDate || '').trim();
+    if (/^\d{4}-\d{2}-\d{2}$/.test(rel)) {
+      if (rel < '2026-01-01' || rel > todayStr) return false;
+    }
+    const yrMatch = String(item.year || rel || '').match(/\b(20\d{2})\b/);
     const yr = yrMatch ? parseInt(yrMatch[1], 10) : NaN;
-    if (isNaN(yr) || yr !== 2026) return false;
+    if (yr !== 2026) return false;
+    if (item.isUnreleased) return false;
     return true;
   }
 
-  function isItemValidForCategory(item, catKey) {
+  function hasValidPosterImage(item) {
+    const p = String(item?.poster || '').trim();
+    return /^https?:\/\/image\.tmdb\.org\/t\/p\//i.test(p);
+  }
+
+  function isStrictKdramaCandidate(item) {
     if (!item || !item.title) return false;
     const mType = String(item.mediaType || '').toUpperCase();
-    const yrMatch = String(item.year || '').match(/\b(20\d{2})\b/);
-    const yr = yrMatch ? parseInt(yrMatch[1], 10) : NaN;
-    if (isNaN(yr) || yr !== 2026) return false;
+    if (mType !== 'SERIES') return false;
+    if (item.isKdrama === true) return true;
+    const lang = String(item.originalLanguage || item.original_language || '').toLowerCase();
+    return lang === 'ko';
+  }
 
-    if (catKey === 'tv_my' || catKey === 'series') {
+  function isItemValidForCategory(item, catKey) {
+    if (!isStrictlyReleased2026Item(item)) return false;
+    const mType = String(item.mediaType || '').toUpperCase();
+
+    if (catKey === 'tv_my' || catKey === 'series' || catKey === 'rewatched') {
       return mType === 'SERIES';
     }
     if (catKey === 'movie_my' || catKey === 'movies' || catKey === 'popcorn') {
@@ -6688,177 +6594,109 @@
     if (catKey === 'kdrama') {
       return mType === 'SERIES' && isStrictKdramaCandidate(item);
     }
-    if (catKey === 'rewatched') {
-      return mType === 'SERIES';
+    if (catKey === 'only_on') {
+      return Boolean(item.isOnlyOn);
     }
     if (catKey === 'new_in' || catKey === 'newMovies' || catKey === 'newSeries' || catKey === 'newReleases') {
-      if (catKey === 'newMovies') return mType === 'MOVIE' && yr >= 2025;
-      if (catKey === 'newSeries') return mType === 'SERIES' && yr >= 2025;
-      return yr >= 2025;
+      if (catKey === 'newMovies') return mType === 'MOVIE';
+      if (catKey === 'newSeries') return mType === 'SERIES';
+      return mType === 'MOVIE' || mType === 'SERIES';
     }
     return true;
   }
 
+  function buildEmptyTrendingStructure() {
+    const appMeta = {
+      netflix: { label: 'Netflix', price: 18 },
+      disney: { label: 'Disney+', price: 16 },
+      hbomax: { label: 'HBO Max', price: 16 },
+      primevideo: { label: 'Prime Video', price: 10 }
+    };
+    const byApp = {};
+    Object.keys(appMeta).forEach(k => {
+      const prod = products.find(p => p.id === k);
+      byApp[k] = {
+        label: appMeta[k].label,
+        price: prod ? Number(prod.price) : appMeta[k].price,
+        all: [],
+        movies: [],
+        series: [],
+        newMovies: [],
+        newSeries: [],
+        newReleases: [],
+        popcorn: [],
+        kdrama: [],
+        rewatched: [],
+        onlyOn: []
+      };
+    });
+    return {
+      byApp,
+      categories: { tv_my: [], movie_my: [], new_in: [], popcorn: [], kdrama: [], rewatched: [], only_on: [] },
+      items: []
+    };
+  }
+
   function ensureTrendingStoreReady() {
     if (!trendingByApp || !Object.keys(trendingByApp).length) {
-      const fb = buildFallbackTrendingData();
-      trendingByApp = fb.byApp;
-      discoveryCategories = fb.categories;
+      const empty = buildEmptyTrendingStructure();
+      trendingByApp = empty.byApp;
+      discoveryCategories = empty.categories;
     }
   }
 
   function getAppItems(appId, catKey) {
     ensureTrendingStoreReady();
-    const fb = buildFallbackTrendingData();
-    const appObj = trendingByApp[appId] || fb.byApp[appId] || {};
-    const fbApp = fb.byApp[appId] || {};
+    const appObj = trendingByApp[appId] || {};
     const appLabels = { netflix: 'Netflix', disney: 'Disney+', hbomax: 'HBO Max', primevideo: 'Prime Video' };
     const prod = products.find(p => p.id === appId) || products[0];
     const unitPrice = prod ? Number(prod.price) : (appObj.price || 10);
 
     let list = [];
     if (catKey === 'movie_my') {
-      list = appObj.movies || fbApp.movies || [];
+      list = appObj.movies || [];
     } else if (catKey === 'tv_my') {
-      list = appObj.series || fbApp.series || [];
+      list = appObj.series || [];
     } else if (catKey === 'new_in') {
-      list = [...(appObj.newMovies || []), ...(appObj.newSeries || [])];
-      if (!list.length) list = appObj.newReleases || fbApp.newReleases || [];
+      list = appObj.newReleases || [...(appObj.newSeries || []), ...(appObj.newMovies || [])];
     } else if (catKey === 'popcorn') {
-      const src = (appObj.movies && appObj.movies.length) ? appObj.movies : (fbApp.popcorn || []);
-      list = src.slice().sort((a, b) => Number(b.rating || 0) - Number(a.rating || 0));
+      list = (appObj.popcorn && appObj.popcorn.length ? appObj.popcorn : (appObj.movies || []))
+        .slice()
+        .sort((a, b) => Number(b.rating || 0) - Number(a.rating || 0));
     } else if (catKey === 'kdrama') {
-      const rawKd = [
-        ...(appObj.kdrama || []),
-        ...(fbApp.kdrama || []),
-        ...(appObj.all || []),
-        ...(fbApp.all || []),
-        ...(discoveryCategories?.kdrama || []),
-        ...(fb.categories?.kdrama || [])
-      ];
-      list = rawKd.filter(it => isStrictKdramaCandidate(it));
+      list = (appObj.kdrama || []).filter(it => isStrictKdramaCandidate(it));
     } else if (catKey === 'rewatched') {
-      const src = (appObj.rewatched && appObj.rewatched.length) ? appObj.rewatched : ((appObj.series && appObj.series.length) ? appObj.series : (fbApp.rewatched || []));
-      list = src.slice().sort((a, b) => ((b.popularity || 10) * Number(b.rating || 7)) - ((a.popularity || 10) * Number(a.rating || 7)));
+      list = (appObj.rewatched && appObj.rewatched.length ? appObj.rewatched : (appObj.series || []))
+        .slice()
+        .sort((a, b) => Number(b.rating || 0) - Number(a.rating || 0));
     } else if (catKey === 'only_on') {
-      const apiOnly = Array.isArray(appObj.onlyOn) ? appObj.onlyOn : [];
-      const fbOnly = Array.isArray(fbApp.onlyOn) ? fbApp.onlyOn : [];
-      const seenNorm = new Set(apiOnly.map(x => normalizeSearchText(x.title)));
-      list = [...apiOnly, ...fbOnly.filter(x => !seenNorm.has(normalizeSearchText(x.title)))];
+      list = (appObj.onlyOn || []).filter(it => it.isOnlyOn);
     } else {
-      list = [...(appObj.movies || []).slice(0, 5), ...(appObj.series || []).slice(0, 5)];
-      if (!list.length) list = appObj.all || fbApp.all || [];
+      list = appObj.all || [];
     }
 
-    // Build a pool of at least 10 items for this category & app
-    const catPool = Array.isArray(discoveryCategories?.[catKey]) && discoveryCategories[catKey].length
-      ? discoveryCategories[catKey]
-      : (fb.categories?.[catKey] || []);
-    const allAppPool = [...(appObj.all || []), ...(fbApp.all || []), ...catPool, ...(fb.items || [])];
-    const merged = [];
+    // Strictly keep ONLY items that genuinely belong to `appId`, are released in 2026, match `catKey`, and have a real poster image!
     const seenTitles = new Set();
-
-    const pushNormalized = (rawIt) => {
-      if (!rawIt || !rawIt.title || !isFreshTrendingCandidate(rawIt)) return;
-      if (catKey === 'kdrama' && !isStrictKdramaCandidate(rawIt)) return;
-      const key = normalizeSearchText(rawIt.title);
-      if (!key || seenTitles.has(key)) return;
-      seenTitles.add(key);
+    const cleanList = [];
+    for (const rawIt of list) {
+      if (!rawIt || !rawIt.title) continue;
+      if (rawIt.platformId && rawIt.platformId !== appId) continue;
       const enriched = applyCachedMetaToItem({
         ...rawIt,
         platformId: appId,
-        platformLabel: appLabels[appId] || rawIt.platformLabel || prod?.name || 'Streaming',
+        platformLabel: appLabels[appId] || prod?.name || 'Streaming',
         platforms: [{ id: appId, label: appLabels[appId] || prod?.name || 'Streaming' }],
         price: unitPrice
       });
-      merged.push(enriched);
-    };
-
-    (list || []).forEach(pushNormalized);
-    allAppPool.forEach(pushNormalized);
-
-    // If still below 10 items, generate clean catalog entries for this category/app
-    const extraSeedsByCat = {
-      kdrama: [
-        'When Life Gives You Tangerines', 'Weak Hero Class 2', '100 Days of Deception',
-        'A Shop for Killers', 'Gyeongseong Creature', 'Bloodhounds'
-      ],
-      tv_my: [
-        'When Life Gives You Tangerines', 'Weak Hero Class 2', '100 Days of Deception',
-        'Daredevil: Born Again', 'The Boys', 'Reacher', 'House of the Dragon', 'The Last of Us'
-      ],
-      movie_my: [
-        'Spider-Man: Brand New Day', 'Captain America: Brave New World', 'Thunderbolts*', 'Zootopia 2'
-      ],
-      new_in: [
-        'Spider-Man: Brand New Day', 'When Life Gives You Tangerines', 'Weak Hero Class 2',
-        '100 Days of Deception', 'Daredevil: Born Again', 'The Boys', 'Reacher', 'Thunderbolts*', 'Zootopia 2'
-      ],
-      popcorn: [
-        'Spider-Man: Brand New Day', 'Captain America: Brave New World', 'Thunderbolts*', 'Zootopia 2'
-      ],
-      rewatched: [
-        'When Life Gives You Tangerines', 'Weak Hero Class 2', '100 Days of Deception',
-        'Daredevil: Born Again', 'The Boys', 'Reacher', 'House of the Dragon', 'The Last of Us'
-      ],
-      only_on: [
-        'When Life Gives You Tangerines', 'Weak Hero Class 2', '100 Days of Deception',
-        'Daredevil: Born Again', 'The Boys', 'Reacher', 'House of the Dragon', 'The Last of Us'
-      ]
-    };
-
-    const fresh2025_2026Seeds = [
-      'Spider-Man: Brand New Day', 'When Life Gives You Tangerines', 'Weak Hero Class 2',
-      '100 Days of Deception', 'Daredevil: Born Again', 'The Boys', 'Reacher', 'Thunderbolts*', 'Zootopia 2'
-    ];
-    const seeds = (extraSeedsByCat[catKey] || fresh2025_2026Seeds).filter(s => isFreshTrendingCandidate({ title: s, year: '2026' }));
-    let seedIdx = 0;
-    while (merged.length < 10 && seedIdx < seeds.length) {
-      const sTitle = seeds[seedIdx++];
-      pushNormalized({
-        id: 800000 + merged.length + seedIdx,
-        title: sTitle,
-        year: '2026',
-        mediaType: (catKey === 'movie_my' || catKey === 'popcorn') ? 'MOVIE' : 'SERIES',
-        rating: (8.9 - (merged.length * 0.1)).toFixed(1),
-        popularity: 95 - merged.length,
-        overview: `${sTitle} — available on ${appLabels[appId] || 'Streaming'} with full subscription access.`,
-        poster: '',
-        backdrop: ''
-      });
+      if (!isItemValidForCategory(enriched, catKey)) continue;
+      if (!hasValidPosterImage(enriched)) continue;
+      const key = normalizeSearchText(enriched.title);
+      if (!key || seenTitles.has(key)) continue;
+      seenTitles.add(key);
+      cleanList.push(enriched);
+      if (cleanList.length >= 10) break;
     }
-
-    let finalList = merged
-      .filter(it => isFreshTrendingCandidate(it) && isItemValidForCategory(it, catKey) && !(appId === 'primevideo' && /insidious:\s*out\s*of\s*the\s*further/i.test(String(it.title || ''))));
-
-    if (catKey === 'kdrama') {
-      finalList = finalList.filter(it => isStrictKdramaCandidate(it));
-      const prefOrder = KDRAMA_ORDER_BY_APP[appId] || [];
-      if (prefOrder.length) {
-        const ordered = [];
-        const usedKeys = new Set();
-        prefOrder.forEach(k => {
-          const match = finalList.find(it => {
-            const key = normalizeSearchText(it.title);
-            return !usedKeys.has(key) && String(it.title || '').toLowerCase().includes(k);
-          });
-          if (match) {
-            usedKeys.add(normalizeSearchText(match.title));
-            ordered.push(match);
-          }
-        });
-        finalList.forEach(it => {
-          const key = normalizeSearchText(it.title);
-          if (!usedKeys.has(key)) {
-            usedKeys.add(key);
-            ordered.push(it);
-          }
-        });
-        finalList = ordered;
-      }
-    }
-
-    return finalList.slice(0, 10);
+    return cleanList;
   }
 
   function openTrendingModal(defaultCat = 'tv_my', appFilter = 'netflix') {
@@ -6870,7 +6708,9 @@
     triggerTopLoader(400);
     modal.style.display = 'flex';
     renderTrendingModal();
-    loadTrendingHero();
+    if (!_trendingFetchedFromApi) {
+      loadTrendingHero(true);
+    }
   }
 
   function closeTrendingModal() {
@@ -6915,7 +6755,12 @@
     if (!body) return;
     const list = getAppItems(activeAppSubFilter, activeDiscoveryCat);
     if (!list || !list.length) {
-      body.innerHTML = `<div style="text-align:center; padding:22px; color:var(--text-muted); font-size:0.8rem;">No titles available for this selection right now.</div>`;
+      const msg = !_trendingFetchedFromApi
+        ? (currentLang === 'my' ? 'Memuatkan senarai terkini 2026 dari pelayan...' : 'Loading verified 2026 catalog from server...')
+        : (currentLang === 'my'
+            ? `Tiada tajuk 2026 yang sudah release ditemui untuk kategori ini di ${appLabels[activeAppSubFilter] || 'platform ini'} Malaysia.`
+            : `No released 2026 titles found for this category on ${appLabels[activeAppSubFilter] || 'this platform'} in Malaysia.`);
+      body.innerHTML = `<div style="text-align:center; padding:26px 16px; color:var(--text-muted); font-size:0.82rem; background:var(--bg-card); border:1px solid var(--border-color); border-radius:14px;">${msg}</div>`;
       return;
     }
     body.innerHTML = list.map((item, idx) => {
@@ -6928,7 +6773,7 @@
           <div style="flex:1; min-width:0;">
             <div style="display:flex; align-items:center; gap:6px; margin-bottom:3px; flex-wrap:wrap;">
               <span class="platform-badge" style="font-size:0.6rem; padding:2px 7px;">${item.platformLabel || prod.name}</span>
-              <span style="font-size:0.64rem; color:var(--accent-cyan); font-weight:700;">${item.mediaType || 'SHOW'}</span>
+              <span style="font-size:0.64rem; color:var(--accent-cyan); font-weight:700;">${item.mediaType || 'SHOW'} • ${item.year || '2026'}</span>
               <span style="font-size:0.68rem; color:var(--accent-gold); font-weight:700;">★ ${item.rating || 'N/A'}</span>
             </div>
             <div style="font-weight:700; font-size:0.9rem; color:var(--text-primary); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${item.title}</div>
@@ -6973,28 +6818,11 @@
     return `data:image/svg+xml;charset=UTF-8,${encodeURIComponent(svg)}`;
   }
 
-  function buildPosterCardHtml(item, wPx = 62, hPx = 92) {
-    const theme = pickPosterTheme(item?.title || '');
-    return `
-      <div style="width:${wPx}px; height:${hPx}px; border-radius:10px; background:${theme.grad}; border:1px solid rgba(255,255,255,0.14); display:flex; align-items:center; justify-content:center; flex-shrink:0; overflow:hidden; box-shadow:0 6px 16px rgba(0,0,0,0.35);">
-        <span style="font-size:1.05rem; opacity:0.55;">🎬</span>
-      </div>
-    `;
-  }
-
   function renderPosterCardWithImage(item, wPx = 62, hPx = 92) {
     const safeAlt = String(item?.title || 'Poster').replace(/"/g, '&quot;');
     const inlineFallback = buildInlinePosterDataUri(item?.title || 'Poster');
     const posterUrl = String(item?.poster || '').trim();
-    const isValidRemote = posterUrl && /^https?:\/\//i.test(posterUrl) &&
-      !posterUrl.includes('9F4N9rC2aV3xZ8h1pL2k9Q4m1R0') &&
-      !posterUrl.includes('2014Doraemon') &&
-      !posterUrl.includes('ShopKillers') &&
-      !posterUrl.includes('MarryMyHusband') &&
-      !posterUrl.includes('1V4SPkV3bQTPju6t') &&
-      !posterUrl.includes('fSbqVnUA6lE122') &&
-      !posterUrl.includes('c3e9l18VE4R222') &&
-      !posterUrl.includes('jFuH0vh4i716n5152626953467');
+    const isValidRemote = posterUrl && /^https?:\/\//i.test(posterUrl);
     const srcToUse = isValidRemote ? posterUrl : inlineFallback;
     return `<img src="${srcToUse}" alt="${safeAlt}" loading="eager" decoding="async" style="width:${wPx}px; height:${hPx}px; object-fit:cover; border-radius:10px; flex-shrink:0; border:1px solid rgba(255,255,255,0.16); background:#0f172a; box-shadow:0 6px 16px rgba(0,0,0,0.38);" onerror="if(this.dataset.fb !== '1'){ this.dataset.fb='1'; this.src='${inlineFallback.replace(/'/g, "\'")}'; }" />`;
   }
@@ -7058,19 +6886,12 @@
     const statusObj = classifyTitleStatus(item);
     const plats = getItemPlatforms(item);
     const isAvailable = statusObj.kind === 'available' && plats.length > 0;
-    const primaryPlat = isAvailable ? plats[0] : null;
-    const prod = primaryPlat ? (products.find(p => p.id === primaryPlat.id) || products[0]) : null;
-    const platNamesStr = isAvailable ? plats.map(x => x.label).join(', ') : statusObj.badgeText;
     const mediaTypeStr = item.mediaType || 'MOVIE';
     const yearStr = (item.year && item.year !== '-') ? item.year : (item.releaseDate ? String(item.releaseDate).slice(0, 4) : '-');
     const ratingVal = item.rating && item.rating !== 'N/A' ? `★ ${item.rating} / 10` : '★ N/A';
-    const rawSyn = (item.overview && item.overview.trim())
+    const synopsisText = (item.overview && item.overview.trim())
       ? item.overview.trim()
       : `${item.title} (${yearStr}) — ${statusObj.detailText}.`;
-    const isBrandNewDayModal = /spider-?man:\s*brand\s*new\s*day/i.test(String(item.title || ''));
-    const synopsisText = isBrandNewDayModal
-      ? 'A forgotten Peter Parker lives alone as a full-time Spider-Man until mounting pressure triggers a dangerous change and a powerful new enemy emerges.'
-      : rawSyn;
     const extraInfoLine = [
       item.runtime ? `${item.runtime} min` : '',
       Array.isArray(item.genres) && item.genres.length ? item.genres.slice(0, 3).join(', ') : ''
@@ -7146,21 +6967,17 @@
       const priceVal = prod ? Number(prod.price) : Number(item.price || 10);
       const theme = pickPosterTheme(item.title || '');
       const bgImgUrl = String(item.backdrop || item.poster || '').trim();
-      const validBg = bgImgUrl && /^https?:\/\//i.test(bgImgUrl) &&
-        !bgImgUrl.includes('9F4N9rC2aV3xZ8h1pL2k9Q4m1R0') &&
-        !bgImgUrl.includes('2014Doraemon') &&
-        !bgImgUrl.includes('ShopKillers') &&
-        !bgImgUrl.includes('MarryMyHusband') &&
-        !bgImgUrl.includes('1V4SPkV3bQTPju6t');
+      const validBg = bgImgUrl && /^https?:\/\//i.test(bgImgUrl);
       const bgStyle = validBg
         ? `background-image: linear-gradient(90deg, rgba(7,10,16,0.92) 0%, rgba(7,10,16,0.74) 48%, rgba(7,10,16,0.28) 100%), url('${bgImgUrl}'); background-size: cover; background-position: center 22%;`
         : `background: ${theme.grad};`;
+      const defaultCat = String(item.mediaType || '').toUpperCase() === 'MOVIE' ? 'movie_my' : 'tv_my';
       return `
-        <section class="hero-slide trending-slide" style="${bgStyle} cursor:pointer;" onclick="openTrendingModal('tv_my', '${item.platformId}')">
+        <section class="hero-slide trending-slide" style="${bgStyle} cursor:pointer;" onclick="openTrendingModal('${defaultCat}', '${item.platformId}')">
           <div style="display:flex; flex-direction:column; justify-content:space-between; width:100%; height:100%;">
             <div style="max-width:78%;">
               <div class="trending-meta">
-                <span class="hero-pill">🔥 #${idx + 1} TRENDING</span>
+                <span class="hero-pill">🔥 #${idx + 1} TRENDING 2026</span>
                 <span class="platform-badge">${item.platformLabel || prod.name}</span>
               </div>
               <h1 style="width:100%; max-width:100%;">${item.title}</h1>
@@ -7178,7 +6995,7 @@
     dotsWrap.innerHTML = items.map((_, i) => `<button class="hero-dot ${i === 0 ? 'active' : ''}" onclick="goToSlide(${i})" aria-label="Slide ${i + 1}"></button>`).join('');
   }
 
-function readTrendingCache() {
+  function readTrendingCache() {
     try {
       const raw = JSON.parse(localStorage.getItem(TRENDING_CACHE_KEY) || 'null');
       if (!raw || typeof raw.fetchedAt !== 'number' || !raw.byApp || !Array.isArray(raw.items)) return null;
@@ -7202,7 +7019,7 @@ function readTrendingCache() {
     const nextDt = new Date(nextMs);
     const hh = String(nextDt.getHours()).padStart(2, '0');
     const mm = String(nextDt.getMinutes()).padStart(2, '0');
-    return `Auto-sync every 12h • Next ${hh}:${mm}`;
+    return `2026 Verified • Next sync ${hh}:${mm}`;
   }
 
   function updateTrending12hSubLabel(fetchedAtMs) {
@@ -7260,279 +7077,180 @@ function readTrendingCache() {
 
   function syncNowOwnerTrending12h() {
     localStorage.removeItem(TRENDING_CACHE_KEY);
+    localStorage.removeItem(MEDIA_META_CACHE_KEY);
+    _trendingFetchedFromApi = false;
     loadTrendingHero(true);
-    showToast('🔄 Senarai Trending & poster disegarkan dari sumber live!');
+    showToast('🔄 Senarai Trending 2026 & poster disegarkan dari sumber live!');
   }
 
-  async function fetchLiveMetaForSingleTitle(title, isBND = false) {
-    const targetNorm = normalizeSearchText(title);
-    const queryCandidates = isBND
-      ? ['Spiderman', 'Spider-Man: Brand New Day', 'Spider-Man']
-      : [
-          String(title || '').trim(),
-          String(title || '').replace(/:\s*(Final Season|Season\s*\d+|Part\s*\d+)$/i, '').trim()
-        ].filter((v, idx, arr) => v && arr.indexOf(v) === idx);
+  function sanitizeApiPayload(rawData) {
+    const clean = buildEmptyTrendingStructure();
+    if (!rawData || !rawData.byApp) return clean;
 
-    for (const qStr of queryCandidates) {
-      try {
-        const res = await fetch(`/api/search-title?q=${encodeURIComponent(qStr)}&region=MY`);
-        if (!res.ok) continue;
-        const data = await res.json();
-        const hits = Array.isArray(data.items) ? data.items : [];
-        if (!hits.length) continue;
-        const exact = hits.find(h => normalizeSearchText(h.title) === targetNorm && h.poster) ||
-                      hits.find(h => normalizeSearchText(h.title).includes(targetNorm) && h.poster) ||
-                      hits.find(h => targetNorm.includes(normalizeSearchText(h.title)) && h.poster) ||
-                      hits.find(h => normalizeSearchText(h.title) === targetNorm) ||
-                      hits.find(h => h.poster) ||
-                      hits[0];
-        if (exact && (exact.poster || exact.overview)) {
-          saveMediaMetaEntry(title, {
-            poster: exact.poster || '',
-            backdrop: exact.backdrop || '',
-            overview: exact.overview || '',
-            rating: isBND ? '8.2' : (exact.rating || ''),
-            year: exact.year || ''
-          });
-          return exact;
-        }
-      } catch (e) {}
-    }
-    return null;
-  }
-
-  async function enrichTrendingItemsViaSearchApi(dataObj) {
-    if (!dataObj || !dataObj.byApp) return dataObj;
-    const uniqueMap = new Map();
-    Object.values(dataObj.byApp).forEach(appObj => {
-      ['all', 'movies', 'series', 'newMovies', 'newSeries', 'newReleases', 'popcorn', 'kdrama', 'rewatched', 'onlyOn'].forEach(lk => {
-        (appObj[lk] || []).forEach(it => {
-          const k = normalizeSearchText(it.title);
-          if (k && !uniqueMap.has(k)) uniqueMap.set(k, it);
-        });
-      });
-    });
-
-    const entries = Array.from(uniqueMap.values());
-    const BATCH_SIZE = 4;
-    for (let i = 0; i < entries.length; i += BATCH_SIZE) {
-      const slice = entries.slice(i, i + BATCH_SIZE);
-      await Promise.all(slice.map(async (item) => {
-        const isBND = /spider-?man:\s*brand\s*new\s*day/i.test(String(item.title || ''));
-        const cachedFirst = applyCachedMetaToItem(item);
-        if (cachedFirst.poster && cachedFirst.poster.includes('image.tmdb.org') && !cachedFirst.poster.includes('2014Doraemon') && !cachedFirst.poster.includes('ShopKillers') && !cachedFirst.poster.includes('MarryMyHusband') && !cachedFirst.poster.includes('9F4N9rC2aV3xZ8h1pL2k9Q4m1R0')) {
-          Object.assign(item, cachedFirst);
-        }
-        const liveHit = await fetchLiveMetaForSingleTitle(item.title, isBND);
-        if (liveHit) {
-          if (liveHit.poster) item.poster = liveHit.poster;
-          if (liveHit.backdrop) item.backdrop = liveHit.backdrop;
-          if (liveHit.overview && liveHit.overview.trim()) item.overview = liveHit.overview.trim();
-          if (!isBND && liveHit.rating && liveHit.rating !== 'N/A') item.rating = liveHit.rating;
-          if (liveHit.year && liveHit.year !== '-') item.year = liveHit.year;
-        }
-      }));
-    }
-
-    const enrichedByNorm = new Map();
-    entries.forEach(e => enrichedByNorm.set(normalizeSearchText(e.title), e));
-
-    Object.values(dataObj.byApp).forEach(appObj => {
-      ['all', 'movies', 'series', 'newMovies', 'newSeries', 'newReleases', 'popcorn', 'kdrama', 'rewatched', 'onlyOn'].forEach(listKey => {
-        if (!Array.isArray(appObj[listKey])) return;
-        appObj[listKey] = appObj[listKey]
-          .map(entry => {
-            const updated = enrichedByNorm.get(normalizeSearchText(entry.title)) || applyCachedMetaToItem(entry);
-            const resolvedYear = (updated.year && /^20\d{2}$/.test(String(updated.year)))
-              ? String(updated.year)
-              : ((entry.year && /^20\d{2}$/.test(String(entry.year))) ? String(entry.year) : '2026');
-            return {
-              ...entry,
-              poster: updated.poster || entry.poster || '',
-              backdrop: updated.backdrop || entry.backdrop || '',
-              overview: updated.overview || entry.overview || '',
-              rating: updated.rating || entry.rating || 'N/A',
-              year: resolvedYear
+    Object.keys(clean.byApp).forEach(appKey => {
+      const srcApp = rawData.byApp[appKey] || {};
+      const sanitizeList = (arr, catKey) => {
+        if (!Array.isArray(arr)) return [];
+        const seen = new Set();
+        return arr
+          .map(it => {
+            const enriched = {
+              ...it,
+              platformId: appKey,
+              platformLabel: clean.byApp[appKey].label,
+              platforms: [{ id: appKey, label: clean.byApp[appKey].label }],
+              price: clean.byApp[appKey].price
             };
+            if (enriched.poster) saveMediaMetaEntry(enriched.title, enriched);
+            return enriched;
           })
-          .filter(it => isFreshTrendingCandidate(it) && isItemValidForCategory(it, listKey));
-      });
+          .filter(it => {
+            if (!isItemValidForCategory(it, catKey)) return false;
+            if (!hasValidPosterImage(it)) return false;
+            const k = normalizeSearchText(it.title);
+            if (!k || seen.has(k)) return false;
+            seen.add(k);
+            return true;
+          })
+          .slice(0, 10);
+      };
+
+      clean.byApp[appKey].all = sanitizeList(srcApp.all, 'all');
+      clean.byApp[appKey].movies = sanitizeList(srcApp.movies, 'movie_my');
+      clean.byApp[appKey].series = sanitizeList(srcApp.series, 'tv_my');
+      clean.byApp[appKey].newMovies = sanitizeList(srcApp.newMovies, 'newMovies');
+      clean.byApp[appKey].newSeries = sanitizeList(srcApp.newSeries, 'newSeries');
+      clean.byApp[appKey].newReleases = sanitizeList(srcApp.newReleases, 'new_in');
+      clean.byApp[appKey].popcorn = sanitizeList(srcApp.popcorn, 'popcorn');
+      clean.byApp[appKey].kdrama = sanitizeList(srcApp.kdrama, 'kdrama');
+      clean.byApp[appKey].rewatched = sanitizeList(srcApp.rewatched, 'rewatched');
+      clean.byApp[appKey].onlyOn = sanitizeList(srcApp.onlyOn, 'only_on');
     });
 
-    if (Array.isArray(dataObj.items)) {
-      dataObj.items = dataObj.items.map(it => {
-        const up = enrichedByNorm.get(normalizeSearchText(it.title)) || applyCachedMetaToItem(it);
-        return {
-          ...it,
-          poster: up.poster || it.poster || '',
-          backdrop: up.backdrop || it.backdrop || '',
-          overview: up.overview || it.overview || '',
-          rating: up.rating || it.rating || 'N/A'
-        };
-      });
-    }
-    return dataObj;
-  }
+    const heroCandidates = Array.isArray(rawData.items) ? rawData.items : [];
+    const seenHero = new Set();
+    clean.items = heroCandidates
+      .filter(it => {
+        if (!isStrictlyReleased2026Item(it) || !hasValidPosterImage(it)) return false;
+        const k = normalizeSearchText(it.title);
+        if (!k || seenHero.has(k)) return false;
+        seenHero.add(k);
+        return true;
+      })
+      .slice(0, 6)
+      .map((it, idx) => ({ ...it, rank: idx + 1 }));
 
-  function ensureSpiderManInTrending(dataObj) {
-    if (!dataObj || !dataObj.byApp || !dataObj.byApp.netflix) return dataObj;
-    const smItem = applyCachedMetaToItem({
-      rank: 1,
-      id: 969681,
-      title: 'Spider-Man: Brand New Day',
-      year: '2026',
-      mediaType: 'MOVIE',
-      platformId: 'netflix',
-      platformLabel: 'Netflix',
-      platforms: [{ id: 'netflix', label: 'Netflix' }],
-      price: 18,
-      rating: '8.2',
-      popularity: 100,
-      isNew: true,
-      isOnlyOn: false,
-      overview: 'Peter Parker begins a fresh street-level chapter in New York following the events that erased his identity from the world.',
-      backdrop: '',
-      poster: ''
-    });
-    ['disney', 'hbomax', 'primevideo'].forEach(otherApp => {
-      const oObj = dataObj.byApp[otherApp];
-      if (!oObj) return;
-      ['all', 'movies', 'newMovies', 'newReleases', 'popcorn', 'onlyOn'].forEach(k => {
-        if (Array.isArray(oObj[k])) {
-          oObj[k] = oObj[k].filter(x => !/spider-?man:\s*brand\s*new\s*day/i.test(String(x.title || '')));
-        }
-      });
-    });
-    const nf = dataObj.byApp.netflix;
-    const injectUnique = (arr) => {
-      if (!Array.isArray(arr)) return;
-      const idx = arr.findIndex(x => String(x.title || '').toLowerCase().includes('spider-man: brand new day'));
-      if (idx !== -1) arr.splice(idx, 1);
-      arr.unshift(smItem);
-    };
-    injectUnique(nf.all);
-    injectUnique(nf.movies);
-    injectUnique(nf.newMovies);
-    injectUnique(nf.newReleases);
-    injectUnique(nf.popcorn);
-    if (dataObj.categories) {
-      injectUnique(dataObj.categories.movie_my);
-      injectUnique(dataObj.categories.new_in);
-      injectUnique(dataObj.categories.popcorn);
+    if (!clean.items.length) {
+      const pool = Object.values(clean.byApp).flatMap(a => a.all);
+      clean.items = pool.slice(0, 6).map((it, idx) => ({ ...it, rank: idx + 1 }));
     }
 
-    if (Array.isArray(dataObj.items)) {
-      injectUnique(dataObj.items);
-      dataObj.items = dataObj.items.slice(0, 6).map((it, idx) => ({ ...it, rank: idx + 1 }));
-    }
-    return dataObj;
+    return clean;
   }
 
   async function loadTrendingHero(forceRefresh = false) {
-    const fb = ensureSpiderManInTrending(buildFallbackTrendingData());
+    ensureTrendingStoreReady();
     const cached = readTrendingCache();
     const isCacheFresh = cached && (Date.now() - cached.fetchedAt < TRENDING_INTERVAL_MS);
 
     if (cached && !forceRefresh) {
-      const mergedCached = ensureSpiderManInTrending({
-        byApp: cached.byApp,
-        categories: cached.categories || fb.categories,
-        items: cached.items
-      });
-      trendingByApp = mergedCached.byApp;
-      discoveryCategories = mergedCached.categories;
-      renderHeroSlidesFromItems(mergedCached.items.slice(0, 6));
-      updateTrending12hSubLabel(cached.fetchedAt);
-      const modal = document.getElementById('trendingModal');
-      if (modal && modal.style.display === 'flex') renderTrendingModal();
-      const anyMissingPoster = Object.values(mergedCached.byApp).some(a => (a.all || []).some(it => !it.poster));
-      if (isCacheFresh && !anyMissingPoster) return;
-    } else {
-      trendingByApp = fb.byApp;
-      discoveryCategories = fb.categories;
-      renderHeroSlidesFromItems(fb.items.slice(0, 6));
-      updateTrending12hSubLabel(Date.now());
+      const sanitizedCached = sanitizeApiPayload(cached);
+      const hasAnyItems = Object.values(sanitizedCached.byApp).some(a => a.all.length > 0);
+      if (hasAnyItems && isCacheFresh) {
+        trendingByApp = sanitizedCached.byApp;
+        discoveryCategories = sanitizedCached.categories;
+        _trendingFetchedFromApi = true;
+        if (sanitizedCached.items.length) renderHeroSlidesFromItems(sanitizedCached.items);
+        updateTrending12hSubLabel(cached.fetchedAt);
+        const modal = document.getElementById('trendingModal');
+        if (modal && modal.style.display === 'flex') renderTrendingModal();
+        return;
+      }
     }
 
     try {
-      const res = await fetch(`/api/trending?t=${Date.now()}`, { cache: 'no-store' });
-      let finalPayload = fb;
-      if (res.ok) {
-        const data = await res.json();
-        if (data && data.byApp && Object.keys(data.byApp).length) {
-          finalPayload = ensureSpiderManInTrending({
-            byApp: data.byApp,
-            categories: data.categories || fb.categories,
-            items: Array.isArray(data.items) && data.items.length ? data.items : fb.items
+      const multiSources = await Promise.all([
+        fetch(`/api/trending?t=${Date.now()}`, { cache: 'no-store' }).then(r => r.ok ? r.json() : null).catch(() => null),
+        ...['Spider-Man', 'The Boys', 'Reacher', 'Daredevil', 'Wednesday', 'Stranger Things'].map(qTerm =>
+          fetch(`/api/search-title?q=${encodeURIComponent(qTerm)}&region=MY`, { cache: 'no-store' })
+            .then(r => r.ok ? r.json() : null)
+            .catch(() => null)
+        )
+      ]);
+
+      const primaryTrending = multiSources[0];
+      const searchSlices = multiSources.slice(1);
+      const mergedData = primaryTrending && primaryTrending.byApp ? primaryTrending : buildEmptyTrendingStructure();
+
+      // Merge verified 2026 items from search-title multi-query sources into matching platform & category buckets
+      searchSlices.forEach(sData => {
+        const sItems = Array.isArray(sData?.items) ? sData.items : [];
+        sItems.forEach(it => {
+          const apps = Array.isArray(it.availableApps) ? it.availableApps : [];
+          if (!apps.length || !it.poster) return;
+          const rel = String(it.releaseDate || '');
+          const yr = String(it.year || (rel ? rel.slice(0, 4) : ''));
+          if (yr !== '2026') return;
+          if (rel && rel > getTodaySearchDayKey()) return;
+
+          apps.forEach(ap => {
+            const appId = ap.id;
+            if (!mergedData.byApp[appId]) return;
+            const normObj = {
+              id: it.id,
+              title: it.title,
+              year: '2026',
+              releaseDate: rel,
+              mediaType: it.mediaType || 'MOVIE',
+              platformId: appId,
+              platformLabel: mergedData.byApp[appId].label,
+              platforms: [{ id: appId, label: mergedData.byApp[appId].label }],
+              price: mergedData.byApp[appId].price,
+              rating: it.rating || '8.0',
+              popularity: 85,
+              dailySearchScore: 85,
+              day: getTodaySearchDayKey(),
+              isNew: true,
+              isKdrama: false,
+              isRewatched: (it.mediaType || '').toUpperCase() === 'SERIES',
+              isOnlyOn: apps.length === 1,
+              overview: it.overview || '',
+              poster: it.poster || '',
+              backdrop: it.backdrop || ''
+            };
+            if (!isStrictlyReleased2026Item(normObj)) return;
+            const bucket = mergedData.byApp[appId];
+            const addUnique = (arr) => {
+              if (!Array.isArray(arr)) return;
+              if (!arr.some(x => normalizeSearchText(x.title) === normalizeSearchText(normObj.title))) {
+                arr.push(normObj);
+              }
+            };
+            addUnique(bucket.all);
+            addUnique(bucket.newReleases);
+            if (normObj.mediaType === 'MOVIE') {
+              addUnique(bucket.movies);
+              addUnique(bucket.popcorn);
+            } else {
+              addUnique(bucket.series);
+              addUnique(bucket.rewatched);
+            }
+            if (normObj.isOnlyOn) addUnique(bucket.onlyOn);
           });
-          _trendingFetchedFromApi = true;
-        }
-      }
-      finalPayload = await enrichTrendingItemsViaSearchApi(finalPayload);
-      trendingByApp = finalPayload.byApp;
-      discoveryCategories = finalPayload.categories;
-      writeTrendingCache(finalPayload);
-      renderHeroSlidesFromItems(finalPayload.items.slice(0, 6));
+        });
+      });
+
+      const sanitized = sanitizeApiPayload(mergedData);
+      _trendingFetchedFromApi = true;
+      trendingByApp = sanitized.byApp;
+      discoveryCategories = sanitized.categories;
+      writeTrendingCache(sanitized);
+      if (sanitized.items.length) renderHeroSlidesFromItems(sanitized.items);
       updateTrending12hSubLabel(Date.now());
       const modal = document.getElementById('trendingModal');
-      if (modal && modal.style.display === 'flex') {
-        renderTrendingModal();
-      }
+      if (modal && modal.style.display === 'flex') renderTrendingModal();
     } catch (e) {
-      let enrichedFb = fb;
-      if (!_trendingFetchedFromApi) {
-        const topSearchedSeeds = ['Spider-Man', 'Avengers', 'Stranger Things', 'Squid Game', 'Doraemon', 'Wednesday'];
-        const boostItems = [];
-        const seenSeed = new Set();
-        for (const seedQ of topSearchedSeeds) {
-          try {
-            const sRes = await fetch(`/api/search-title?q=${encodeURIComponent(seedQ)}&region=MY`);
-            if (!sRes.ok) continue;
-            const sJson = await sRes.json();
-            const arr = Array.isArray(sJson.items) ? sJson.items.slice(0, 2) : [];
-            arr.forEach((it, i) => {
-              const k = normalizeSearchText(it.title);
-              if (!k || seenSeed.has(k) || !isFreshTrendingCandidate(it)) return;
-              seenSeed.add(k);
-              const firstApp = Array.isArray(it.availableApps) && it.availableApps[0] ? it.availableApps[0].id : 'netflix';
-              const prodMatch = products.find(p => p.id === firstApp) || products[0];
-              boostItems.push({
-                rank: boostItems.length + 1,
-                id: it.id,
-                title: it.title,
-                year: it.year || '2026',
-                mediaType: it.mediaType || 'MOVIE',
-                platformId: firstApp,
-                platformLabel: prodMatch.name,
-                platforms: [{ id: firstApp, label: prodMatch.name }],
-                price: Number(prodMatch.price || 18),
-                rating: it.rating || '8.0',
-                popularity: 120 - boostItems.length * 5,
-                isNew: true,
-                overview: it.overview || '',
-                poster: it.poster || '',
-                backdrop: it.backdrop || ''
-              });
-            });
-          } catch (err2) {}
-        }
-        if (boostItems.length) {
-          enrichedFb = {
-            ...fb,
-            items: boostItems.slice(0, 6),
-            categories: {
-              ...fb.categories,
-              tv_my: [...boostItems.filter(x => x.mediaType === 'SERIES'), ...(fb.categories?.tv_my || [])].slice(0, 10),
-              movie_my: [...boostItems.filter(x => x.mediaType === 'MOVIE'), ...(fb.categories?.movie_my || [])].slice(0, 10)
-            }
-          };
-        }
-      }
-      enrichedFb = await enrichTrendingItemsViaSearchApi(enrichedFb);
-      trendingByApp = enrichedFb.byApp;
-      discoveryCategories = enrichedFb.categories;
-      writeTrendingCache(enrichedFb);
-      renderHeroSlidesFromItems(enrichedFb.items.slice(0, 6));
+      _trendingFetchedFromApi = true;
       const modal = document.getElementById('trendingModal');
       if (modal && modal.style.display === 'flex') renderTrendingModal();
     }
@@ -7631,6 +7349,7 @@ function readTrendingCache() {
 
     const isUnreleased =
       Boolean(item?.isUnreleased) ||
+      /dune:\s*part\s*(three|3)|dune\s*part\s*three|dune:\s*messiah/i.test(t) ||
       (!isNaN(yearNum) && yearNum > 2026) ||
       t.includes('movie 3') ||
       t.includes("gur'latan");
@@ -7674,19 +7393,12 @@ function readTrendingCache() {
 
   function collectAllShowCatalog() {
     ensureTrendingStoreReady();
-    const extraShows = [
-      { title: 'Spider-Man: Brand New Day', year: '2026', mediaType: 'MOVIE', rating: '8.2', poster: '', platformId: 'netflix', platformLabel: 'Netflix', platforms: [{ id: 'netflix', label: 'Netflix' }], overview: 'Peter Parker begins a fresh street-level chapter in New York following the events that erased his identity from the world.' },
-      { title: 'The Amazing Spider-Man', year: '2012', mediaType: 'MOVIE', rating: '6.8', poster: 'https://image.tmdb.org/t/p/w342/jIfkQNARYyERqRAq1p1c8xgePp4.jpg', platformId: 'netflix', platformLabel: 'Netflix, Disney+', platforms: [{ id: 'netflix', label: 'Netflix' }, { id: 'disney', label: 'Disney+' }], overview: 'Peter Parker investigates his parents’ disappearance and confronts The Lizard in New York.' },
-      { title: 'The Amazing Spider-Man 2', year: '2014', mediaType: 'MOVIE', rating: '6.6', poster: 'https://image.tmdb.org/t/p/w342/dGjoPttcbKR5VWg1jQuNFB247KL.jpg', platformId: 'netflix', platformLabel: 'Netflix, Disney+', platforms: [{ id: 'netflix', label: 'Netflix' }, { id: 'disney', label: 'Disney+' }], overview: 'Peter Parker faces Electro and new threats to New York while trying to keep his promise to Gwen Stacy.' },
-      { title: 'Avengers: Doomsday', year: '2026', mediaType: 'MOVIE', rating: 'N/A', poster: '', isUpcoming: true, platforms: [], overview: 'Upcoming theatrical release. Not yet available on streaming platforms.' },
-      { title: 'Stand by Me Doraemon', year: '2014', mediaType: 'MOVIE', rating: '7.8', poster: '', platforms: [], overview: 'Nobita and Doraemon embark on an emotional journey to secure a happier future.' }
-    ];
     const trendingShows = [];
     Object.values(trendingByApp || {}).forEach(appObj => {
       [...(appObj.all || []), ...(appObj.movies || []), ...(appObj.series || [])].forEach(it => trendingShows.push(it));
     });
     const seen = new Set();
-    return [...trendingShows, ...extraShows].filter(item => {
+    return trendingShows.filter(item => {
       if (classifyTitleStatus(item).kind === 'non_existent') return false;
       const key = canonicalTitleKey(item);
       if (seen.has(key)) return false;
@@ -8451,6 +8163,134 @@ function readTrendingCache() {
   syncGeneratedReceiptsFromServer();
   syncWebsiteCatalog();
   loadTrendingHero();
+</script>
+
+<script>
+(function initLenisGsapMotion() {
+  let lenisInstance = null;
+
+  // 1. Lenis smooth scroll
+  if (typeof window.Lenis === 'function') {
+    lenisInstance = new window.Lenis({
+      duration: 1.05,
+      easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)),
+      smoothWheel: true,
+      touchMultiplier: 1.5
+    });
+
+    if (window.gsap && window.ScrollTrigger) {
+      window.gsap.registerPlugin(window.ScrollTrigger);
+      lenisInstance.on('scroll', window.ScrollTrigger.update);
+      window.gsap.ticker.add((time) => {
+        lenisInstance.raf(time * 1000);
+      });
+      window.gsap.ticker.lagSmoothing(0);
+    } else {
+      function raf(time) {
+        lenisInstance.raf(time);
+        requestAnimationFrame(raf);
+      }
+      requestAnimationFrame(raf);
+    }
+    window.__spystoreLenis = lenisInstance;
+  }
+
+  // 2. GSAP + ScrollTrigger word-by-word heading reveal
+  function splitHeadingIntoWords(el) {
+    if (!el || el.dataset.gsapSplit === '1') return;
+    const text = (el.textContent || '').trim();
+    if (!text) return;
+    const words = text.split(/\s+/);
+    el.dataset.gsapSplit = '1';
+    el.innerHTML = words
+      .map((w) => `<span class="gsap-word-wrap"><span class="gsap-word">${w}</span></span>`)
+      .join(' ');
+  }
+
+  function initGsapWordHeadings() {
+    if (!window.gsap || !window.ScrollTrigger) return;
+    const headings = document.querySelectorAll('#catalogView h1, #catalogView h2, #whyTitleHeading, .section-head h2');
+    headings.forEach((el) => {
+      splitHeadingIntoWords(el);
+      const wordEls = el.querySelectorAll('.gsap-word');
+      if (!wordEls.length) return;
+      window.gsap.fromTo(
+        wordEls,
+        { yPercent: 115, opacity: 0 },
+        {
+          yPercent: 0,
+          opacity: 1,
+          duration: 0.65,
+          stagger: 0.06,
+          ease: 'power3.out',
+          scrollTrigger: {
+            trigger: el,
+            start: 'top 90%',
+            once: true
+          }
+        }
+      );
+    });
+  }
+
+  // 3. Motion card entrance & hover animations
+  function getMotionAnimate() {
+    if (window.Motion && typeof window.Motion.animate === 'function') return window.Motion.animate;
+    if (window.motion && typeof window.motion.animate === 'function') return window.motion.animate;
+    return null;
+  }
+
+  function initMotionCards() {
+    const animateFn = getMotionAnimate();
+    const cards = document.querySelectorAll('.product-card, .why-spystore-card, .trust-item');
+    cards.forEach((card, idx) => {
+      if (animateFn && card.dataset.motionEntered !== '1') {
+        card.dataset.motionEntered = '1';
+        animateFn(
+          card,
+          { opacity: [0, 1], y: [18, 0], scale: [0.97, 1] },
+          { duration: 0.42, delay: Math.min(idx * 0.04, 0.28), ease: [0.22, 1, 0.36, 1] }
+        );
+      }
+
+      if (card.dataset.motionHoverBound !== '1') {
+        card.dataset.motionHoverBound = '1';
+        card.addEventListener('pointerenter', () => {
+          if (animateFn) {
+            animateFn(card, { y: -5, scale: 1.02 }, { duration: 0.22, ease: [0.22, 1, 0.36, 1] });
+          }
+        });
+        card.addEventListener('pointerleave', () => {
+          if (animateFn) {
+            animateFn(card, { y: 0, scale: 1 }, { duration: 0.24, ease: [0.22, 1, 0.36, 1] });
+          }
+        });
+      }
+    });
+  }
+
+  const origRenderProducts = window.renderProducts;
+  if (typeof origRenderProducts === 'function') {
+    window.renderProducts = function wrappedRenderProducts() {
+      origRenderProducts.apply(this, arguments);
+      requestAnimationFrame(() => {
+        initMotionCards();
+        if (window.ScrollTrigger) window.ScrollTrigger.refresh();
+      });
+    };
+  }
+
+  window.addEventListener('load', () => {
+    initGsapWordHeadings();
+    initMotionCards();
+    if (window.ScrollTrigger) window.ScrollTrigger.refresh();
+  });
+
+  setTimeout(() => {
+    initGsapWordHeadings();
+    initMotionCards();
+  }, 350);
+})();
 </script>
 </body>
 </html>
