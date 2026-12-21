@@ -313,3 +313,10 @@ html, body { overflow-x: clip; }
   .provider .btn { flex-shrink: 0; white-space: nowrap; }
   .provider .btn { margin-left: auto; }
 }
+
+/* Promosi */
+.price .was, .option small .was { font-weight: 600; color: var(--muted); text-decoration: line-through; margin-right: 2px; }
+.price .was { font-size: .85rem; }
+.tags { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
+.promo-badge { display: inline-block; font-size: .72rem; font-weight: 800; color: #fff; background: #d92d2d; padding: 2px 8px; border-radius: 999px; vertical-align: middle; }
+.promo-ends { display: inline-block; font-size: .72rem; font-weight: 600; color: var(--muted); vertical-align: middle; }

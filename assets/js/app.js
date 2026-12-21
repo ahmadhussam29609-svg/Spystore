@@ -121,11 +121,34 @@
   const productById = id => state.products.find(p => p.id === id);
   const hasDurations = p => Array.isArray(p.durations) && p.durations.length > 0;
   const inStock = p => p.active !== false && p.options.some(o => o.stock > 0);
-  const minPrice = p => Math.min(...p.options.map(o => o.price));
   const descOf = p => (state.lang === 'ms' && p.desc_ms) ? p.desc_ms : p.desc;
+  // Sama seperti api/_lib/catalog.js — pelayan tetap kira semula harga semasa tempahan.
+  function promoActive(p) {
+    if (!p.options.some(o => o.promo || o.promo2)) return false;
+    return !p.promoEnds || Date.now() < Date.parse(p.promoEnds);
+  }
+  function regularPrice(p, o, months) {
+    if (!hasDurations(p) || months !== 2) return o.price;
+    return o.price2 || round2(o.price * 2);
+  }
   function unitPrice(p, o, months) {
-    if (!hasDurations(p)) return o.price;
-    return months === 2 ? (o.price2 || round2(o.price * 2)) : o.price;
+    const promo = promoActive(p);
+    const base1 = promo && o.promo ? o.promo : o.price;
+    if (!hasDurations(p) || months !== 2) return base1;
+    if (!promo) return regularPrice(p, o, 2);
+    return o.promo2 || Math.min(regularPrice(p, o, 2), round2(base1 * 2));
+  }
+  const minPrice = p => Math.min(...p.options.map(o => unitPrice(p, o, 1)));
+  const minRegular = p => Math.min(...p.options.map(o => o.price));
+  // Harga dengan harga asal dipotong jika promosi aktif
+  function priceHtml(now, was) {
+    return now < was ? `<s class="was">${esc(rm(was))}</s> ${esc(rm(now))}` : esc(rm(now));
+  }
+  function promoBadge(p) {
+    if (!promoActive(p)) return '';
+    const label = (state.lang === 'ms' && p.promoLabel_ms) ? p.promoLabel_ms : (p.promoLabel || t('promo.badge'));
+    const ends = p.promoEnds ? new Intl.DateTimeFormat(state.lang === 'ms' ? 'ms-MY' : 'en-GB', { day: 'numeric', month: 'short' }).format(new Date(p.promoEnds)) : '';
+    return `<span class="promo-badge">${esc(label)}</span>${ends ? `<span class="promo-ends">${esc(t('promo.ends', { date: ends }))}</span>` : ''}`;
   }
 
   async function loadCatalog() {
@@ -157,11 +180,11 @@
       return `<button type="button" class="product${ok ? '' : ' disabled'}" data-product="${esc(p.id)}">
         <div class="product-top">
           <img src="${esc(p.logo)}" alt="" width="48" height="48" loading="lazy">
-          <div><div class="product-name">${esc(p.name)}</div><span class="tag">${esc(p.type)}</span></div>
+          <div><div class="product-name">${esc(p.name)}</div><div class="tags"><span class="tag">${esc(p.type)}</span>${promoBadge(p)}</div></div>
         </div>
         <p class="product-desc">${esc(descOf(p))}</p>
         <div class="product-foot">
-          <span class="price"><small>${esc(t('price.from'))} </small>${rm(minPrice(p))}${hasDurations(p) ? `<small> ${esc(t('price.perMonth'))}</small>` : ''}</span>
+          <span class="price"><small>${esc(t('price.from'))} </small>${priceHtml(minPrice(p), minRegular(p))}${hasDurations(p) ? `<small> ${esc(t('price.perMonth'))}</small>` : ''}</span>
           <span class="stock${ok ? '' : ' out'}">${esc(t(ok ? 'stock.in' : 'stock.out'))}</span>
         </div>
       </button>`;
@@ -185,20 +208,20 @@
         <button type="button" class="icon-btn modal-close" data-close aria-label="${esc(t('close'))}">✕</button>
         <div class="product-top">
           <img src="${esc(p.logo)}" alt="" width="48" height="48">
-          <div><h2 id="productModalName" class="modal-title">${esc(p.name)}</h2><span class="tag">${esc(p.type)}</span></div>
+          <div><h2 id="productModalName" class="modal-title">${esc(p.name)}</h2><div class="tags"><span class="tag">${esc(p.type)}</span>${promoBadge(p)}</div></div>
         </div>
         <p class="muted" style="margin-top:12px">${esc(descOf(p))}</p>
         ${p.options.length > 1 ? `
           <div class="option-label">${esc(t(hasDurations(p) ? 'product.plan' : 'product.package'))}</div>
           <div class="option-grid">${p.options.map(x => `
             <label class="option"><input type="radio" name="opt" value="${esc(x.key)}" ${x.key === sel.optionKey ? 'checked' : ''} ${x.stock > 0 ? '' : 'disabled'}>
-              <span>${esc(x.label)}<small>${x.stock > 0 ? esc(rm(x.price) + perMo) : esc(t('stock.out'))}</small></span></label>`).join('')}
+              <span>${esc(x.label)}<small>${x.stock > 0 ? priceHtml(unitPrice(p, x, 1), x.price) + esc(perMo) : esc(t('stock.out'))}</small></span></label>`).join('')}
           </div>` : ''}
         ${hasDurations(p) ? `
           <div class="option-label">${esc(t('product.duration'))}</div>
           <div class="option-grid">${p.durations.map(m => `
             <label class="option"><input type="radio" name="months" value="${m}" ${m === sel.months ? 'checked' : ''}>
-              <span>${esc(monthsLabel(m))}<small>${rm(unitPrice(p, o, m))}</small></span></label>`).join('')}
+              <span>${esc(monthsLabel(m))}<small>${priceHtml(unitPrice(p, o, m), regularPrice(p, o, m))}</small></span></label>`).join('')}
           </div>` : ''}
         <div class="option-label">${esc(t('product.qty'))}</div>
         <div class="qty"><button type="button" data-qty="-1" aria-label="${esc(t('qty.less'))}">−</button><span aria-live="polite">${sel.qty}</span><button type="button" data-qty="1" aria-label="${esc(t('qty.more'))}">+</button></div>

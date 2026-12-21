@@ -20,8 +20,10 @@ module.exports = async (req, res) => {
       await db.collection('spystore_config').doc('catalog_v2').delete();
       return res.status(200).json({ ok: true, products: DEFAULT.products, source: 'default' });
     }
-    const products = sanitizeCatalog(body.products);
-    if (!products) return res.status(400).json({ error: 'Invalid catalog.' });
+    const { products, errors } = sanitizeCatalog(body.products);
+    if (errors.length || !products) {
+      return res.status(400).json({ error: errors[0] || 'Invalid catalog.', errors: errors.slice(0, 20) });
+    }
     if (!db) return res.status(503).json({ error: 'Firestore is not configured.' });
     try {
       const updatedAt = await saveCatalog(db, products);
