@@ -21,8 +21,18 @@ const PROVIDER_MAP = {
   10: 'primevideo'
 };
 
-// TMDB/JustWatch hampir tiada data Disney+ untuk Malaysia — guna katalog Disney+ AS sebagai anggaran.
-const REGION_BY_APP = { disney: 'US' };
+// TMDB/JustWatch hampir tiada data Disney+ untuk Malaysia — guna katalog Disney+ negara
+// Asia Tenggara terdekat sebagai anggaran; AS hanya sandaran terakhir.
+const REGION_BY_APP = { disney: ['SG', 'ID', 'TH', 'PH', 'US'] };
+
+async function pickRegion(regions, provStr, startKey, dayKey) {
+  for (const r of regions) {
+    const u = `https://api.themoviedb.org/3/discover/tv?api_key=${encodeURIComponent(TMDB_KEY)}&watch_region=${r}&with_watch_providers=${provStr}&with_watch_monetization_types=flatrate&first_air_date.gte=${startKey}&first_air_date.lte=${dayKey}&page=1`;
+    const j = await fetchJsonSafe(u);
+    if (j && j.total_results >= 10) return r;
+  }
+  return regions[regions.length - 1];
+}
 
 const PROVIDER_IDS_BY_APP = {
   netflix: '8|1796',
@@ -118,7 +128,7 @@ module.exports = async (req, res) => {
 
     await Promise.all(appKeys.map(async (appId) => {
       const provStr = encodeURIComponent(PROVIDER_IDS_BY_APP[appId]);
-      const wRegion = REGION_BY_APP[appId] || 'MY';
+      const wRegion = REGION_BY_APP[appId] ? await pickRegion(REGION_BY_APP[appId], provStr, startKey, dayKey) : 'MY';
       const baseMov = `https://api.themoviedb.org/3/discover/movie?api_key=${encodeURIComponent(TMDB_KEY)}&watch_region=${wRegion}&with_watch_providers=${provStr}&with_watch_monetization_types=flatrate|free&primary_release_date.gte=${startKey}&primary_release_date.lte=${dayKey}&language=en-US`;
       const baseTv = `https://api.themoviedb.org/3/discover/tv?api_key=${encodeURIComponent(TMDB_KEY)}&watch_region=${wRegion}&with_watch_providers=${provStr}&with_watch_monetization_types=flatrate|free&first_air_date.gte=${startKey}&first_air_date.lte=${dayKey}&language=en-US`;
 

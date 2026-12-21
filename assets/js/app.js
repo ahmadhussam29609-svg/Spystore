@@ -401,10 +401,10 @@
   function appChip(app) {
     const p = productById(app.id);
     const logo = p ? p.logo : '';
-    const likely = app.estimated ? `<span class="likely" title="${esc(t('watch.likelyHint'))}">${esc(t('watch.likely'))}</span>` : '';
+    const likely = app.estimated ? `<span class="provider-sub" title="${esc(t('watch.likelyHint'))}">${esc(t('watch.likely'))}</span>` : '';
     return `<span class="provider">
       ${logo ? `<img src="${esc(logo)}" alt="" width="26" height="26">` : ''}
-      <span class="provider-name">${esc(app.label || (p && p.short) || app.id)}</span>${likely}
+      <span class="provider-text"><span class="provider-name">${esc(app.label || (p && p.short) || app.id)}</span>${likely}</span>
       ${p && inStock(p) ? `<button type="button" class="btn btn-primary" data-product="${esc(p.id)}">${esc(t('watch.subscribe', { price: rm(minPrice(p)) }))}</button>` : ''}
     </span>`;
   }

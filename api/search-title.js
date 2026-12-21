@@ -15,11 +15,12 @@ const PROVIDER_MAP = {
   1899: 'hbomax', 384: 'hbomax', 118: 'hbomax', 280: 'hbomax',
   119: 'primevideo', 9: 'primevideo', 10: 'primevideo'
 };
-// Data Disney+ untuk Malaysia di TMDB/JustWatch hampir kosong. Katalog Disney+ di negara
-// berdekatan (Disney+ Hotstar / Star) dan pasaran utama digunakan sebagai anggaran.
-// Kandungan Star/FX/20th Century berada di Disney+ Malaysia tetapi di Hulu untuk AS,
-// jadi AS sahaja tidak mencukupi.
-const DISNEY_FALLBACK_REGIONS = ['SG', 'ID', 'TH', 'PH', 'AU', 'GB', 'CA', 'US'];
+// Data Disney+ untuk Malaysia di TMDB/JustWatch hampir kosong, jadi ketersediaan dianggar.
+// 1) Utamakan Asia Tenggara (katalog Disney+ Hotstar paling hampir dengan Malaysia).
+// 2) Hanya jika tajuk itu langsung tiada data di Asia Tenggara, rujuk AS sebagai sandaran.
+//    (AS sahaja memberi positif palsu: cth. filem Sony ada di Disney+ AS tetapi bukan di Malaysia.)
+const DISNEY_SEA_REGIONS = ['SG', 'ID', 'TH', 'PH'];
+const DISNEY_LAST_RESORT = 'US';
 const DISNEY_PROVIDER_IDS = [337, 122, 390];
 
 const BLOCKED = ['fan film', 'fan-made', 'fanmade', 'parody', 'making of', 'behind the scenes', 'featurette', 'deleted scenes', 'gag reel', 'bloopers'];
@@ -67,8 +68,9 @@ function providersFor(wp, region) {
   }
   if (!apps.some(a => a.id === 'disney')) {
     const results = (wp && wp.results) || {};
-    const found = DISNEY_FALLBACK_REGIONS.some(r =>
-      ((results[r] && results[r].flatrate) || []).some(p => DISNEY_PROVIDER_IDS.includes(p.provider_id)));
+    const hasDisney = r => ((results[r] && results[r].flatrate) || []).some(p => DISNEY_PROVIDER_IDS.includes(p.provider_id));
+    const seaTracked = DISNEY_SEA_REGIONS.some(r => results[r]);
+    const found = seaTracked ? DISNEY_SEA_REGIONS.some(hasDisney) : hasDisney(DISNEY_LAST_RESORT);
     if (found) apps.push({ ...APPS.disney, estimated: true });
   }
   return { apps, others: others.slice(0, 6) };
