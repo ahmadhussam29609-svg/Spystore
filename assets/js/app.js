@@ -161,14 +161,19 @@
     try {
       state.products = (await getJSON('/api/catalog')).products;
     } catch {
-      state.products = (await getJSON('/data/catalog.json')).products;
+      try { state.products = (await getJSON('/data/catalog.json')).products; } catch { state.products = []; }
     }
     state.products = state.products.filter(p => p.active !== false);
-    state.cart = state.cart.filter(it => {
-      const p = productById(it.productId);
-      return p && p.options.some(o => o.key === it.optionKey);
-    });
-    saveCart();
+    // Buang item yang tiada lagi dalam katalog — tetapi jangan kosongkan troli jika katalog gagal dimuat.
+    if (state.products.length) {
+      state.cart = state.cart.filter(it => {
+        const p = productById(it.productId);
+        return p && p.options.some(o => o.key === it.optionKey);
+      });
+      saveCart();
+    }
+    state.catalogReady = true;
+    if ($('#cartDrawer').open) renderCart();
     renderCatalogFilter();
     renderCatalog();
   }
@@ -273,13 +278,15 @@
     saveCart();
   }
 
+  // Abaikan item yang produknya belum dimuat atau sudah dibuang (elak ralat bila katalog lambat).
   function cartLines() {
     return state.cart.map((it, i) => {
       const p = productById(it.productId);
-      const o = p.options.find(x => x.key === it.optionKey);
+      const o = p && p.options.find(x => x.key === it.optionKey);
+      if (!o) return null;
       const unit = unitPrice(p, o, it.months);
       return { i, p, o, it, unit, subtotal: round2(unit * it.qty) };
-    });
+    }).filter(Boolean);
   }
 
   function openCart() {
@@ -290,6 +297,10 @@
 
   function renderCart() {
     const box = $('#cartContent');
+    if (!state.catalogReady && state.cart.length) {
+      box.innerHTML = `<div class="state">${esc(t('cart.loading'))}</div>`;
+      return;
+    }
     const lines = cartLines();
     if (!lines.length) {
       box.innerHTML = `<div class="state">${esc(t('cart.empty'))}<br><br><button type="button" class="btn btn-primary btn-sm" data-goto-catalog>${esc(t('cart.browse'))}</button></div>`;

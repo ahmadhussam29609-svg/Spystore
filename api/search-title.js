@@ -156,6 +156,8 @@ function providersFor(wp, region) {
   return { apps, others: others.slice(0, 6) };
 }
 
+const { hit } = require('./_lib/ratelimit');
+
 module.exports = async (req, res) => {
   res.setHeader('Cache-Control', 'public, s-maxage=1800, stale-while-revalidate=86400');
   const q = String(req.query.q || '').trim().slice(0, 100);
@@ -163,6 +165,13 @@ module.exports = async (req, res) => {
 
   if (!q) return res.status(200).json({ items: [] });
   if (!TMDB_KEY) return res.status(503).json({ items: [], error: 'TMDB_API_KEY is not configured.' });
+  // Had kadar: 30 carian / 10 minit setiap IP (carian sama sudah di-cache CDN, jadi ini hanya carian baharu)
+  const rl = await hit(await cacheDb(), 'search', req, { limit: 30, windowSec: 600 });
+  if (!rl.ok) {
+    res.setHeader('Cache-Control', 'no-store');
+    res.setHeader('Retry-After', String(rl.retryAfter));
+    return res.status(429).json({ items: [], error: 'Too many searches. Please wait a few minutes.' });
+  }
 
   try {
     const pages = await Promise.all([1, 2].map(page =>

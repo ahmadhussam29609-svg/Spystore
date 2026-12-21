@@ -1,10 +1,10 @@
 const TMDB_KEY = process.env.TMDB_API_KEY || '';
 
 const APP_META = {
-  netflix: { id: 'netflix', label: 'Netflix', price: 18 },
-  disney: { id: 'disney', label: 'Disney+', price: 16 },
-  hbomax: { id: 'hbomax', label: 'HBO Max', price: 16 },
-  primevideo: { id: 'primevideo', label: 'Prime Video', price: 10 }
+  netflix: { id: 'netflix', label: 'Netflix' },
+  disney: { id: 'disney', label: 'Disney+' },
+  hbomax: { id: 'hbomax', label: 'HBO Max' },
+  primevideo: { id: 'primevideo', label: 'Prime Video' }
 };
 
 const PROVIDER_MAP = {
@@ -93,7 +93,6 @@ function mapTmdbRawItem(item, mType, appId, dayKey, extraFlags = {}) {
     platformId: appId,
     platformLabel: APP_META[appId]?.label || 'Netflix',
     platforms: [{ id: appId, label: APP_META[appId]?.label || 'Netflix' }],
-    price: APP_META[appId]?.price || 18,
     rating,
     popularity: popScore,
     dailySearchScore: popScore,
@@ -110,7 +109,6 @@ function mapTmdbRawItem(item, mType, appId, dayKey, extraFlags = {}) {
 }
 
 module.exports = async (req, res) => {
-  res.setHeader('Access-Control-Allow-Origin', '*');
   // Cache di CDN Vercel selama 1 jam — elak ~76 panggilan TMDB bagi setiap pelawat
   res.setHeader('Cache-Control', 'public, s-maxage=3600, stale-while-revalidate=86400');
 
@@ -187,7 +185,6 @@ module.exports = async (req, res) => {
       }));
 
       const popcorn = movies.slice().sort((a, b) => ((Number(b.rating) || 0) * 10 + b.popularity) - ((Number(a.rating) || 0) * 10 + a.popularity)).slice(0, 10);
-      const rewatched = series.slice().sort((a, b) => ((Number(b.rating) || 0) * 10 + b.popularity) - ((Number(a.rating) || 0) * 10 + a.popularity)).slice(0, 10);
 
       const newReleases = [];
       const seenNew = new Set();
@@ -201,16 +198,12 @@ module.exports = async (req, res) => {
 
       byApp[appId] = {
         label: APP_META[appId].label,
-        price: APP_META[appId].price,
         all: allAppItems.slice(0, 20),
         movies: movies.slice(0, 10),
         series: series.slice(0, 10),
-        newMovies: newMovies.slice(0, 10),
-        newSeries: newSeries.slice(0, 10),
         newReleases,
         popcorn,
         kdrama: kdrama.slice(0, 10),
-        rewatched,
         onlyOn: onlyOnVerified.slice(0, 10)
       };
 
@@ -236,18 +229,11 @@ module.exports = async (req, res) => {
       new_in: sortedAll.slice(0, 10),
       popcorn: sortedAll.filter(x => x.mediaType === 'MOVIE').sort((a, b) => (Number(b.rating) || 0) - (Number(a.rating) || 0)).slice(0, 10),
       kdrama: sortedAll.filter(x => x.isKdrama).slice(0, 10),
-      rewatched: sortedAll.filter(x => x.mediaType === 'SERIES').sort((a, b) => (Number(b.rating) || 0) - (Number(a.rating) || 0)).slice(0, 10),
       only_on: sortedAll.filter(x => x.isOnlyOn).slice(0, 10)
     };
 
-    const heroItems = sortedAll
-      .filter(x => x.backdrop || x.poster)
-      .slice(0, 6)
-      .map((it, i) => ({ ...it, rank: i + 1 }));
-
     return res.status(200).json({
       day: dayKey,
-      items: heroItems,
       byApp,
       categories
     });

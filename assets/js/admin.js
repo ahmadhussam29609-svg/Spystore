@@ -56,7 +56,7 @@
       const phone = String(o.phone || '').replace(/[^\d]/g, '');
       return `<article class="card order st-${esc(o.status)}">
         <div class="order-head">
-          <div><span class="ref">${esc(o.ref)}</span> <span class="muted" style="font-size:.85rem">${esc(new Date(o.createdAt).toLocaleString('en-GB'))}</span></div>
+          <div><span class="ref">${esc(o.ref)}</span> <span class="muted" style="font-size:.85rem">${esc(new Date(o.createdAt).toLocaleString('en-GB'))}</span>${o.telegram === 'failed' ? ' <span class="badge b-warn" title="This order was not delivered to Telegram">Telegram failed</span>' : ''}</div>
           <select class="status" data-ref="${esc(o.ref)}" aria-label="Status">${Object.entries(STATUS).map(([k, v]) => `<option value="${k}" ${k === o.status ? 'selected' : ''}>${v}</option>`).join('')}</select>
         </div>
         <ul>${(o.lines || []).map(l => `<li>${esc(l.name)} ${esc(l.optionLabel)}${l.months ? ` · ${l.months} mo` : ''} × ${l.qty} — ${rm2(l.subtotal)}</li>`).join('')}</ul>

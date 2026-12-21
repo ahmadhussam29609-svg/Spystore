@@ -5,6 +5,7 @@
 const crypto = require('crypto');
 const { getDb } = require('./_lib/firebase');
 const { requireAdmin } = require('./_lib/auth');
+const { hit, tooMany } = require('./_lib/ratelimit');
 const { loadCatalog, unitPrice, regularPrice, promoActive } = require('./_lib/catalog');
 
 const COLLECTION = 'spystore_orders';
@@ -16,13 +17,17 @@ const MSG = {
     empty: 'Your cart is empty.', tooMany: 'Too many items in one order.', unavailable: 'This product is no longer available.',
     option: p => `Invalid plan for ${p}.`, stock: (p, o) => `${p} (${o}) is out of stock.`, duration: p => `Invalid duration for ${p}.`,
     qty: 'Invalid quantity.', name: 'Please enter your name.', phone: 'Please enter a valid WhatsApp number.',
-    device: 'Please tell us which device you will use.', email: 'Please enter a valid email address.', roblox: 'Invalid Roblox username.'
+    device: 'Please tell us which device you will use.', email: 'Please enter a valid email address.', roblox: 'Invalid Roblox username.',
+    rate: 'Too many orders from your connection. Please wait a few minutes, or message us on WhatsApp.',
+    busy: 'We are receiving a lot of orders right now. Please try again shortly, or message us on WhatsApp.'
   },
   ms: {
     empty: 'Troli anda kosong.', tooMany: 'Terlalu banyak item dalam satu tempahan.', unavailable: 'Produk ini tidak lagi tersedia.',
     option: p => `Pelan untuk ${p} tidak sah.`, stock: (p, o) => `${p} (${o}) kehabisan stok.`, duration: p => `Tempoh untuk ${p} tidak sah.`,
     qty: 'Kuantiti tidak sah.', name: 'Sila isi nama anda.', phone: 'Sila isi nombor WhatsApp yang sah.',
-    device: 'Sila nyatakan peranti yang digunakan.', email: 'Sila isi alamat e-mel yang sah.', roblox: 'Username Roblox tidak sah.'
+    device: 'Sila nyatakan peranti yang digunakan.', email: 'Sila isi alamat e-mel yang sah.', roblox: 'Username Roblox tidak sah.',
+    rate: 'Terlalu banyak tempahan dari sambungan anda. Sila tunggu beberapa minit, atau hubungi kami di WhatsApp.',
+    busy: 'Kami sedang menerima banyak tempahan. Sila cuba sebentar lagi, atau hubungi kami di WhatsApp.'
   }
 };
 
@@ -101,20 +106,29 @@ function telegramText(o) {
   ].filter((x, i, a) => !(x === '' && a[i - 1] === '')).join('\n').trim();
 }
 
+// Hantar ke Telegram. Pulangkan 'sent', 'failed' atau 'off' (tidak ditetapkan) — dan log sebab kegagalan.
 async function notifyTelegram(text) {
   const token = process.env.TELEGRAM_BOT_TOKEN;
   const chatId = process.env.TELEGRAM_CHAT_ID;
-  if (!token || !chatId) return;
+  if (!token || !chatId) { console.warn('[orders] telegram: TELEGRAM_BOT_TOKEN/TELEGRAM_CHAT_ID tidak ditetapkan'); return 'off'; }
+  const ctrl = new AbortController();
+  const t = setTimeout(() => ctrl.abort(), 5000);
   try {
-    const ctrl = new AbortController();
-    const t = setTimeout(() => ctrl.abort(), 4000);
-    await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
+    const r = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ chat_id: chatId, text: text.slice(0, 4000), parse_mode: 'HTML', disable_web_page_preview: true }), signal: ctrl.signal
     });
-    clearTimeout(t);
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok || j.ok === false) {
+      console.error(`[orders] telegram gagal: HTTP ${r.status} ${String(j.description || '').slice(0, 200)}`);
+      return 'failed';
+    }
+    return 'sent';
   } catch (e) {
-    console.error('[orders] telegram error:', e.message);
+    console.error('[orders] telegram error:', e.name === 'AbortError' ? 'timeout' : e.message);
+    return 'failed';
+  } finally {
+    clearTimeout(t);
   }
 }
 
@@ -126,6 +140,11 @@ module.exports = async (req, res) => {
     const b = req.body || {};
     const lang = b.lang === 'ms' ? 'ms' : 'en';
     const M = MSG[lang];
+    // Had kadar: 5 tempahan / 10 minit setiap IP, 60 / jam keseluruhan (lindungi Telegram daripada spam)
+    const perIp = await hit(db, 'orders', req, { limit: 5, windowSec: 600 });
+    if (!perIp.ok) return tooMany(res, perIp.retryAfter, M.rate);
+    const all = await hit(db, 'orders', req, { limit: 60, windowSec: 3600, global: true });
+    if (!all.ok) return tooMany(res, all.retryAfter, M.busy);
     const name = str(b.name, 80);
     const phone = str(b.phone, 20).replace(/[^\d+]/g, '');
     if (name.length < 2) return res.status(400).json({ error: M.name });
@@ -158,12 +177,16 @@ module.exports = async (req, res) => {
         console.error('[orders] save error:', e.message);
       }
     }
-    await notifyTelegram(telegramText(order));
+    const telegram = await notifyTelegram(telegramText(order));
+    if (saved && telegram !== 'sent') {
+      // Tanda di /admin supaya tempahan tidak terlepas pandang
+      try { await db.collection(COLLECTION).doc(order.ref).update({ telegram }); } catch (e) { console.error('[orders] mark telegram:', e.message); }
+    }
     return res.status(200).json({ ok: true, saved, ref: order.ref, createdAt: order.createdAt, lines: order.lines, total: order.total });
   }
 
   if (req.method === 'GET') {
-    if (!requireAdmin(req, res)) return;
+    if (!(await requireAdmin(req, res))) return;
     if (!db) return res.status(200).json({ orders: [], note: 'Firestore is not configured.' });
     try {
       const snap = await db.collection(COLLECTION).orderBy('createdAt', 'desc').limit(200).get();
@@ -177,7 +200,7 @@ module.exports = async (req, res) => {
   }
 
   if (req.method === 'PATCH') {
-    if (!requireAdmin(req, res)) return;
+    if (!(await requireAdmin(req, res))) return;
     const ref = str(req.body && req.body.ref, 40);
     const status = str(req.body && req.body.status, 20);
     if (!/^SPY-\d{6}-[A-F0-9]{6}$/.test(ref) || !STATUSES.includes(status)) return res.status(400).json({ error: 'Invalid data.' });
