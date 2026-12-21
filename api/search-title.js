@@ -39,30 +39,6 @@ function tokenizeQuery(rawQuery) {
     .filter(Boolean);
 }
 
-function buildQueryVariants(rawQuery) {
-  const q = String(rawQuery || '').trim();
-  if (!q) return [];
-  const lower = q.toLowerCase().trim();
-  const compact = lower.replace(/[^a-z0-9]/g, '');
-  const variants = [q];
-
-  if (compact.includes('marvel')) {
-    variants.push('Marvel', 'Captain Marvel', 'The Marvels', 'Ms. Marvel');
-  } else if (compact.includes('avengers')) {
-    variants.push('Avengers', 'Avengers: Doomsday');
-  } else if (compact.includes('wwe')) {
-    variants.push('WWE', 'WWE Raw', 'WWE SmackDown');
-  } else if (compact.includes('doraemon')) {
-    variants.push('Doraemon', 'Stand by Me Doraemon');
-  } else if (compact.includes('boboiboy')) {
-    variants.push('BoBoiBoy', 'BoBoiBoy Galaxy', 'BoBoiBoy Movie');
-  } else if (compact.includes('ejenali')) {
-    variants.push('Ejen Ali', 'Ejen Ali: The Movie');
-  }
-
-  return Array.from(new Set(variants.map(v => v.trim()).filter(Boolean))).slice(0, 6);
-}
-
 function matchesStrictKeyword(title, rawQuery) {
   const tLower = String(title || '').toLowerCase();
   const tCompact = tLower.replace(/[^a-z0-9]/g, '');
@@ -127,12 +103,10 @@ module.exports = async (req, res) => {
   }
 
   try {
-    const queryVariants = buildQueryVariants(q);
-    const pagesToFetch = q.length <= 16 ? [1, 2] : [1];
-
+    const qVar = q.slice(0, 100);
     const tasks = [];
-    for (const qVar of queryVariants) {
-      for (const pg of pagesToFetch) {
+    for (const pg of [1, 2]) {
+      {
         tasks.push(
           (async () => {
             const u = `https://api.themoviedb.org/3/search/multi?api_key=${encodeURIComponent(TMDB_KEY)}&query=${encodeURIComponent(qVar)}&include_adult=false&language=en-US&page=${pg}`;
@@ -170,7 +144,7 @@ module.exports = async (req, res) => {
         const sb = normalizeMatchScore(b.title || b.name, q) + (b.popularity || 0);
         return sb - sa;
       })
-      .slice(0, 20);
+      .slice(0, 12);
 
     const enriched = await Promise.all(rawResults.map(async (item) => {
       const mType = item.media_type === 'tv' ? 'tv' : 'movie';
@@ -178,6 +152,7 @@ module.exports = async (req, res) => {
       const releaseDate = item.release_date || item.first_air_date || '';
       const year = releaseDate ? releaseDate.slice(0, 4) : '-';
       let availableApps = [];
+      const otherProviders = [];
       let detailsJson = null;
       try {
         const [wpRes, dRes] = await Promise.all([
@@ -195,6 +170,9 @@ module.exports = async (req, res) => {
           ].forEach(p => {
             const mapped = PROVIDER_MAP[p.provider_id];
             if (mapped) availableApps.push(mapped);
+            else if (p.provider_name && !otherProviders.some(x => x.name === p.provider_name)) {
+              otherProviders.push({ name: p.provider_name, logo: p.logo_path ? `https://image.tmdb.org/t/p/w92${p.logo_path}` : '' });
+            }
           });
         }
       } catch (e) {
@@ -213,7 +191,8 @@ module.exports = async (req, res) => {
         genres: Array.isArray(detailsJson?.genres) ? detailsJson.genres.map(g => g.name).filter(Boolean) : [],
         poster: item.poster_path ? `https://image.tmdb.org/t/p/w342${item.poster_path}` : '',
         backdrop: item.backdrop_path ? `https://image.tmdb.org/t/p/w780${item.backdrop_path}` : '',
-        availableApps: dedupeApps(availableApps)
+        availableApps: dedupeApps(availableApps),
+        otherProviders: otherProviders.slice(0, 6)
       };
     }));
 
