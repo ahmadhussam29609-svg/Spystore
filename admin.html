@@ -6,9 +6,9 @@
   <meta name="robots" content="noindex, nofollow">
   <title>Admin — SPYSTORE</title>
   <link rel="icon" type="image/png" href="/assets/img/favicon.png">
-  <script src="/assets/js/theme.js?v=20261221c"></script>
+  <script src="/assets/js/theme.js?v=20261221d"></script>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap">
-  <link rel="stylesheet" href="/assets/css/style.css?v=20261221c">
+  <link rel="stylesheet" href="/assets/css/style.css?v=20261221d">
   <style>
     body { background: var(--bg-alt); }
     .admin-wrap { padding: 32px 0 64px; }
@@ -68,6 +68,8 @@
     .desc-grid label { font-size: .78rem; font-weight: 700; color: var(--muted); }
     textarea { width: 100%; font: inherit; border: 1px solid var(--border); border-radius: 8px; padding: 8px; }
     .filters { display: flex; gap: 8px; flex-wrap: wrap; }
+    .ai-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 8px; }
+    .ai-row .hint { margin: 0; }
     /* Tab admin mesti kelihatan di telefon juga */
     #adminNav { display: flex; gap: 4px; }
     #adminNav[hidden] { display: none; }
@@ -77,6 +79,7 @@
       .site-header .header-inner { gap: 8px; }
       #adminNav a { padding: 8px 10px; font-size: .9rem; }
       .site-header .brand img { height: 22px; width: auto; }
+      .desc-grid { grid-template-columns: 1fr; }
     }
   </style>
 </head>
@@ -128,6 +131,6 @@
   </main>
 
   <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
-  <script src="/assets/js/admin.js?v=20261221c" defer></script>
+  <script src="/assets/js/admin.js?v=20261221d" defer></script>
 </body>
 </html>

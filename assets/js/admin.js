@@ -144,7 +144,8 @@
             <option value="package" ${dur ? '' : 'selected'}>One-off package (e.g. Robux)</option></select></div>
         </div>
         ${p._new ? `<div class="grid3"><div><label>Product ID</label><input data-p="${pi}" data-f="id" value="${esc(p.id)}" maxlength="40"><p class="hint">Permanent. Letters, numbers and dashes.</p></div></div>` : `<p class="hint">Product ID: <code>${esc(p.id)}</code></p>`}
-        <div class="desc-grid"><div><label>Description (English)</label><textarea rows="2" maxlength="300" data-p="${pi}" data-f="desc">${esc(p.desc)}</textarea></div><div><label>Description (Malay)</label><textarea rows="2" maxlength="300" data-p="${pi}" data-f="desc_ms">${esc(p.desc_ms || '')}</textarea></div></div>
+        <div class="desc-grid"><div><label>Description (English)</label><textarea rows="3" maxlength="300" data-p="${pi}" data-f="desc">${esc(p.desc)}</textarea></div><div><label>Description (Malay)</label><textarea rows="3" maxlength="300" data-p="${pi}" data-f="desc_ms">${esc(p.desc_ms || '')}</textarea></div></div>
+        <div class="ai-row"><button type="button" class="btn btn-ghost btn-sm" data-act="ai-desc" data-p="${pi}">✨ Write with AI</button><span class="hint">Writes both descriptions from the name, type and plans. Check them before you save.</span></div>
 
         <h4>${dur ? 'Plans' : 'Packages'}</h4>
         <div class="table-wrap"><table>
@@ -208,6 +209,30 @@
     markDirty();
   }
 
+  // Jana keterangan EN + BM guna AI (api/describe). Kemas kini kotak teks tanpa render semula.
+  async function aiDescribe(pi) {
+    const p = products[pi];
+    const card = document.querySelector(`.cat-prod[data-pi="${pi}"]`);
+    const btn = card && card.querySelector('[data-act="ai-desc"]');
+    if (!p || (btn && btn.disabled)) return;
+    if (!String(p.name || '').trim()) { toast('Enter the product name first.'); return; }
+    if (btn) { btn.disabled = true; btn.textContent = 'Writing…'; }
+    try {
+      const j = await api('/api/describe', { method: 'POST', body: JSON.stringify({ name: p.name, type: p.type, category: p.category, plans: p.options }) });
+      p.desc = j.desc; p.desc_ms = j.desc_ms;
+      if (card) {
+        card.querySelector('[data-f="desc"]').value = j.desc;
+        card.querySelector('[data-f="desc_ms"]').value = j.desc_ms;
+      }
+      markDirty();
+      toast('Description written. Check it, then press Save changes.');
+    } catch (e) {
+      toast(e.message);
+    } finally {
+      if (btn) { btn.disabled = false; btn.textContent = '✨ Write with AI'; }
+    }
+  }
+
   // Kecilkan logo ke 96x96 dalam pelayar (CSP tidak membenarkan blob:, jadi guna data URL).
   function resizeLogo(file) {
     return new Promise((resolve, reject) => {
@@ -241,6 +266,7 @@
     const pi = Number(b.dataset.p);
     const p = products[pi];
     const act = b.dataset.act;
+    if (act === 'ai-desc') return aiDescribe(pi);
     if (act === 'up' || act === 'down') {
       const j = act === 'up' ? pi - 1 : pi + 1;
       if (j < 0 || j >= products.length) return;
@@ -330,7 +356,16 @@
   $('#resetCatalog').addEventListener('click', resetCatalog);
   $('#addProduct').addEventListener('click', addProduct);
   $('#catalogEditor').addEventListener('input', onCatalogInput);
-  $('#catalogEditor').addEventListener('change', e => { if (e.target.dataset.act === 'logo') onLogoChange(e); else onCatalogInput(e); });
+  $('#catalogEditor').addEventListener('change', e => {
+    if (e.target.dataset.act === 'logo') return onLogoChange(e);
+    onCatalogInput(e);
+    // Produk baharu: tulis keterangan automatik selepas nama diisi, jika kedua-dua keterangan masih kosong.
+    const el = e.target;
+    if (el.dataset.f === 'name' && el.dataset.p !== undefined) {
+      const p = products[Number(el.dataset.p)];
+      if (p && p._new && el.value.trim() && !String(p.desc || '').trim() && !String(p.desc_ms || '').trim()) aiDescribe(Number(el.dataset.p));
+    }
+  });
   $('#catalogEditor').addEventListener('click', onCatalogClick);
   $('#catalogEditor').addEventListener('toggle', e => { const d = e.target.closest('details[data-pi]'); if (d) products[Number(d.dataset.pi)]._open = d.open; }, true);
   window.addEventListener('beforeunload', e => { if (dirty) { e.preventDefault(); e.returnValue = ''; } });

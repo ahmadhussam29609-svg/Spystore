@@ -184,7 +184,7 @@
         </div>
         <p class="product-desc">${esc(descOf(p))}</p>
         <div class="product-foot">
-          <span class="price"><small>${esc(t('price.from'))} </small>${priceHtml(minPrice(p), minRegular(p))}${hasDurations(p) ? `<small> ${esc(t('price.perMonth'))}</small>` : ''}</span>
+          <span class="price">${(p.options || []).length > 1 || hasDurations(p) ? `<small>${esc(t('price.from'))} </small>` : ''}${priceHtml(minPrice(p), minRegular(p))}${hasDurations(p) ? `<small> ${esc(t('price.perMonth'))}</small>` : ''}</span>
           <span class="stock${ok ? '' : ' out'}">${esc(t(ok ? 'stock.in' : 'stock.out'))}</span>
         </div>
       </button>`;
