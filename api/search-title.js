@@ -107,7 +107,7 @@ function isBlockedNonExistentOrFake(title, yearStr, overviewStr) {
   const ov = String(overviewStr || '').toLowerCase().trim();
   if (!t) return true;
 
-  const isAllowedUpcoming = /avengers:\s*doomsday/i.test(t) || /spider-?man:\s*brand\s*new\s*day/i.test(t);
+  const isAllowedUpcoming = /avengers:\s*doomsday/i.test(t);
   if (isAllowedUpcoming) return false;
 
   const yCheck = parseInt(String(yearStr || ''), 10);
@@ -273,7 +273,7 @@ module.exports = async (req, res) => {
       let detailsJson = null;
 
       if (isBND) {
-        availableApps = [APP_META.netflix];
+        availableApps = [];
       } else if (isInsidiousOut) {
         availableApps = [];
       } else {

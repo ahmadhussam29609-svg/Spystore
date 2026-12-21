@@ -21,6 +21,13 @@ const PROVIDER_MAP = {
   10: 'primevideo'
 };
 
+const PROVIDER_IDS_BY_APP = {
+  netflix: '8|1796',
+  disney: '337|122|390',
+  hbomax: '1899|384|118',
+  primevideo: '119|9|10'
+};
+
 function getTodayKeyMY() {
   try {
     return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kuala_Lumpur' }).format(new Date());
@@ -29,12 +36,13 @@ function getTodayKeyMY() {
   }
 }
 
-function isFreshTitle(yearStr, titleStr = '') {
-  const t = String(titleStr || '').toLowerCase();
-  if (/the\s+odyssey|avengers:\s*doomsday/i.test(t)) return false;
-  const y = parseInt(String(yearStr || ''), 10);
-  if (isNaN(y)) return true;
-  return y >= 2025 && y <= 2026;
+function isReleasedIn2026(relDateStr, todayKey, statusStr = '') {
+  const s = String(relDateStr || '').trim();
+  if (!/^2026-\d{2}-\d{2}$/.test(s)) return false;
+  if (s < '2026-01-01' || s > todayKey) return false;
+  const st = String(statusStr || '').toLowerCase();
+  if (st && (st.includes('planned') || st.includes('production') || st.includes('rumored'))) return false;
+  return true;
 }
 
 async function fetchJsonSafe(url) {
@@ -45,6 +53,39 @@ async function fetchJsonSafe(url) {
   } catch (e) {
     return null;
   }
+}
+
+function mapTmdbRawItem(item, mType, appId, dayKey, extraFlags = {}) {
+  const title = item.title || item.name || 'Untitled';
+  const rel = item.release_date || item.first_air_date || '';
+  const year = rel ? rel.slice(0, 4) : '2026';
+  const origLang = String(item.original_language || '').toLowerCase();
+  const isKdrama = mType === 'tv' && origLang === 'ko';
+  const rating = typeof item.vote_average === 'number' && item.vote_average > 0 ? item.vote_average.toFixed(1) : '7.8';
+  const popScore = Math.round(item.popularity || 50);
+
+  return {
+    id: item.id,
+    title,
+    year,
+    releaseDate: rel,
+    mediaType: mType === 'tv' ? 'SERIES' : 'MOVIE',
+    platformId: appId,
+    platformLabel: APP_META[appId]?.label || 'Netflix',
+    platforms: [{ id: appId, label: APP_META[appId]?.label || 'Netflix' }],
+    price: APP_META[appId]?.price || 18,
+    rating,
+    popularity: popScore,
+    dailySearchScore: popScore,
+    day: dayKey,
+    isNew: true,
+    isKdrama,
+    isRewatched: Boolean(extraFlags.isRewatched || popScore >= 80),
+    isOnlyOn: Boolean(extraFlags.isOnlyOn),
+    overview: (item.overview || `${title} (${year}) — streaming on ${APP_META[appId]?.label || 'Platform'}.`).trim(),
+    poster: item.poster_path ? `https://image.tmdb.org/t/p/w342${item.poster_path}` : '',
+    backdrop: item.backdrop_path ? `https://image.tmdb.org/t/p/w780${item.backdrop_path}` : ''
+  };
 }
 
 module.exports = async (req, res) => {
@@ -58,146 +99,131 @@ module.exports = async (req, res) => {
   }
 
   try {
-    const [trAll1, trAll2, trMov, trTv, discMov25, discMov26, discTv25, discTv26] = await Promise.all([
-      fetchJsonSafe(`https://api.themoviedb.org/3/trending/all/day?api_key=${encodeURIComponent(TMDB_KEY)}&language=en-US&page=1`),
-      fetchJsonSafe(`https://api.themoviedb.org/3/trending/all/day?api_key=${encodeURIComponent(TMDB_KEY)}&language=en-US&page=2`),
-      fetchJsonSafe(`https://api.themoviedb.org/3/trending/movie/day?api_key=${encodeURIComponent(TMDB_KEY)}&language=en-US&page=1`),
-      fetchJsonSafe(`https://api.themoviedb.org/3/trending/tv/day?api_key=${encodeURIComponent(TMDB_KEY)}&language=en-US&page=1`),
-      fetchJsonSafe(`https://api.themoviedb.org/3/discover/movie?api_key=${encodeURIComponent(TMDB_KEY)}&sort_by=popularity.desc&primary_release_date.gte=2025-01-01&primary_release_date.lte=2026-11-28&page=1`),
-      fetchJsonSafe(`https://api.themoviedb.org/3/discover/movie?api_key=${encodeURIComponent(TMDB_KEY)}&sort_by=popularity.desc&primary_release_date.gte=2026-01-01&primary_release_date.lte=2026-11-28&page=1`),
-      fetchJsonSafe(`https://api.themoviedb.org/3/discover/tv?api_key=${encodeURIComponent(TMDB_KEY)}&sort_by=popularity.desc&first_air_date.gte=2025-01-01&first_air_date.lte=2026-11-28&page=1`),
-      fetchJsonSafe(`https://api.themoviedb.org/3/discover/tv?api_key=${encodeURIComponent(TMDB_KEY)}&sort_by=popularity.desc&first_air_date.gte=2026-01-01&first_air_date.lte=2026-11-28&page=1`)
-    ]);
+    const appKeys = Object.keys(APP_META);
+    const byApp = {};
+    const allValidated = [];
 
-    const rawPool = [
-      ...(Array.isArray(trAll1?.results) ? trAll1.results.map((x, i) => ({ ...x, _searchBoost: 120 - i })) : []),
-      ...(Array.isArray(trAll2?.results) ? trAll2.results.map((x, i) => ({ ...x, _searchBoost: 80 - i })) : []),
-      ...(Array.isArray(trMov?.results) ? trMov.results.map((x, i) => ({ ...x, media_type: 'movie', _searchBoost: 110 - i })) : []),
-      ...(Array.isArray(trTv?.results) ? trTv.results.map((x, i) => ({ ...x, media_type: 'tv', _searchBoost: 110 - i })) : []),
-      ...(Array.isArray(discMov26?.results) ? discMov26.results.map((x, i) => ({ ...x, media_type: 'movie', _searchBoost: 95 - i })) : []),
-      ...(Array.isArray(discMov25?.results) ? discMov25.results.map((x, i) => ({ ...x, media_type: 'movie', _searchBoost: 85 - i })) : []),
-      ...(Array.isArray(discTv26?.results) ? discTv26.results.map((x, i) => ({ ...x, media_type: 'tv', _searchBoost: 95 - i })) : []),
-      ...(Array.isArray(discTv25?.results) ? discTv25.results.map((x, i) => ({ ...x, media_type: 'tv', _searchBoost: 85 - i })) : [])
-    ].filter(r => r && (r.media_type === 'movie' || r.media_type === 'tv') && (r.title || r.name));
+    await Promise.all(appKeys.map(async (appId) => {
+      const provStr = encodeURIComponent(PROVIDER_IDS_BY_APP[appId]);
+      const baseMov = `https://api.themoviedb.org/3/discover/movie?api_key=${encodeURIComponent(TMDB_KEY)}&watch_region=MY&with_watch_providers=${provStr}&with_watch_monetization_types=flatrate|free&primary_release_date.gte=2026-01-01&primary_release_date.lte=${dayKey}&language=en-US`;
+      const baseTv = `https://api.themoviedb.org/3/discover/tv?api_key=${encodeURIComponent(TMDB_KEY)}&watch_region=MY&with_watch_providers=${provStr}&with_watch_monetization_types=flatrate|free&first_air_date.gte=2026-01-01&first_air_date.lte=${dayKey}&language=en-US`;
 
-    const seen = new Set();
-    const freshSorted = rawPool
-      .filter(r => {
-        const k = `${r.media_type}-${r.id}`;
-        if (seen.has(k)) return false;
-        seen.add(k);
-        const title = r.title || r.name || '';
-        const rel = r.release_date || r.first_air_date || '';
-        const yr = rel ? rel.slice(0, 4) : '2026';
-        return isFreshTitle(yr, title);
-      })
-      .sort((a, b) => {
-        const scoreA = (a._searchBoost || 0) * 10 + (a.popularity || 0);
-        const scoreB = (b._searchBoost || 0) * 10 + (b.popularity || 0);
-        return scoreB - scoreA;
-      })
-      .slice(0, 36);
+      const [movPop, movNew, tvPop, tvNew, kdPop] = await Promise.all([
+        fetchJsonSafe(`${baseMov}&sort_by=popularity.desc&vote_count.gte=5&page=1`),
+        fetchJsonSafe(`${baseMov}&sort_by=primary_release_date.desc&vote_count.gte=5&page=1`),
+        fetchJsonSafe(`${baseTv}&sort_by=popularity.desc&vote_count.gte=5&page=1`),
+        fetchJsonSafe(`${baseTv}&sort_by=first_air_date.desc&vote_count.gte=3&page=1`),
+        fetchJsonSafe(`${baseTv}&with_original_language=ko&sort_by=popularity.desc&vote_count.gte=5&page=1`)
+      ]);
 
-    const enriched = await Promise.all(freshSorted.map(async (item, idx) => {
-      const mType = item.media_type === 'tv' ? 'tv' : 'movie';
-      const title = item.title || item.name || 'Untitled';
-      const rel = item.release_date || item.first_air_date || '';
-      const year = rel ? rel.slice(0, 4) : '2026';
-      const origLang = String(item.original_language || '').toLowerCase();
-      const isKdrama = origLang === 'ko';
-      const isNew = year === '2026' || year === '2025';
-      const rating = typeof item.vote_average === 'number' && item.vote_average > 0 ? item.vote_average.toFixed(1) : '8.0';
-      const dailySearchScore = Math.round((item._searchBoost || 50) * 10 + (item.popularity || 50));
+      const filterValid = (arr, mType, flags = {}) => {
+        const out = [];
+        const seen = new Set();
+        for (const raw of (Array.isArray(arr) ? arr : [])) {
+          if (!raw || !raw.id || seen.has(raw.id)) continue;
+          if (!raw.poster_path) continue; // Ensure real poster image exists!
+          const rel = raw.release_date || raw.first_air_date || '';
+          if (!isReleasedIn2026(rel, dayKey)) continue;
+          seen.add(raw.id);
+          out.push(mapTmdbRawItem(raw, mType, appId, dayKey, flags));
+        }
+        return out;
+      };
 
-      let detectedApp = '';
-      const platforms = [];
-      try {
-        const wp = await fetchJsonSafe(`https://api.themoviedb.org/3/${mType}/${item.id}/watch/providers?api_key=${encodeURIComponent(TMDB_KEY)}`);
+      const movies = filterValid(movPop?.results, 'movie');
+      const newMovies = filterValid(movNew?.results, 'movie');
+      const series = filterValid(tvPop?.results, 'tv');
+      const newSeries = filterValid(tvNew?.results, 'tv');
+      const kdrama = filterValid(kdPop?.results, 'tv').filter(x => x.isKdrama);
+
+      const combinedMap = new Map();
+      [...series, ...movies, ...kdrama, ...newSeries, ...newMovies].forEach(it => {
+        if (!combinedMap.has(`${it.mediaType}-${it.id}`)) {
+          combinedMap.set(`${it.mediaType}-${it.id}`, it);
+        }
+      });
+      const allAppItems = Array.from(combinedMap.values());
+
+      // Check true exclusivity ("Only On Platform") via watch providers
+      const onlyOnCandidates = allAppItems.slice(0, 14);
+      const onlyOnVerified = [];
+      await Promise.all(onlyOnCandidates.map(async (it) => {
+        const mType = it.mediaType === 'SERIES' ? 'tv' : 'movie';
+        const wp = await fetchJsonSafe(`https://api.themoviedb.org/3/${mType}/${it.id}/watch/providers?api_key=${encodeURIComponent(TMDB_KEY)}`);
         const myObj = wp?.results?.MY || {};
         const flat = [...(Array.isArray(myObj.flatrate) ? myObj.flatrate : []), ...(Array.isArray(myObj.free) ? myObj.free : [])];
-        const added = new Set();
+        const mappedApps = new Set();
         for (const p of flat) {
-          const appId = PROVIDER_MAP[p.provider_id];
-          if (appId && !added.has(appId)) {
-            added.add(appId);
-            platforms.push({ id: appId, label: APP_META[appId].label });
-            if (!detectedApp) detectedApp = appId;
-          }
+          const a = PROVIDER_MAP[p.provider_id];
+          if (a) mappedApps.add(a);
         }
-      } catch (e) {}
+        if (mappedApps.size === 1 && mappedApps.has(appId)) {
+          onlyOnVerified.push({ ...it, isOnlyOn: true });
+        }
+      }));
 
-      if (!detectedApp) {
-        const fallbackApps = ['netflix', 'disney', 'hbomax', 'primevideo'];
-        detectedApp = fallbackApps[idx % fallbackApps.length];
-        platforms.push({ id: detectedApp, label: APP_META[detectedApp].label });
-      }
+      const popcorn = movies.slice().sort((a, b) => (Number(b.rating) * 10 + b.popularity) - (Number(a.rating) * 10 + a.popularity)).slice(0, 10);
+      const rewatched = series.slice().sort((a, b) => (Number(b.rating) * 10 + b.popularity) - (Number(a.rating) * 10 + a.popularity)).slice(0, 10);
 
-      return {
-        rank: idx + 1,
-        id: item.id,
-        title,
-        year,
-        mediaType: mType === 'tv' ? 'SERIES' : 'MOVIE',
-        platformId: detectedApp,
-        platformLabel: APP_META[detectedApp]?.label || 'Netflix',
-        platforms,
-        price: APP_META[detectedApp]?.price || 18,
-        rating,
-        popularity: dailySearchScore,
-        dailySearchScore,
-        day: dayKey,
-        isNew,
-        isKdrama,
-        isRewatched: dailySearchScore >= 400,
-        isOnlyOn: platforms.length === 1,
-        overview: (item.overview || `${title} (${year}) — top daily search pick for ${dayKey}.`).trim(),
-        poster: item.poster_path ? `https://image.tmdb.org/t/p/w342${item.poster_path}` : '',
-        backdrop: item.backdrop_path ? `https://image.tmdb.org/t/p/w780${item.backdrop_path}` : ''
+      const newReleases = [];
+      const seenNew = new Set();
+      [...newSeries, ...newMovies, ...series, ...movies].forEach(it => {
+        const k = `${it.mediaType}-${it.id}`;
+        if (!seenNew.has(k) && newReleases.length < 10) {
+          seenNew.add(k);
+          newReleases.push(it);
+        }
+      });
+
+      byApp[appId] = {
+        label: APP_META[appId].label,
+        price: APP_META[appId].price,
+        all: allAppItems.slice(0, 20),
+        movies: movies.slice(0, 10),
+        series: series.slice(0, 10),
+        newMovies: newMovies.slice(0, 10),
+        newSeries: newSeries.slice(0, 10),
+        newReleases,
+        popcorn,
+        kdrama: kdrama.slice(0, 10),
+        rewatched,
+        onlyOn: onlyOnVerified.slice(0, 10)
       };
+
+      allValidated.push(...allAppItems);
     }));
 
-    const byApp = {};
-    Object.keys(APP_META).forEach(appKey => {
-      const appList = enriched.filter(x => x.platformId === appKey);
-      const baseList = appList.length >= 6 ? appList : enriched.map((x, i) => ({
-        ...x,
-        platformId: appKey,
-        platformLabel: APP_META[appKey].label,
-        platforms: [{ id: appKey, label: APP_META[appKey].label }],
-        price: APP_META[appKey].price,
-        rank: i + 1
-      }));
-      const movies = baseList.filter(x => x.mediaType === 'MOVIE');
-      const series = baseList.filter(x => x.mediaType === 'SERIES');
-      byApp[appKey] = {
-        label: APP_META[appKey].label,
-        price: APP_META[appKey].price,
-        all: baseList,
-        movies: movies.length ? movies : baseList,
-        series: series.length ? series : baseList,
-        newMovies: movies.filter(x => x.isNew),
-        newSeries: series.filter(x => x.isNew),
-        newReleases: baseList.filter(x => x.isNew).slice(0, 10),
-        popcorn: (movies.length ? movies : baseList).slice().sort((a, b) => (b.dailySearchScore || 0) - (a.dailySearchScore || 0)),
-        kdrama: baseList.filter(x => x.isKdrama),
-        rewatched: baseList.filter(x => x.isRewatched),
-        onlyOn: baseList.filter(x => x.isOnlyOn)
-      };
-    });
-
-    const categories = {
-      tv_my: enriched.filter(x => x.mediaType === 'SERIES').slice(0, 10),
-      movie_my: enriched.filter(x => x.mediaType === 'MOVIE').slice(0, 10),
-      new_in: enriched.filter(x => x.isNew).slice(0, 10),
-      popcorn: enriched.filter(x => x.mediaType === 'MOVIE').slice(0, 10),
-      kdrama: enriched.filter(x => x.isKdrama).slice(0, 10),
-      rewatched: enriched.filter(x => x.isRewatched).slice(0, 10),
-      only_on: enriched.filter(x => x.isOnlyOn).slice(0, 10)
+    const dedupeSorted = (list) => {
+      const seen = new Set();
+      return list
+        .filter(it => {
+          const k = `${it.mediaType}-${it.id}`;
+          if (seen.has(k)) return false;
+          seen.add(k);
+          return true;
+        })
+        .sort((a, b) => b.popularity - a.popularity);
     };
+
+    const sortedAll = dedupeSorted(allValidated);
+    const categories = {
+      tv_my: sortedAll.filter(x => x.mediaType === 'SERIES').slice(0, 10),
+      movie_my: sortedAll.filter(x => x.mediaType === 'MOVIE').slice(0, 10),
+      new_in: sortedAll.slice(0, 10),
+      popcorn: sortedAll.filter(x => x.mediaType === 'MOVIE').sort((a, b) => Number(b.rating) - Number(a.rating)).slice(0, 10),
+      kdrama: sortedAll.filter(x => x.isKdrama).slice(0, 10),
+      rewatched: sortedAll.filter(x => x.mediaType === 'SERIES').sort((a, b) => Number(b.rating) - Number(a.rating)).slice(0, 10),
+      only_on: sortedAll.filter(x => x.isOnlyOn).slice(0, 10)
+    };
+
+    const heroItems = sortedAll
+      .filter(x => x.backdrop || x.poster)
+      .slice(0, 6)
+      .map((it, i) => ({ ...it, rank: i + 1 }));
 
     return res.status(200).json({
       day: dayKey,
-      items: enriched.slice(0, 6),
+      items: heroItems,
       byApp,
       categories
     });
