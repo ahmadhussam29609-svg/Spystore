@@ -31,6 +31,13 @@ const WATCH = {
   'movie-500': { results: { MY: { flatrate: [{ provider_id: 119, provider_name: 'Amazon Prime Video' }] } } },
   'tv-700': { results: { MY: { flatrate: [{ provider_id: 8, provider_name: 'Netflix' }] } } }
 };
+const TRANSLATIONS = {
+  'tv-700': { translations: [
+    { iso_639_1: 'ms', iso_3166_1: 'SG', data: { overview: 'Sinopsis ms-SG' } },
+    { iso_639_1: 'ms', iso_3166_1: 'MY', data: { overview: 'Sinopsis BM rancangan Netflix.' } }
+  ] },
+  'movie-500': { translations: [{ iso_639_1: 'ms', iso_3166_1: 'MY', data: { overview: '   ' } }] }
+};
 const APP_BY_PROVIDERS = { '8|175|1796': 'netflix', '337': 'disney', '1899': 'hbomax', '9|119|2100': 'primevideo' };
 
 let calls;
@@ -39,11 +46,13 @@ function installFetch() {
   global.fetch = async (url) => {
     const u = new URL(url);
     const json = b => ({ ok: true, status: 200, json: async () => b });
-    const m = u.pathname.match(/^\/3\/(movie|tv)\/(\d+)\/watch\/providers$/);
+    // Satu panggilan butiran per tajuk: /{type}/{id}?append_to_response=watch/providers,translations
+    const m = u.pathname.match(/^\/3\/(movie|tv)\/(\d+)$/);
     if (m) {
+      assert.equal(u.searchParams.get('append_to_response'), 'watch/providers,translations');
       const k = `${m[1]}-${m[2]}`;
       calls.watch[k] = (calls.watch[k] || 0) + 1;
-      return json(WATCH[k] || { results: {} });
+      return json({ id: Number(m[2]), overview: 'English overview', 'watch/providers': WATCH[k] || { results: {} }, translations: TRANSLATIONS[k] || { translations: [] } });
     }
     const d = u.pathname.match(/^\/3\/discover\/(movie|tv)$/);
     if (d) {
@@ -120,8 +129,30 @@ test('platform paparan "All" deterministik walaupun susunan siap discover berbez
 test('calon yang watch/providers gagal tidak dipaparkan', async () => {
   installFetch();
   const base = global.fetch;
-  global.fetch = async url => (/\/movie\/500\/watch/.test(url) ? { ok: false, status: 500, json: async () => ({}) } : base(url));
+  global.fetch = async url => (/\/3\/movie\/500\?/.test(url) ? { ok: false, status: 500, json: async () => ({}) } : base(url));
   const { byApp, categories } = await buildTrending({ dayKey: TODAY, startKey: START });
   assert.ok(!keysOf(byApp.primevideo.all).includes(500));
   assert.ok(!keysOf(categories.new_in).includes(500));
+});
+
+test('bilangan panggilan TMDB sama seperti sebelum translations ditambah (24 = 21 discover + 3 butiran)', async () => {
+  installFetch();
+  let total = 0;
+  const base = global.fetch;
+  global.fetch = async url => { total++; return base(url); };
+  await buildTrending({ dayKey: TODAY, startKey: START });
+  assert.equal(total, 24);
+  assert.equal(calls.discover, 21);
+  assert.equal(Object.values(calls.watch).reduce((a, b) => a + b, 0), 3);
+});
+
+test('trending: overview kekal English, overview_ms dari translations (ms-MY diutamakan, kosong = null), genreIds', async () => {
+  installFetch();
+  const { byApp } = await buildTrending({ dayKey: TODAY, startKey: START });
+  const show = byApp.netflix.all.find(x => x.id === 700);
+  assert.equal(show.overview_ms, 'Sinopsis BM rancangan Netflix.');
+  assert.ok(show.overview.length > 0);
+  const prime = byApp.primevideo.all.find(x => x.id === 500);
+  assert.equal(prime.overview_ms, null);
+  assert.ok(Array.isArray(prime.genreIds));
 });
