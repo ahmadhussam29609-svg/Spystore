@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Bandingkan availableApps tajuk trending teratas dengan /api/search-title untuk tajuk yang sama.
-// Guna: node scripts/compare-trending-search.js https://spystore.vercel.app [bilangan=10]
+// Guna: node scripts/compare-trending-search.js https://sw2w.vercel.app [bilangan=10]
 // Had kadar carian ialah 30 / 10 minit setiap IP, jadi skrip ini membuat paling banyak 10 carian
 // dengan jeda antara setiap satu.
 const sig = apps => (apps || []).map(a => `${a.id}${a.estimated ? '~' : ''}`).join(',') || '(tiada)';
@@ -34,7 +34,7 @@ async function main() {
   const base = String(process.argv[2] || '').replace(/\/$/, '');
   const n = Math.min(10, Number(process.argv[3]) || 10);
   if (!/^https?:\/\//.test(base)) {
-    console.error('Guna: node scripts/compare-trending-search.js https://spystore.vercel.app [bilangan]');
+    console.error('Guna: node scripts/compare-trending-search.js https://sw2w.vercel.app [bilangan]');
     process.exit(2);
   }
   const trending = await (await fetch(`${base}/api/trending`)).json();

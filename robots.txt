@@ -2,4 +2,4 @@ User-agent: *
 Allow: /
 Disallow: /admin
 
-Sitemap: https://spystore.vercel.app/sitemap.xml
+Sitemap: https://sw2w.vercel.app/sitemap.xml

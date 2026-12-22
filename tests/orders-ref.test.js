@@ -18,6 +18,6 @@ test('notifikasi Telegram guna nama SW2W dan URL laman tunggal', () => {
     name: 'Ali', phone: '60123456789', details: {}
   });
   assert.match(txt, /SW2W · New order/);
-  assert.match(txt, /https:\/\/spystore\.vercel\.app\/admin/);
-  assert.doesNotMatch(txt, /SPYSTORE|Spy Store/); // domain spystore.vercel.app dikekalkan
+  assert.match(txt, /https:\/\/sw2w\.vercel\.app\/admin/);
+  assert.doesNotMatch(txt, /SPYSTORE|Spy Store/);
 });
