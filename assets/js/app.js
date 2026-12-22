@@ -119,6 +119,11 @@
 
   /* ---------- Katalog ---------- */
   const productById = id => state.products.find(p => p.id === id);
+  // Produk untuk platform tontonan: ID sama dahulu (netflix, disney, ...), kemudian nama pendek produk
+  // yang sama dengan nama platform (cth. produk 'viu-premium-lite' dengan nama pendek "Viu").
+  const squash = s => String(s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+  const productForApp = app => productById(app.id) || state.products.find(p =>
+    p.category === 'streaming' && p.active !== false && (squash(p.short) === squash(app.label) || squash(p.short) === squash(app.id)));
   const hasDurations = p => Array.isArray(p.durations) && p.durations.length > 0;
   const inStock = p => p.active !== false && p.options.some(o => o.stock > 0);
   const descOf = p => (state.lang === 'ms' && p.desc_ms) ? p.desc_ms : p.desc;
@@ -439,7 +444,7 @@
 
   /* ---------- Carian ---------- */
   function appChip(app) {
-    const p = productById(app.id);
+    const p = productForApp(app);
     const logo = p ? p.logo : (app.logo || '');
     const likely = app.estimated ? `<span class="provider-sub" title="${esc(t('watch.likelyHint'))}">${esc(t('watch.likely'))}</span>` : '';
     return `<span class="provider">

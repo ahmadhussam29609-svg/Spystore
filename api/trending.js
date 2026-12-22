@@ -106,7 +106,7 @@ function view(c, displayApp) {
   return {
     ...pub,
     platformId: app.id,
-    platformLabel: APPS[app.id].label,
+    platformLabel: (APPS[app.id] || app).label,
     estimated: Boolean(app.estimated),
     isOnlyOn: c.availableApps.length === 1,
     availableApps: c.availableApps,
