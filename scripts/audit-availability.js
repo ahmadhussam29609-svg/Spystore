@@ -214,12 +214,12 @@ async function matchViu(cache, tmdb, title) {
 // ---------- pengelasan ----------
 function websiteView(det) {
   const { apps, others } = providersFor(det ? det.wp : null);
-  return { apps, others, label: [...apps.map(a => a.id + (a.estimated ? '~' : '')), ...others.map(o => o.name)].join('; ') };
+  return { apps, others, label: [...apps.map(a => (a.label || a.id) + (a.estimated ? '~' : '')), ...others.map(o => o.name)].join('; ') };
 }
 function shownOn(svc, view) {
   const s = SERVICES[svc];
   if (s.app && view.apps.some(a => a.id === s.app)) return true;
-  return Boolean(s.other) && view.others.some(o => s.other.test(o.name));
+  return Boolean(s.other) && [...view.apps.map(a => a.label), ...view.others.map(o => o.name)].some(n => s.other.test(n || ''));
 }
 function classify(svc, view) {
   if (shownOn(svc, view)) return 'OK';
