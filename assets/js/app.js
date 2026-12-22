@@ -101,6 +101,7 @@
     renderTrending();
     renderSuggestions();
     if (state.results) renderResults();
+    if ($('#titleModal').open) renderTitle();
     if ($('#cartDrawer').open) { if (state.checkoutDone) renderDone(); else renderCart(); }
     if ($('#productModal').open && state.openProduct) state.openProduct();
   }
@@ -480,11 +481,22 @@
     return html;
   }
 
+  // Sinopsis & genre ikut bahasa: kedua-dua bahasa sudah ada dalam data API (tiada fetch semasa togol).
+  const overviewFor = it => (state.lang === 'ms' && it.overview_ms) || it.overview || '';
+  function genresFor(it, max = 3) {
+    const ids = Array.isArray(it.genreIds) ? it.genreIds : [];
+    const names = ids.length
+      ? ids.map((id, i) => { const k = `genre.${id}`, v = t(k); return v !== k ? v : (it.genres || [])[i]; })
+      : (it.genres || []);
+    return names.filter(Boolean).slice(0, max);
+  }
+
   function metaLine(it) {
     const parts = [
       it.year && it.year !== '-' ? it.year : '',
       t(it.mediaType === 'SERIES' ? 'type.series' : 'type.movie'),
       it.seasons ? t('title.seasons', { n: it.seasons }) : '',
+      it.mediaType !== 'SERIES' && it.runtime ? t('title.minutes', { n: it.runtime }) : '',
       it.rating && it.rating !== 'N/A' ? `★ ${it.rating}` : ''
     ].filter(Boolean).map(x => `<span>${esc(x)}</span>`).join('');
     return parts + (it.upcoming ? `<span class="badge-soon">${esc(t('watch.upcoming'))}</span>` : '');
@@ -520,7 +532,8 @@
         ${it.poster ? `<img class="poster" src="${esc(it.poster)}" alt="${esc(it.title)}" loading="lazy" data-result="${i}">` : `<div class="poster" data-result="${i}"></div>`}
         <div>
           <h3 class="result-title" data-result="${i}">${esc(it.title)}</h3>
-          <div class="meta">${metaLine(it)}</div>
+          <div class="meta">${metaLine(it)}${genresFor(it).map(g => `<span class="genre">${esc(g)}</span>`).join('')}</div>
+          ${overviewFor(it) ? `<p class="result-overview">${esc(overviewFor(it))}</p>` : ''}
           ${providersBlock(it)}
         </div>
       </article>`).join('');
@@ -529,17 +542,24 @@
   /* ---------- Butiran tajuk ---------- */
   function openTitle(it) {
     if (!it) return;
+    state.titleItem = it;
+    renderTitle();
+    openDialog('titleModal');
+  }
+
+  function renderTitle() {
+    const it = state.titleItem;
+    if (!it) return;
     const bg = it.backdrop || it.poster;
     $('#titleModalBody').innerHTML = `
       <button type="button" class="icon-btn modal-close" data-close aria-label="${esc(t('close'))}">✕</button>
       <div class="title-hero" style="${bg ? `background-image:url('${esc(bg)}')` : ''}"></div>
       <div class="title-head">
         ${it.poster ? `<img src="${esc(it.poster)}" alt="" width="84">` : ''}
-        <div><h2 id="titleModalName" class="modal-title">${esc(it.title)}</h2><div class="meta" style="margin:4px 0 0">${metaLine(it)}${(it.genres || []).map(g => `<span>${esc(g)}</span>`).join('')}</div></div>
+        <div><h2 id="titleModalName" class="modal-title">${esc(it.title)}</h2><div class="meta" style="margin:4px 0 0">${metaLine(it)}${genresFor(it).map(g => `<span class="genre">${esc(g)}</span>`).join('')}</div></div>
       </div>
-      <p class="overview">${esc(it.overview || t('title.noOverview'))}</p>
+      <p class="overview">${esc(overviewFor(it) || t('title.noOverview'))}</p>
       ${providersBlock(it)}`;
-    openDialog('titleModal');
   }
 
   /* ---------- Trending ---------- */
@@ -601,7 +621,7 @@
           ${p ? `<img class="badge-app" src="${esc(p.logo || '/assets/img/favicon-48.png')}" alt="${esc(p.short)}">` : ''}
         </div>
         <div class="t">${esc(it.title)}</div>
-        <div class="s">${esc([it.year, t(it.mediaType === 'SERIES' ? 'type.series' : 'type.movie')].filter(Boolean).join(' · '))}</div>
+        <div class="s">${esc([it.year, t(it.mediaType === 'SERIES' ? 'type.series' : 'type.movie'), genresFor(it, 1)[0]].filter(Boolean).join(' · '))}</div>
       </button>`;
     }).join('');
     row.scrollLeft = 0;

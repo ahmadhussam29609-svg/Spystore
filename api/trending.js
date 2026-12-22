@@ -11,6 +11,7 @@ const {
   APPS, APP_ORDER, PROVIDER_IDS_BY_APP, DISNEY_DISCOVER_REGIONS,
   providersFor, applyDisneyCache, mapLimit
 } = require('./_lib/providers');
+const { overviewMs, genreIdsOf } = require('./_lib/tmdb-i18n');
 
 const PER_LIST = 14;            // calon dari setiap senarai discover (lebihan untuk yang dibuang)
 const MAX_VALIDATIONS = 140;    // had panggilan watch/providers bagi setiap permintaan
@@ -92,6 +93,8 @@ function baseItem(raw, mType, dayKey) {
     isKdrama: mType === 'tv' && String(raw.original_language || '').toLowerCase() === 'ko',
     isRewatched: popScore >= 80,
     overview: String(raw.overview || `${title} (${year}).`).trim(),
+    overview_ms: null,       // diisi dari translations semasa pengesahan
+    genreIds: genreIdsOf(raw.genre_ids),
     poster: raw.poster_path ? `https://image.tmdb.org/t/p/w342${raw.poster_path}` : '',
     backdrop: raw.backdrop_path ? `https://image.tmdb.org/t/p/w780${raw.backdrop_path}` : '',
     availableApps: null,     // diisi selepas pengesahan; null = belum/tidak dapat disahkan
@@ -167,20 +170,23 @@ async function buildTrending({ dayKey, startKey, now = Date.now }) {
     }
   }
 
-  // ---- 3. Sahkan: satu panggilan watch/providers bagi setiap tajuk (Map = tiada panggilan berganda) ----
+  // ---- 3. Sahkan: SATU panggilan butiran bagi setiap tajuk, dengan watch/providers + translations
+  //         (append_to_response), jadi bilangan panggilan TMDB tidak bertambah. Map = tiada panggilan berganda.
   const wpCache = new Map();
   const watchProviders = it => {
     if (!wpCache.has(it.key)) {
       wpCache.set(it.key, now() > deadline ? Promise.resolve(null)
-        : fetchJsonSafe(tmdbUrl(`/${it._type}/${it._tmdbId}/watch/providers`), 4000));
+        : fetchJsonSafe(tmdbUrl(`/${it._type}/${it._tmdbId}`, { language: 'en-US', append_to_response: 'watch/providers,translations' }), 4000));
     }
     return wpCache.get(it.key);
   };
   const candidates = [...pool.values()];
   await mapLimit(candidates, CONCURRENCY, async it => {
-    const wp = await watchProviders(it);
-    if (!wp) return; // tidak dapat disahkan → tidak dipaparkan
-    const { apps, others } = providersFor(wp, 'MY');
+    const d = await watchProviders(it);
+    if (!d || !d['watch/providers']) return; // tidak dapat disahkan → tidak dipaparkan
+    const { apps, others } = providersFor(d['watch/providers'], 'MY');
+    it.overview_ms = overviewMs(d.translations);
+    if (!String(it.overview).trim() && d.overview) it.overview = String(d.overview).trim();
     it.availableApps = apps;
     it.otherProviders = others;
   });

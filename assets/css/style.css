@@ -113,8 +113,9 @@ button { font: inherit; color: inherit; }
 .footer-brand { flex-wrap: wrap; }
 .footer-brand .footer-lockup { width: 180px; height: auto; border-radius: 0; flex-shrink: 0; }
 /* Kedai SPYSTORE by SW2W: tema sama, maskot sebagai aksen kecil */
-.shop-title { display: flex; align-items: center; gap: 10px; }
-.shop-title .shop-mascot { width: 40px; height: 40px; border-radius: 10px; flex-shrink: 0; }
+.shop-title { display: flex; align-items: center; margin-bottom: 6px; }
+/* Lencana teks SPYSTORE (369x96, lutsinar): 44px desktop, 36px mudah alih — tidak lebih 48px */
+.shop-title .shop-wordmark { height: 44px; width: auto; max-height: 48px; display: block; }
 .provider-link { font-size: .74rem; font-weight: 600; white-space: nowrap; align-self: flex-start; padding: 2px 0; }
 .main-nav { display: flex; gap: 4px; }
 .main-nav a { color: var(--muted); font-weight: 600; font-size: .93rem; padding: 8px 12px; border-radius: 999px; }
@@ -158,6 +159,8 @@ button { font: inherit; color: inherit; }
 .result-title { font-size: 1.05rem; font-weight: 700; margin: 0 0 2px; cursor: pointer; }
 .result-title:hover { color: var(--primary); }
 .meta { color: var(--muted); font-size: .86rem; display: flex; flex-wrap: wrap; gap: 4px 10px; margin-bottom: 10px; }
+.meta .genre { border: 1px solid var(--border); border-radius: 999px; padding: 0 8px; font-size: .78rem; line-height: 1.6; }
+.result-overview { color: var(--muted); font-size: .88rem; margin: 0 0 10px; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 .watch-label { font-size: .78rem; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin-bottom: 6px; }
 .provider-list { display: flex; flex-wrap: wrap; gap: 8px; }
 .provider { display: inline-flex; flex-wrap: wrap; max-width: 100%; align-items: center; gap: 8px; border: 1px solid var(--border); border-radius: 999px; padding: 4px 6px 4px 4px; background: var(--surface); }
@@ -356,6 +359,7 @@ html, body { overflow-x: clip; }
   .provider { flex-wrap: wrap; }
   .provider .btn { flex: 1 0 100%; margin-left: 0; min-width: 0; white-space: normal; }
   .hero-logo img { width: 200px; }
+  .shop-title .shop-wordmark { height: 36px; }
 }
 
 /* Promosi */

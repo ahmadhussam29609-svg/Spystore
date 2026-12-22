@@ -3,6 +3,7 @@ const TMDB_KEY = process.env.TMDB_API_KEY || '';
 const TMDB = 'https://api.themoviedb.org/3';
 
 const { providersFor, verifyDisney, cacheDb } = require('./_lib/providers');
+const { overviewMs, genreIdsOf } = require('./_lib/tmdb-i18n');
 
 const BLOCKED = ['fan film', 'fan-made', 'fanmade', 'parody', 'making of', 'behind the scenes', 'featurette', 'deleted scenes', 'gag reel', 'bloopers'];
 // Entri "sampah" yang meniru tajuk sebenar (cth. "Sinopsis Polis Evo 3"): awalan ini + hampir tiada undian.
@@ -101,7 +102,7 @@ module.exports = async (req, res) => {
       const type = item.media_type;
       let d = null;
       try {
-        d = await tmdb(`/${type}/${item.id}`, { language: 'en-US', append_to_response: 'watch/providers' });
+        d = await tmdb(`/${type}/${item.id}`, { language: 'en-US', append_to_response: 'watch/providers,translations' });
       } catch (e) {
         console.error('[search-title] details:', e.message);
       }
@@ -117,9 +118,11 @@ module.exports = async (req, res) => {
         mediaType: type === 'tv' ? 'SERIES' : 'MOVIE',
         rating: item.vote_average > 0 && item.vote_count >= 5 ? item.vote_average.toFixed(1) : '',
         overview: String((d && d.overview) || item.overview || '').trim(),
+        overview_ms: overviewMs(d && d.translations),
         runtime: (d && (d.runtime || (d.episode_run_time || [])[0])) || null,
         seasons: (d && d.number_of_seasons) || null,
         genres: ((d && d.genres) || []).map(g => g.name).filter(Boolean).slice(0, 3),
+        genreIds: genreIdsOf(d ? d.genres : item.genre_ids),
         poster: item.poster_path ? `https://image.tmdb.org/t/p/w342${item.poster_path}` : '',
         backdrop: item.backdrop_path ? `https://image.tmdb.org/t/p/w780${item.backdrop_path}` : '',
         availableApps: apps,
