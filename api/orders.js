@@ -1,4 +1,4 @@
-// /api/orders
+// /api/orders — kedai SPYSTORE by SW2W
 // POST  : awam — cipta tempahan baharu. Harga dikira semula di pelayan dari katalog.
 // GET   : admin — senarai tempahan terkini.
 // PATCH : admin — kemas kini status tempahan.
@@ -32,13 +32,13 @@ const MSG = {
   }
 };
 
-// Rujukan baharu "SW2W-YYMMDD-XXXXXX"; rujukan lama "SPY-…" (sebelum penjenamaan semula) kekal sah.
+// Rujukan pesanan kedai SPYSTORE: "SPY-YYMMDD-XXXXXX". "SW2W-…" (dibuat seketika sebelum ini) masih diterima oleh admin.
 const ORDER_REF_RE = /^(SPY|SW2W)-\d{6}-[A-F0-9]{6}$/;
 
 function makeRef() {
   const d = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kuala_Lumpur', year: '2-digit', month: '2-digit', day: '2-digit' })
     .format(new Date()).replace(/-/g, '');
-  return `SW2W-${d}-${crypto.randomBytes(3).toString('hex').toUpperCase()}`;
+  return `SPY-${d}-${crypto.randomBytes(3).toString('hex').toUpperCase()}`;
 }
 
 // Kira semula setiap baris tempahan. Pulangkan { lines, total, needs } atau { error }.
@@ -93,7 +93,7 @@ function telegramText(o) {
     d.roblox ? `Roblox username: ${html(d.roblox)}` : ''
   ].filter(Boolean);
   return [
-    `🛒 <b>SW2W · New order</b>  <code>${html(o.ref)}</code>`,
+    `🛒 <b>SPYSTORE · New order</b>  <code>${html(o.ref)}</code>`,
     `${when} (MYT) · ${o.lang === 'ms' ? 'Malay' : 'English'} site`,
     '',
     '<b>Items</b>',

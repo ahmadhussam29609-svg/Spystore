@@ -1,4 +1,4 @@
-/* Animasi halus SW2W — tidak mengubah susun atur, warna atau kandungan.
+/* Animasi halus SW2W (termasuk kedai SPYSTORE) — tidak mengubah susun atur, warna atau kandungan.
    1. Lenis: tatalan lancar, diselaraskan dengan GSAP ScrollTrigger (satu jam/ticker).
    2. Tajuk h1/h2: muncul perkataan demi perkataan (GSAP SplitText + ScrollTrigger), sekali sahaja.
    3. Kad: muncul berselang (Motion inView + animate), sekali sahaja; hover: naik sedikit, bayang lembut.
