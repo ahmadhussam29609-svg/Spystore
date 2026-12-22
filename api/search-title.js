@@ -5,6 +5,10 @@ const TMDB = 'https://api.themoviedb.org/3';
 const { providersFor, verifyDisney, cacheDb } = require('./_lib/providers');
 
 const BLOCKED = ['fan film', 'fan-made', 'fanmade', 'parody', 'making of', 'behind the scenes', 'featurette', 'deleted scenes', 'gag reel', 'bloopers'];
+// Entri "pembungkus" (cth. "Sinopsis Polis Evo 3", "Polis Evo 3 Review") ialah salinan sampah tajuk lain.
+const WRAPPER_WORDS = ['sinopsis', 'synopsis', 'ulasan', 'review', 'reviews', 'trailer', 'teaser', 'recap', 'reaction',
+  'explained', 'summary', 'ringkasan', 'official', 'filem', 'cerita'];
+const WRAPPER_RE = new RegExp(`\\b(${WRAPPER_WORDS.join('|')})\\b`, 'g');
 const compact = s => String(s || '').toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]/g, '');
 
 function matchScore(item, q) {
@@ -23,6 +27,20 @@ function matchScore(item, q) {
 // Kedudukan: padanan tajuk + populariti sebenar (bilangan undian) — elak tajuk lama yang tidak dikenali mendahului.
 function rankScore(item, q) {
   return matchScore(item, q) + 1.5 * Math.log10((item.vote_count || 0) + 1) + Math.log10((item.popularity || 0) + 1);
+}
+
+const titleOf = r => r.title || r.name || '';
+const stripWrappers = t => compact(String(t || '').toLowerCase().replace(WRAPPER_RE, ' '));
+
+// Buang salinan sampah: tajuknya = tajuk calon lain + perkataan pembungkus sahaja, dan undiannya
+// tidak lebih banyak (dan < 5). Tajuk sah yang serupa (cth. "Polis Evo" vs "Polis Evo 3") tidak terjejas.
+function dropWrapperDuplicates(list) {
+  return list.filter(a => {
+    const own = compact(titleOf(a));
+    const stripped = stripWrappers(titleOf(a));
+    if (!stripped || stripped === own || (a.vote_count || 0) >= 5) return true;
+    return !list.some(b => b !== a && compact(titleOf(b)) === stripped && (b.vote_count || 0) >= (a.vote_count || 0));
+  });
 }
 
 async function tmdb(path, params = {}) {
@@ -70,7 +88,7 @@ module.exports = async (req, res) => {
       return true;
     });
 
-    const top = candidates
+    const top = dropWrapperDuplicates(candidates)
       .map(r => ({ r, s: rankScore(r, q) }))
       .sort((a, b) => b.s - a.s)
       .slice(0, 12)
@@ -119,4 +137,4 @@ module.exports = async (req, res) => {
   }
 };
 
-module.exports._test = { rankScore, providersFor, verifyDisney };
+module.exports._test = { rankScore, dropWrapperDuplicates, providersFor, verifyDisney };
