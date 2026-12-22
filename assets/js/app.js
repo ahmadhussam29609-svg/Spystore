@@ -440,7 +440,7 @@
   /* ---------- Carian ---------- */
   function appChip(app) {
     const p = productById(app.id);
-    const logo = p ? p.logo : '';
+    const logo = p ? p.logo : (app.logo || '');
     const likely = app.estimated ? `<span class="provider-sub" title="${esc(t('watch.likelyHint'))}">${esc(t('watch.likely'))}</span>` : '';
     return `<span class="provider">
       ${logo ? `<img src="${esc(logo)}" alt="" width="26" height="26">` : ''}

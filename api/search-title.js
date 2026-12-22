@@ -5,6 +5,8 @@ const TMDB = 'https://api.themoviedb.org/3';
 const { providersFor, verifyDisney, cacheDb } = require('./_lib/providers');
 
 const BLOCKED = ['fan film', 'fan-made', 'fanmade', 'parody', 'making of', 'behind the scenes', 'featurette', 'deleted scenes', 'gag reel', 'bloopers'];
+// Entri "sampah" yang meniru tajuk sebenar (cth. "Sinopsis Polis Evo 3"): awalan ini + hampir tiada undian.
+const JUNK_PREFIX = /^(sinopsis|synopsis|ulasan|review|recap|trailer|teaser|reaction|explained)\b/i;
 const compact = s => String(s || '').toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]/g, '');
 
 function matchScore(item, q) {
@@ -32,6 +34,22 @@ async function tmdb(path, params = {}) {
   const r = await fetch(u.toString());
   if (!r.ok) throw new Error(`TMDB ${r.status}`);
   return r.json();
+}
+
+// Pendua: jenis sama, tajuk sama (selepas dipadatkan) dan tahun sama (atau satu tiada tahun).
+// Simpan entri yang lebih dikenali (undian, kemudian populariti).
+function dedupe(list) {
+  const fame = r => (r.vote_count || 0) * 1000 + (r.popularity || 0);
+  const year = r => String(r.release_date || r.first_air_date || '').slice(0, 4);
+  const sorted = list.slice().sort((a, b) => fame(b) - fame(a));
+  const kept = [];
+  for (const r of sorted) {
+    const t = compact(r.title || r.name);
+    const dup = kept.some(k => k.media_type === r.media_type && t && compact(k.title || k.name) === t &&
+      (!year(k) || !year(r) || year(k) === year(r)));
+    if (!dup) kept.push(r);
+  }
+  return list.filter(r => kept.includes(r));
 }
 
 const { hit } = require('./_lib/ratelimit');
@@ -67,10 +85,12 @@ module.exports = async (req, res) => {
       if (year > maxYear) return false;
       // Buang entri tanpa poster dan hampir tiada undian (biasanya data sampah)
       if (!r.poster_path && (r.vote_count || 0) < 5) return false;
+      if (JUNK_PREFIX.test(String(r.title || r.name || '').trim()) && (r.vote_count || 0) < 5) return false;
       return true;
     });
+    const unique = dedupe(candidates);
 
-    const top = candidates
+    const top = unique
       .map(r => ({ r, s: rankScore(r, q) }))
       .sort((a, b) => b.s - a.s)
       .slice(0, 12)
@@ -119,4 +139,4 @@ module.exports = async (req, res) => {
   }
 };
 
-module.exports._test = { rankScore, providersFor, verifyDisney };
+module.exports._test = { rankScore, providersFor, verifyDisney, dedupe, JUNK_PREFIX };
