@@ -1,4 +1,4 @@
-/* SW2W — halaman admin */
+/* Admin SPYSTORE · SW2W — pesanan dan katalog kedai */
 (() => {
   'use strict';
   const KEY = 'spystore_admin_key';

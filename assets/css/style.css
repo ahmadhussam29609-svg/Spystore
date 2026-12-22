@@ -108,8 +108,14 @@ button { font: inherit; color: inherit; }
 .logo-dark { display: none !important; }
 [data-theme="dark"] .logo-light { display: none !important; }
 [data-theme="dark"] .logo-dark { display: block !important; }
-.footer-brand .footer-icon { width: 48px; height: 48px; flex-shrink: 0; }
-.footer-formerly { font-size: .8rem; margin-top: 2px !important; }
+.hero-logo { display: flex; justify-content: center; margin-bottom: 18px; }
+.hero-logo img { width: 260px; height: auto; }
+.footer-brand { flex-wrap: wrap; }
+.footer-brand .footer-lockup { width: 180px; height: auto; border-radius: 0; flex-shrink: 0; }
+/* Kedai SPYSTORE by SW2W: tema sama, maskot sebagai aksen kecil */
+.shop-title { display: flex; align-items: center; gap: 10px; }
+.shop-title .shop-mascot { width: 40px; height: 40px; border-radius: 10px; flex-shrink: 0; }
+.provider-link { font-size: .74rem; font-weight: 600; white-space: nowrap; align-self: flex-start; padding: 2px 0; }
 .main-nav { display: flex; gap: 4px; }
 .main-nav a { color: var(--muted); font-weight: 600; font-size: .93rem; padding: 8px 12px; border-radius: 999px; }
 .main-nav a:hover { color: var(--text); background: var(--bg-alt); text-decoration: none; }
@@ -346,6 +352,10 @@ html, body { overflow-x: clip; }
   .provider { display: flex; flex-wrap: nowrap; border-radius: 14px; padding: 6px 6px 6px 8px; }
   .provider .btn { flex-shrink: 0; white-space: nowrap; }
   .provider .btn { margin-left: auto; }
+  .provider-text { min-width: 0; }
+  .provider { flex-wrap: wrap; }
+  .provider .btn { flex: 1 0 100%; margin-left: 0; min-width: 0; white-space: normal; }
+  .hero-logo img { width: 200px; }
 }
 
 /* Promosi */

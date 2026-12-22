@@ -1,4 +1,4 @@
-/* SW2W (Where to Watch) — where to watch + subscription catalog.
+/* SW2W (Where to Watch) — carian & trending "di mana nak tonton", dengan kedai SPYSTORE by SW2W (katalog, troli, pesanan).
    Kunci localStorage spystore_* dikekalkan dengan sengaja (troli, bahasa, tema pelanggan sedia ada). */
 (() => {
   'use strict';
@@ -78,6 +78,7 @@
   /* ---------- Bahasa & tema ---------- */
   function applyStatic() {
     document.documentElement.lang = state.lang;
+    document.title = t('meta.title');
     document.querySelectorAll('[data-i18n]').forEach(el => { el.textContent = t(el.dataset.i18n); });
     document.querySelectorAll('[data-i18n-html]').forEach(el => { el.innerHTML = t(el.dataset.i18nHtml); });
     document.querySelectorAll('[data-i18n-placeholder]').forEach(el => { el.placeholder = t(el.dataset.i18nPlaceholder); });
@@ -120,14 +121,14 @@
 
   /* ---------- Katalog ---------- */
   const productById = id => state.products.find(p => p.id === id);
-  // Rujukan tempahan: baharu "SW2W-YYMMDD-XXXXXX"; rujukan lama "SPY-…" masih sah (sama seperti api/orders.js).
+  // Rujukan tempahan "SPY-…" (awalan kedai SPYSTORE). Admin juga menerima "SW2W-…" yang dibuat seketika sebelum ini.
   const ORDER_REF_RE = /^(SPY|SW2W)-\d{6}-[A-F0-9]{6}$/;
-  function localRef() {
-    const d = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kuala_Lumpur', year: '2-digit', month: '2-digit', day: '2-digit' })
-      .format(new Date()).replace(/-/g, '');
-    const b = new Uint8Array(3); crypto.getRandomValues(b);
-    return `SW2W-${d}-${Array.from(b, x => x.toString(16).padStart(2, '0')).join('').toUpperCase()}`;
-  }
+  // Laman rasmi platform (laman utama sahaja), dipapar bersebelahan butang beli supaya "Tonton di" kekal neutral.
+  const APP_HOME = {
+    netflix: 'https://www.netflix.com/my/', disney: 'https://www.disneyplus.com/en-my', hbomax: 'https://www.hbomax.com/my/en',
+    primevideo: 'https://www.primevideo.com/', viu: 'https://www.viu.com/ott/my/', youtube: 'https://www.youtube.com/premium'
+  };
+  const appHome = app => APP_HOME[app.id] || APP_HOME[String(app.label || '').toLowerCase().replace(/[^a-z]/g, '')] || '';
   // Produk untuk platform tontonan: ID sama dahulu (netflix, disney, ...), kemudian nama pendek produk
   // yang sama dengan nama platform (cth. produk 'viu-premium-lite' dengan nama pendek "Viu").
   const squash = s => String(s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
@@ -425,7 +426,7 @@
       // Pelayan tidak dapat dihubungi — jangan halang pelanggan, terus ke WhatsApp.
       const local = cartLines();
       order = {
-        ref: localRef(),
+        ref: 'SPY-' + Date.now().toString(36).toUpperCase(),
         lines: local.map(l => ({ name: l.p.short, optionLabel: l.o.label, months: l.it.months, qty: l.it.qty, subtotal: l.subtotal })),
         total: round2(local.reduce((s, l) => s + l.subtotal, 0))
       };
@@ -458,7 +459,7 @@
     const likely = app.estimated ? `<span class="provider-sub" title="${esc(t('watch.likelyHint'))}">${esc(t('watch.likely'))}</span>` : '';
     return `<span class="provider">
       ${logo ? `<img src="${esc(logo)}" alt="" width="26" height="26">` : ''}
-      <span class="provider-text"><span class="provider-name">${esc(app.label || (p && p.short) || app.id)}</span>${likely}</span>
+      <span class="provider-text"><span class="provider-name">${esc(app.label || (p && p.short) || app.id)}</span>${likely}${appHome(app) ? `<a class="provider-link" href="${esc(appHome(app))}" target="_blank" rel="noopener">${esc(t('watch.official'))} ↗</a>` : ''}</span>
       ${p && inStock(p) ? `<button type="button" class="btn btn-primary" data-product="${esc(p.id)}">${esc(t('watch.subscribe', { price: rm(minPrice(p)) }))}</button>` : ''}
     </span>`;
   }
