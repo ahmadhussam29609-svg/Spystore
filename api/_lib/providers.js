@@ -11,12 +11,12 @@ const APPS = {
 // Susunan tetap untuk paparan (platform utama kad dalam "All platforms"). Juga senarai tab trending.
 const APP_ORDER = ['netflix', 'disney', 'hbomax', 'primevideo'];
 
-// Platform langganan yang TIDAK kami jual tetapi dipaparkan di "Tonton di" (tanpa butang langgan).
-// Kunci = ID penyedia TMDB. Tidak masuk APP_ORDER, jadi tiada tab trending untuknya.
-const WATCH_ONLY = {
-  158: { id: 'viu', label: 'Viu' } // Viu (MY, SG, SEA)
-};
-const DISPLAY_ORDER = [...APP_ORDER, 'viu'];
+// Platform langganan lain (Viu, Crunchyroll, iQIYI, dll.) turut dipaparkan di "Tonton di".
+// id = nama provider TMDB yang dipadatkan (cth. 'viu', 'crunchyroll'). Butang beli muncul di laman jika
+// katalog ada produk yang sepadan. Tidak masuk APP_ORDER, jadi tiada tab trending untuknya.
+const MAX_EXTRA_APPS = 6;
+const slugOf = name => String(name || '').toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '');
+const DISPLAY_ORDER = APP_ORDER;
 
 // ID penyedia TMDB (watch/providers) → aplikasi yang kami jual. Komen = nama provider di TMDB.
 // Disahkan dengan /3/watch/providers/{movie,tv} (MY, SG, ID, TH, PH, US dan senarai global), 22 Dis 2026.
@@ -54,7 +54,8 @@ const DISNEY_DISCOVER_REGIONS = [...DISNEY_SEA_REGIONS, DISNEY_LAST_RESORT];
 const MONETIZATION = ['flatrate', 'free', 'ads'];
 
 const orderOf = id => { const i = DISPLAY_ORDER.indexOf(id); return i < 0 ? DISPLAY_ORDER.length : i; };
-const sortApps = apps => apps.slice().sort((a, b) => orderOf(a.id) - orderOf(b.id));
+// Stabil: aplikasi yang dijual ikut APP_ORDER, platform lain kekal dalam susunan asal TMDB.
+const sortApps = apps => apps.map((a, i) => [a, i]).sort((x, y) => orderOf(x[0].id) - orderOf(y[0].id) || x[1] - y[1]).map(x => x[0]);
 
 // wp = respons TMDB /{movie|tv}/{id}/watch/providers. Pulangkan { apps, others }.
 function providersFor(wp, region = 'MY') {
@@ -64,16 +65,13 @@ function providersFor(wp, region = 'MY') {
   const list = MONETIZATION.flatMap(m => (Array.isArray(reg[m]) ? reg[m] : []));
   for (const p of list) {
     const app = PROVIDER_MAP[p.provider_id];
-    const watchOnly = WATCH_ONLY[p.provider_id];
     if (app) {
       if (!apps.some(a => a.id === app)) apps.push({ ...APPS[app], estimated: false });
-    } else if (watchOnly) {
-      if (!apps.some(a => a.id === watchOnly.id)) {
-        apps.push({ ...watchOnly, estimated: false, logo: p.logo_path ? `https://image.tmdb.org/t/p/w92${p.logo_path}` : '' });
-      }
-    } else if (p.provider_name && !others.some(o => o.name === p.provider_name)) {
-      others.push({ name: p.provider_name, logo: p.logo_path ? `https://image.tmdb.org/t/p/w92${p.logo_path}` : '' });
+      continue;
     }
+    const id = slugOf(p.provider_name);
+    if (!id || apps.some(a => a.id === id) || apps.filter(a => !APPS[a.id]).length >= MAX_EXTRA_APPS) continue;
+    apps.push({ id, label: p.provider_name, estimated: false, logo: p.logo_path ? `https://image.tmdb.org/t/p/w92${p.logo_path}` : '' });
   }
   if (!apps.some(a => a.id === 'disney')) {
     const results = (wp && wp.results) || {};
@@ -82,7 +80,7 @@ function providersFor(wp, region = 'MY') {
     const found = seaTracked ? DISNEY_SEA_REGIONS.some(hasDisney) : hasDisney(DISNEY_LAST_RESORT);
     if (found) apps.push({ ...APPS.disney, estimated: true });
   }
-  return { apps: sortApps(apps), others: others.slice(0, 6) };
+  return { apps: sortApps(apps), others };
 }
 
 // ---------- Pengesahan Disney+ Malaysia (Streaming Availability API, Movie of the Night) ----------
@@ -202,6 +200,6 @@ async function mapLimit(list, limit, fn) {
 }
 
 module.exports = {
-  APPS, APP_ORDER, WATCH_ONLY, PROVIDER_MAP, PROVIDER_IDS_BY_APP, DISNEY_DISCOVER_REGIONS,
+  APPS, APP_ORDER, PROVIDER_MAP, PROVIDER_IDS_BY_APP, DISNEY_DISCOVER_REGIONS,
   providersFor, sortApps, verifyDisney, applyDisneyCache, disneyInMalaysia, cacheDb, mapLimit
 };

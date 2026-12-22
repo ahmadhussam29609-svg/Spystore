@@ -31,3 +31,14 @@ test('Viu (158) dipaparkan di "Tonton di", selepas aplikasi yang dijual, bukan d
   assert.strictEqual(apps[1].logo, 'https://image.tmdb.org/t/p/w92/viu.png');
   assert.strictEqual(others.length, 0);
 });
+
+test('semua platform langganan lain (cth. Crunchyroll) di "Tonton di", bukan "Juga di"', () => {
+  const wp = { results: { MY: { flatrate: [
+    { provider_id: 283, provider_name: 'Crunchyroll', logo_path: '/cr.png' },
+    { provider_id: 119, provider_name: 'Amazon Prime Video' }
+  ], rent: [{ provider_id: 10, provider_name: 'Amazon Video' }] } } };
+  const { apps, others } = providersFor(wp);
+  assert.deepStrictEqual(apps.map(a => a.id), ['primevideo', 'crunchyroll']);
+  assert.strictEqual(apps[1].label, 'Crunchyroll');
+  assert.strictEqual(others.length, 0);
+});
