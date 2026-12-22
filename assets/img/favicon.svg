@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="1207 317 200 200" width="200" height="200">
+  <defs>
+    <linearGradient id="g" gradientUnits="userSpaceOnUse" x1="1220" y1="340" x2="1397" y2="470">
+      <stop offset="0" stop-color="#7B4DFF"/><stop offset="1" stop-color="#B446FC"/>
+    </linearGradient>
+    <linearGradient id="fold" gradientUnits="userSpaceOnUse" x1="1355.3" y1="429.7" x2="1284.2" y2="466.3">
+      <stop offset="0" stop-color="#3B1A8F" stop-opacity="0"/><stop offset=".2" stop-color="#3B1A8F" stop-opacity=".3"/><stop offset="1" stop-color="#3B1A8F" stop-opacity="0"/>
+    </linearGradient>
+    <mask id="slit" maskUnits="userSpaceOnUse" x="1100" y="200" width="400" height="400">
+      <rect x="1100" y="200" width="400" height="400" fill="#fff"/>
+      <path d="M1190 492.4 L1290 442.2" stroke="#000" stroke-width="8"/>
+    </mask>
+  </defs>
+  <g fill="none" stroke-width="29" stroke-linejoin="round" stroke="url(#g)">
+    <path d="M1230.6 480.0 L1244.2 378.8 Q1248.0 349.0 1274.8 362.4 L1355.2 402.6 Q1382.0 416.0 1355.3 429.7" mask="url(#slit)"/>
+    <path d="M1355.3 429.7 L1240.0 489.0" stroke-linecap="round"/>
+    <path d="M1355.3 429.7 L1284.2 466.3" stroke="url(#fold)"/>
+  </g>
+</svg>
