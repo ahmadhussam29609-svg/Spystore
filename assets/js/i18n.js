@@ -1,4 +1,4 @@
-/* Terjemahan SPYSTORE — English (utama) & Bahasa Melayu */
+/* Terjemahan SW2W (Where to Watch) — English (utama) & Bahasa Melayu */
 window.SPY_I18N = {
   en: {
     skip: 'Skip to content',
@@ -75,10 +75,12 @@ window.SPY_I18N = {
     'faq.a5': 'No. We only need your Roblox username. Never share your password or backup codes with anyone.',
     'faq.q6': 'Where does the "where to watch" data come from?',
     'faq.a6': "Availability comes from TMDB/JustWatch for Malaysia. Disney+ titles are checked against the Malaysian Disney+ catalogue via the Streaming Availability API (Movie of the Night). Titles marked “Likely” could not be confirmed and are estimated from Disney+ catalogues in nearby countries. Catalogues change — please double-check before subscribing.",
-    'footer.tag': 'Digital subscriptions at fair prices.', 'footer.wa': 'WhatsApp us', 'footer.faq': 'FAQ',
-    'footer.legal': 'Film and series data provided by <a href="https://www.themoviedb.org/" target="_blank" rel="noopener">TMDB</a>; Disney+ Malaysia availability by <a href="https://www.movieofthenight.com/about/api" target="_blank" rel="noopener">Movie of the Night</a>. This product uses the TMDB API but is not endorsed or certified by TMDB. Netflix, Disney+, HBO Max, Prime Video, YouTube, Spotify, Canva, CapCut and Roblox are trademarks of their respective owners; SPYSTORE is not affiliated with them.',
-    'wa.enquiry': 'Hi SPYSTORE, I have a question.',
-    'wa.header': 'NEW ORDER — SPYSTORE', 'wa.ref': 'Reference', 'wa.date': 'Date', 'wa.items': 'Items', 'wa.total': 'Total',
+    'faq.q7': 'Is SW2W the same as SPYSTORE?',
+    'faq.a7': 'Yes. SW2W (Where to Watch) was formerly known as SPYSTORE — same team, same WhatsApp number, same prices and warranty. Your earlier orders and order references (SPY-…) are still valid.',
+    'footer.tag': 'Digital subscriptions at fair prices.', 'footer.formerly': 'SW2W was formerly known as SPYSTORE.', 'footer.wa': 'WhatsApp us', 'footer.faq': 'FAQ',
+    'footer.legal': 'Film and series data provided by <a href="https://www.themoviedb.org/" target="_blank" rel="noopener">TMDB</a>; Disney+ Malaysia availability by <a href="https://www.movieofthenight.com/about/api" target="_blank" rel="noopener">Movie of the Night</a>. This product uses the TMDB API but is not endorsed or certified by TMDB. Netflix, Disney+, HBO Max, Prime Video, YouTube, Spotify, Canva, CapCut and Roblox are trademarks of their respective owners; SW2W is not affiliated with them.',
+    'wa.enquiry': 'Hi SW2W, I have a question.',
+    'wa.header': 'NEW ORDER — SW2W', 'wa.ref': 'Reference', 'wa.date': 'Date', 'wa.items': 'Items', 'wa.total': 'Total',
     'wa.customer': 'Customer details', 'wa.name': 'Name', 'wa.phone': 'WhatsApp', 'wa.device': 'Device', 'wa.email': 'Email', 'wa.roblox': 'Roblox username',
     'wa.closing': 'Please confirm availability and payment details. Thank you.'
   },
@@ -157,10 +159,12 @@ window.SPY_I18N = {
     'faq.a5': 'Tidak. Kami hanya perlukan username Roblox. Jangan sekali-kali kongsi kata laluan atau kod sandaran dengan sesiapa.',
     'faq.q6': 'Dari mana maklumat "di mana nak tonton"?',
     'faq.a6': 'Ketersediaan dari TMDB/JustWatch untuk Malaysia. Tajuk Disney+ disemak dengan katalog Disney+ Malaysia melalui Streaming Availability API (Movie of the Night). Tajuk bertanda “Mungkin” belum dapat disahkan dan dianggarkan dari katalog Disney+ negara berdekatan. Katalog boleh berubah — sila semak sebelum melanggan.',
-    'footer.tag': 'Langganan digital pada harga berpatutan.', 'footer.wa': 'WhatsApp kami', 'footer.faq': 'Soalan lazim',
-    'footer.legal': 'Data filem & siri disediakan oleh <a href="https://www.themoviedb.org/" target="_blank" rel="noopener">TMDB</a>; ketersediaan Disney+ Malaysia oleh <a href="https://www.movieofthenight.com/about/api" target="_blank" rel="noopener">Movie of the Night</a>. Produk ini menggunakan API TMDB tetapi tidak disokong atau diperakui oleh TMDB. Netflix, Disney+, HBO Max, Prime Video, YouTube, Spotify, Canva, CapCut dan Roblox ialah tanda dagangan pemilik masing-masing; SPYSTORE tidak bergabung dengan mereka.',
-    'wa.enquiry': 'Hai SPYSTORE, saya ada pertanyaan.',
-    'wa.header': 'TEMPAHAN BAHARU — SPYSTORE', 'wa.ref': 'Rujukan', 'wa.date': 'Tarikh', 'wa.items': 'Item', 'wa.total': 'Jumlah',
+    'faq.q7': 'Adakah SW2W sama dengan SPYSTORE?',
+    'faq.a7': 'Ya. SW2W (Where to Watch) dahulunya dikenali sebagai SPYSTORE — pasukan, nombor WhatsApp, harga dan waranti yang sama. Tempahan dan nombor rujukan lama anda (SPY-…) masih sah.',
+    'footer.tag': 'Langganan digital pada harga berpatutan.', 'footer.formerly': 'SW2W dahulunya dikenali sebagai SPYSTORE.', 'footer.wa': 'WhatsApp kami', 'footer.faq': 'Soalan lazim',
+    'footer.legal': 'Data filem & siri disediakan oleh <a href="https://www.themoviedb.org/" target="_blank" rel="noopener">TMDB</a>; ketersediaan Disney+ Malaysia oleh <a href="https://www.movieofthenight.com/about/api" target="_blank" rel="noopener">Movie of the Night</a>. Produk ini menggunakan API TMDB tetapi tidak disokong atau diperakui oleh TMDB. Netflix, Disney+, HBO Max, Prime Video, YouTube, Spotify, Canva, CapCut dan Roblox ialah tanda dagangan pemilik masing-masing; SW2W tidak bergabung dengan mereka.',
+    'wa.enquiry': 'Hai SW2W, saya ada pertanyaan.',
+    'wa.header': 'TEMPAHAN BAHARU — SW2W', 'wa.ref': 'Rujukan', 'wa.date': 'Tarikh', 'wa.items': 'Item', 'wa.total': 'Jumlah',
     'wa.customer': 'Maklumat pelanggan', 'wa.name': 'Nama', 'wa.phone': 'WhatsApp', 'wa.device': 'Peranti', 'wa.email': 'E-mel', 'wa.roblox': 'Username Roblox',
     'wa.closing': 'Mohon sahkan ketersediaan dan maklumat pembayaran. Terima kasih.'
   }

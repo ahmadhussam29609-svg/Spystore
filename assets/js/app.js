@@ -1,4 +1,5 @@
-/* SPYSTORE — where to watch + subscription catalog */
+/* SW2W (Where to Watch) — where to watch + subscription catalog.
+   Kunci localStorage spystore_* dikekalkan dengan sengaja (troli, bahasa, tema pelanggan sedia ada). */
 (() => {
   'use strict';
 
@@ -119,6 +120,14 @@
 
   /* ---------- Katalog ---------- */
   const productById = id => state.products.find(p => p.id === id);
+  // Rujukan tempahan: baharu "SW2W-YYMMDD-XXXXXX"; rujukan lama "SPY-…" masih sah (sama seperti api/orders.js).
+  const ORDER_REF_RE = /^(SPY|SW2W)-\d{6}-[A-F0-9]{6}$/;
+  function localRef() {
+    const d = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kuala_Lumpur', year: '2-digit', month: '2-digit', day: '2-digit' })
+      .format(new Date()).replace(/-/g, '');
+    const b = new Uint8Array(3); crypto.getRandomValues(b);
+    return `SW2W-${d}-${Array.from(b, x => x.toString(16).padStart(2, '0')).join('').toUpperCase()}`;
+  }
   // Produk untuk platform tontonan: ID sama dahulu (netflix, disney, ...), kemudian nama pendek produk
   // yang sama dengan nama platform (cth. produk 'viu-premium-lite' dengan nama pendek "Viu").
   const squash = s => String(s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
@@ -195,7 +204,7 @@
       const ok = inStock(p);
       return `<button type="button" class="product${ok ? '' : ' disabled'}" data-product="${esc(p.id)}">
         <div class="product-top">
-          <img src="${esc(p.logo || '/assets/img/favicon.png')}" alt="" width="48" height="48" loading="lazy">
+          <img src="${esc(p.logo || '/assets/img/favicon-48.png')}" alt="" width="48" height="48" loading="lazy">
           <div><div class="product-name">${esc(p.name)}</div><div class="tags"><span class="tag">${esc(p.type)}</span>${promoBadge(p)}</div></div>
         </div>
         <p class="product-desc">${esc(descOf(p))}</p>
@@ -223,7 +232,7 @@
       body.innerHTML = `
         <button type="button" class="icon-btn modal-close" data-close aria-label="${esc(t('close'))}">✕</button>
         <div class="product-top">
-          <img src="${esc(p.logo || '/assets/img/favicon.png')}" alt="" width="48" height="48">
+          <img src="${esc(p.logo || '/assets/img/favicon-48.png')}" alt="" width="48" height="48">
           <div><h2 id="productModalName" class="modal-title">${esc(p.name)}</h2><div class="tags"><span class="tag">${esc(p.type)}</span>${promoBadge(p)}</div></div>
         </div>
         <p class="muted" style="margin-top:12px">${esc(descOf(p))}</p>
@@ -318,7 +327,7 @@
     box.innerHTML = `
       <div class="cart-list">${lines.map(l => `
         <div class="cart-item">
-          <img src="${esc(l.p.logo || '/assets/img/favicon.png')}" alt="" width="40" height="40">
+          <img src="${esc(l.p.logo || '/assets/img/favicon-48.png')}" alt="" width="40" height="40">
           <div><div class="n">${esc(l.p.short)} · ${esc(l.o.label)}</div>
             <div class="d">${l.it.months ? `${esc(monthsLabel(l.it.months))} · ` : ''}${l.it.qty} × ${rm2(l.unit)}</div></div>
           <div class="r"><div class="n">${rm2(l.subtotal)}</div><button type="button" data-remove="${l.i}">${esc(t('cart.remove'))}</button></div>
@@ -416,7 +425,7 @@
       // Pelayan tidak dapat dihubungi — jangan halang pelanggan, terus ke WhatsApp.
       const local = cartLines();
       order = {
-        ref: 'SPY-' + Date.now().toString(36).toUpperCase(),
+        ref: localRef(),
         lines: local.map(l => ({ name: l.p.short, optionLabel: l.o.label, months: l.it.months, qty: l.it.qty, subtotal: l.subtotal })),
         total: round2(local.reduce((s, l) => s + l.subtotal, 0))
       };
@@ -556,7 +565,7 @@
     $('#platformTabs').innerHTML = apps.map(a => {
       const p = productById(a);
       const label = a === 'all' ? t('trending.all') : (p ? p.short : a);
-      return `<button type="button" class="tab" role="tab" data-app="${a}" aria-selected="${a === state.trendApp}">${p ? `<img src="${esc(p.logo || '/assets/img/favicon.png')}" alt="" width="20" height="20">` : ''}${esc(label)}</button>`;
+      return `<button type="button" class="tab" role="tab" data-app="${a}" aria-selected="${a === state.trendApp}">${p ? `<img src="${esc(p.logo || '/assets/img/favicon-48.png')}" alt="" width="20" height="20">` : ''}${esc(label)}</button>`;
     }).join('');
     const cats = TREND_CATS.filter(c => trendList(c.id).length);
     if (!cats.some(c => c.id === state.trendCat) && cats.length) state.trendCat = cats[0].id;
@@ -588,7 +597,7 @@
         <div class="img-wrap">
           ${it.poster ? `<img src="${esc(it.poster)}" alt="" loading="lazy">` : ''}
           <span class="rank">#${i + 1}</span>
-          ${p ? `<img class="badge-app" src="${esc(p.logo || '/assets/img/favicon.png')}" alt="${esc(p.short)}">` : ''}
+          ${p ? `<img class="badge-app" src="${esc(p.logo || '/assets/img/favicon-48.png')}" alt="${esc(p.short)}">` : ''}
         </div>
         <div class="t">${esc(it.title)}</div>
         <div class="s">${esc([it.year, t(it.mediaType === 'SERIES' ? 'type.series' : 'type.movie')].filter(Boolean).join(' · '))}</div>
