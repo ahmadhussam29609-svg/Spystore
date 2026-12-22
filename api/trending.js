@@ -195,9 +195,11 @@ async function buildTrending({ dayKey, startKey, now = Date.now }) {
 
   // ---- 4. Senarai setiap aplikasi: hanya tajuk yang benar-benar ada di aplikasi itu ----
   const byApp = {};
+  const removed = {}; // calon discover yang disahkan TIADA di aplikasi itu (untuk log)
   const shown = new Set(); // semua tajuk sah dari mana-mana senarai aplikasi → "All platforms"
   for (const appId of APP_ORDER) {
     const d = discovered[appId];
+    removed[appId] = new Set(LISTS.flatMap(l => d[l]).map(x => canon(x.key)).filter(c => c && !c.availableApps.some(a => a.id === appId)).map(c => c.key)).size;
     const keep = list => list.map(x => canon(x.key)).filter(c => c && c.availableApps.some(a => a.id === appId));
     const series = keep(d.series), movies = keep(d.movies), kdrama = keep(d.kdrama);
     const newSeries = keep(d.newSeries), newMovies = keep(d.newMovies);
@@ -232,7 +234,7 @@ async function buildTrending({ dayKey, startKey, now = Date.now }) {
     only_on: va(sortedAll.filter(x => x.availableApps.length === 1).slice(0, 10))
   };
 
-  return { byApp, categories, stats: { candidates: candidates.length, verified: verified.length, watchProviderCalls: wpCache.size } };
+  return { byApp, categories, stats: { candidates: candidates.length, verified: verified.length, watchProviderCalls: wpCache.size, removed } };
 }
 
 module.exports = async (req, res) => {
