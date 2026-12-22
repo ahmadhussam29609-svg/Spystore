@@ -450,7 +450,8 @@
   }
 
   function providersBlock(item) {
-    const apps = item.availableApps || (item.platformId ? [{ id: item.platformId, label: item.platformLabel, estimated: item.estimated }] : []);
+    // Sumber yang sama untuk hasil carian dan trending: availableApps dari pelayan.
+    const apps = Array.isArray(item.availableApps) ? item.availableApps : [];
     const others = item.otherProviders || [];
     let html = `<div class="watch-label">${esc(t('watch.on'))}</div>`;
     html += apps.length
@@ -561,6 +562,14 @@
     note.textContent = t('trending.disneyNote');
   }
 
+  // Lencana kad: platform tab semasa (jika tajuk ada di situ), atau aplikasi pertama dalam
+  // availableApps (susunan tetap dari pelayan) untuk "All platforms".
+  function trendBadgeApp(it) {
+    const apps = it.availableApps || [];
+    if (state.trendApp !== 'all' && apps.some(a => a.id === state.trendApp)) return state.trendApp;
+    return apps.length ? apps[0].id : it.platformId;
+  }
+
   function renderTrending() {
     const list = trendList(state.trendCat).slice(0, 10);
     const row = $('#trendingRow');
@@ -569,7 +578,7 @@
       return;
     }
     row.innerHTML = list.map((it, i) => {
-      const p = productById(it.platformId);
+      const p = productById(trendBadgeApp(it));
       return `<button type="button" class="poster-card" data-trend="${i}">
         <div class="img-wrap">
           ${it.poster ? `<img src="${esc(it.poster)}" alt="" loading="lazy">` : ''}
