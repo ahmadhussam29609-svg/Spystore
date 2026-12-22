@@ -1,2 +1,4 @@
 tests/
 scripts/
+reports/
+scripts/.audit-state.json
