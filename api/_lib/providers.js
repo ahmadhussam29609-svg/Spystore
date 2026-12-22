@@ -11,16 +11,21 @@ const APPS = {
 // Susunan tetap untuk paparan (platform utama kad dalam "All platforms").
 const APP_ORDER = ['netflix', 'disney', 'hbomax', 'primevideo'];
 
-// ID penyedia TMDB (watch/providers) → aplikasi yang kami jual. Nama = nama provider di TMDB.
+// ID penyedia TMDB (watch/providers) → aplikasi yang kami jual. Komen = nama provider di TMDB.
+// Disahkan dengan /3/watch/providers/{movie,tv} (MY, SG, ID, TH, PH, US dan senarai global), 22 Dis 2026.
 const PROVIDER_MAP = {
-  8: 'netflix',       // Netflix
-  1796: 'netflix',    // Netflix Standard with Ads
-  337: 'disney',      // Disney Plus
-  122: 'disney',      // Hotstar (Disney+ Hotstar)
-  1899: 'hbomax',     // HBO Max
-  119: 'primevideo',  // Amazon Prime Video
-  2100: 'primevideo'  // Amazon Prime Video with Ads
-  // Sengaja TIDAK dimasukkan: 10 Amazon Video, 2 Apple TV Store, 3 Google Play Movies (sewa/beli).
+  8: 'netflix',       // Netflix                          (MY, SG, SEA, US)
+  175: 'netflix',     // Netflix Kids                     (MY, SG, SEA, US) — sebahagian langganan Netflix
+  1796: 'netflix',    // Netflix Standard with Ads        (US)
+  337: 'disney',      // Disney Plus                      (SG, ID tv, US; tiada di MY dalam TMDB)
+  1899: 'hbomax',     // HBO Max                          (MY, SG, SEA, US)
+  119: 'primevideo',  // Amazon Prime Video               (MY, SG, SEA)
+  9: 'primevideo',    // Amazon Prime Video               (US dan rantau lain)
+  2100: 'primevideo'  // Amazon Prime Video with Ads      (US)
+  // Sengaja TIDAK dimasukkan:
+  //   10   Amazon Video (kedai sewa/beli)       2    Apple TV Store (sewa/beli)
+  //   3    Google Play Movies (sewa/beli)       613  Amazon Prime Video Free with Ads (bukan langganan Prime)
+  //   122, 390, 384, 118, 280: tiada lagi dalam senarai provider TMDB.
 };
 
 // ID mengikut aplikasi, untuk /discover (with_watch_providers) — diterbitkan dari PROVIDER_MAP.

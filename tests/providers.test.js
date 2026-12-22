@@ -32,8 +32,23 @@ test('1796 (Netflix with Ads) dikira Netflix', () => {
   assert.deepEqual(ids(providersFor(wp({ ads: [P(1796, 'Netflix Standard with Ads')] }), 'MY')), ['netflix']);
 });
 
-test('kedai sewa/beli lain (Apple TV Store, Google Play) tidak dipetakan', () => {
-  for (const id of [2, 3, 10]) assert.equal(PROVIDER_MAP[id], undefined, `ID ${id}`);
+test('kedai sewa/beli & Prime "Free with Ads" tidak dipetakan', () => {
+  for (const id of [2, 3, 10, 613]) assert.equal(PROVIDER_MAP[id], undefined, `ID ${id}`);
+});
+
+test('Netflix Kids (175) dikira Netflix; Prime Video ID 9 dan 2100 dikira Prime', () => {
+  assert.deepEqual(ids(providersFor(wp({ flatrate: [P(175, 'Netflix Kids')] }), 'MY')), ['netflix']);
+  assert.deepEqual(ids(providersFor(wp({ flatrate: [P(9)] }), 'MY')), ['primevideo']);
+  assert.deepEqual(ids(providersFor(wp({ ads: [P(2100)] }), 'MY')), ['primevideo']);
+});
+
+test('data sebenar TMDB untuk 969681 (MY): hanya Netflix', () => {
+  const real = { results: { MY: {
+    buy: [P(2, 'Apple TV Store'), P(10, 'Amazon Video')],
+    flatrate: [P(8, 'Netflix')],
+    rent: [P(2, 'Apple TV Store'), P(10, 'Amazon Video')]
+  } } };
+  assert.deepEqual(ids(providersFor(real, 'MY')), ['netflix']);
 });
 
 test('Netflix flatrate + Amazon Video sewa → hanya Netflix (kes Spider-Man: Brand New Day)', () => {

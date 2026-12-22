@@ -31,7 +31,7 @@ const WATCH = {
   'movie-500': { results: { MY: { flatrate: [{ provider_id: 119, provider_name: 'Amazon Prime Video' }] } } },
   'tv-700': { results: { MY: { flatrate: [{ provider_id: 8, provider_name: 'Netflix' }] } } }
 };
-const APP_BY_PROVIDERS = { '8|1796': 'netflix', '337|122': 'disney', '1899': 'hbomax', '119|2100': 'primevideo' };
+const APP_BY_PROVIDERS = { '8|175|1796': 'netflix', '337': 'disney', '1899': 'hbomax', '9|119|2100': 'primevideo' };
 
 let calls;
 function installFetch() {
