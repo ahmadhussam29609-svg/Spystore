@@ -8,8 +8,15 @@ const APPS = {
   hbomax: { id: 'hbomax', label: 'HBO Max' },
   primevideo: { id: 'primevideo', label: 'Prime Video' }
 };
-// Susunan tetap untuk paparan (platform utama kad dalam "All platforms").
+// Susunan tetap untuk paparan (platform utama kad dalam "All platforms"). Juga senarai tab trending.
 const APP_ORDER = ['netflix', 'disney', 'hbomax', 'primevideo'];
+
+// Platform langganan yang TIDAK kami jual tetapi dipaparkan di "Tonton di" (tanpa butang langgan).
+// Kunci = ID penyedia TMDB. Tidak masuk APP_ORDER, jadi tiada tab trending untuknya.
+const WATCH_ONLY = {
+  158: { id: 'viu', label: 'Viu' } // Viu (MY, SG, SEA)
+};
+const DISPLAY_ORDER = [...APP_ORDER, 'viu'];
 
 // ID penyedia TMDB (watch/providers) → aplikasi yang kami jual. Komen = nama provider di TMDB.
 // Disahkan dengan /3/watch/providers/{movie,tv} (MY, SG, ID, TH, PH, US dan senarai global), 22 Dis 2026.
@@ -46,7 +53,8 @@ const DISNEY_DISCOVER_REGIONS = [...DISNEY_SEA_REGIONS, DISNEY_LAST_RESORT];
 
 const MONETIZATION = ['flatrate', 'free', 'ads'];
 
-const sortApps = apps => apps.slice().sort((a, b) => APP_ORDER.indexOf(a.id) - APP_ORDER.indexOf(b.id));
+const orderOf = id => { const i = DISPLAY_ORDER.indexOf(id); return i < 0 ? DISPLAY_ORDER.length : i; };
+const sortApps = apps => apps.slice().sort((a, b) => orderOf(a.id) - orderOf(b.id));
 
 // wp = respons TMDB /{movie|tv}/{id}/watch/providers. Pulangkan { apps, others }.
 function providersFor(wp, region = 'MY') {
@@ -56,8 +64,13 @@ function providersFor(wp, region = 'MY') {
   const list = MONETIZATION.flatMap(m => (Array.isArray(reg[m]) ? reg[m] : []));
   for (const p of list) {
     const app = PROVIDER_MAP[p.provider_id];
+    const watchOnly = WATCH_ONLY[p.provider_id];
     if (app) {
       if (!apps.some(a => a.id === app)) apps.push({ ...APPS[app], estimated: false });
+    } else if (watchOnly) {
+      if (!apps.some(a => a.id === watchOnly.id)) {
+        apps.push({ ...watchOnly, estimated: false, logo: p.logo_path ? `https://image.tmdb.org/t/p/w92${p.logo_path}` : '' });
+      }
     } else if (p.provider_name && !others.some(o => o.name === p.provider_name)) {
       others.push({ name: p.provider_name, logo: p.logo_path ? `https://image.tmdb.org/t/p/w92${p.logo_path}` : '' });
     }
@@ -189,6 +202,6 @@ async function mapLimit(list, limit, fn) {
 }
 
 module.exports = {
-  APPS, APP_ORDER, PROVIDER_MAP, PROVIDER_IDS_BY_APP, DISNEY_DISCOVER_REGIONS,
+  APPS, APP_ORDER, WATCH_ONLY, PROVIDER_MAP, PROVIDER_IDS_BY_APP, DISNEY_DISCOVER_REGIONS,
   providersFor, sortApps, verifyDisney, applyDisneyCache, disneyInMalaysia, cacheDb, mapLimit
 };
