@@ -41,7 +41,7 @@ const SERVICES = {
   disney: { label: 'Disney+', types: ['subscription'], app: 'disney' },
   apple: { label: 'Apple TV+', types: ['subscription'], other: /^apple tv(\+| plus)?$/i },
   rakutenviki: { label: 'Rakuten Viki', types: ['subscription', 'free'], other: /viki/i },
-  viu: { label: 'Viu', other: /^viu\b/i } // sumber: sitemap, bukan Movie of the Night
+  viu: { label: 'Viu', app: 'viu', other: /^viu\b/i } // sumber: sitemap; app 'viu' jika providersFor() memaparkannya di "Tonton di"
 };
 const APP_TO_SERVICE = { netflix: 'netflix', primevideo: 'prime', hbomax: 'hbo', disney: 'disney' };
 const VIU_SITEMAPS = [
@@ -218,8 +218,8 @@ function websiteView(det) {
 }
 function shownOn(svc, view) {
   const s = SERVICES[svc];
-  if (s.app) return view.apps.some(a => a.id === s.app);
-  return view.others.some(o => s.other.test(o.name));
+  if (s.app && view.apps.some(a => a.id === s.app)) return true;
+  return Boolean(s.other) && view.others.some(o => s.other.test(o.name));
 }
 function classify(svc, view) {
   if (shownOn(svc, view)) return 'OK';
