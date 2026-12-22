@@ -1,4 +1,4 @@
-/* SPYSTORE — halaman admin */
+/* SW2W — halaman admin */
 (() => {
   'use strict';
   const KEY = 'spystore_admin_key';
@@ -156,7 +156,7 @@
     ].join('');
     return `<details class="card cat-prod" data-pi="${pi}" ${p._open ? 'open' : ''}>
       <summary>
-        <img src="${esc(p.logo || '/assets/img/favicon.png')}" alt="">
+        <img src="${esc(p.logo || '/assets/img/favicon-48.png')}" alt="">
         <span class="sum-main"><span class="sum-name">${esc(p.name || 'New product')}</span>${badges}</span>
         <span class="sum-actions">
           <button type="button" class="icon-btn" data-act="up" data-p="${pi}" aria-label="Move up" ${pi === 0 ? 'disabled' : ''}>↑</button>
@@ -166,7 +166,7 @@
       </summary>
       <div class="prod-body">
         <div class="logo-row">
-          <img class="logo-preview" src="${esc(p.logo || '/assets/img/favicon.png')}" alt="Logo">
+          <img class="logo-preview" src="${esc(p.logo || '/assets/img/favicon-48.png')}" alt="Logo">
           <div>
             <label class="btn btn-ghost btn-sm">Upload logo<input type="file" accept="image/png,image/jpeg,image/webp" data-act="logo" data-p="${pi}" hidden></label>
             <p class="hint">Square image works best. It is resized to 96×96 automatically.</p>

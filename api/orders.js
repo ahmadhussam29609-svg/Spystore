@@ -2,6 +2,7 @@
 // POST  : awam — cipta tempahan baharu. Harga dikira semula di pelayan dari katalog.
 // GET   : admin — senarai tempahan terkini.
 // PATCH : admin — kemas kini status tempahan.
+const { SITE_URL } = require('./_lib/site');
 const crypto = require('crypto');
 const { getDb } = require('./_lib/firebase');
 const { requireAdmin } = require('./_lib/auth');
@@ -31,10 +32,13 @@ const MSG = {
   }
 };
 
+// Rujukan baharu "SW2W-YYMMDD-XXXXXX"; rujukan lama "SPY-…" (sebelum penjenamaan semula) kekal sah.
+const ORDER_REF_RE = /^(SPY|SW2W)-\d{6}-[A-F0-9]{6}$/;
+
 function makeRef() {
   const d = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kuala_Lumpur', year: '2-digit', month: '2-digit', day: '2-digit' })
     .format(new Date()).replace(/-/g, '');
-  return `SPY-${d}-${crypto.randomBytes(3).toString('hex').toUpperCase()}`;
+  return `SW2W-${d}-${crypto.randomBytes(3).toString('hex').toUpperCase()}`;
 }
 
 // Kira semula setiap baris tempahan. Pulangkan { lines, total, needs } atau { error }.
@@ -88,9 +92,8 @@ function telegramText(o) {
     d.email ? `Email: ${html(d.email)}` : '',
     d.roblox ? `Roblox username: ${html(d.roblox)}` : ''
   ].filter(Boolean);
-  const site = process.env.VERCEL_PROJECT_PRODUCTION_URL;
   return [
-    `🛒 <b>New order</b>  <code>${html(o.ref)}</code>`,
+    `🛒 <b>SW2W · New order</b>  <code>${html(o.ref)}</code>`,
     `${when} (MYT) · ${o.lang === 'ms' ? 'Malay' : 'English'} site`,
     '',
     '<b>Items</b>',
@@ -102,7 +105,7 @@ function telegramText(o) {
     ...customer,
     '',
     'Status: <b>New</b> — awaiting payment confirmation.',
-    site ? `Manage orders: https://${site}/admin` : ''
+    `Manage orders: ${SITE_URL}/admin`
   ].filter((x, i, a) => !(x === '' && a[i - 1] === '')).join('\n').trim();
 }
 
@@ -203,7 +206,7 @@ module.exports = async (req, res) => {
     if (!(await requireAdmin(req, res))) return;
     const ref = str(req.body && req.body.ref, 40);
     const status = str(req.body && req.body.status, 20);
-    if (!/^SPY-\d{6}-[A-F0-9]{6}$/.test(ref) || !STATUSES.includes(status)) return res.status(400).json({ error: 'Invalid data.' });
+    if (!ORDER_REF_RE.test(ref) || !STATUSES.includes(status)) return res.status(400).json({ error: 'Invalid data.' });
     if (!db) return res.status(503).json({ error: 'Firestore is not configured.' });
     try {
       await db.collection(COLLECTION).doc(ref).update({ status, updatedAt: new Date().toISOString() });
@@ -220,3 +223,4 @@ module.exports = async (req, res) => {
 
 module.exports.priceOrder = priceOrder;
 module.exports.telegramText = telegramText;
+module.exports.ORDER_REF_RE = ORDER_REF_RE;
