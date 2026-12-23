@@ -59,7 +59,7 @@
           <div><span class="ref">${esc(o.ref)}</span> <span class="muted" style="font-size:.85rem">${esc(new Date(o.createdAt).toLocaleString('en-GB'))}</span>${o.telegram === 'failed' ? ' <span class="badge b-warn" title="This order was not delivered to Telegram">Telegram failed</span>' : ''}</div>
           <select class="status" data-ref="${esc(o.ref)}" aria-label="Status">${Object.entries(STATUS).map(([k, v]) => `<option value="${k}" ${k === o.status ? 'selected' : ''}>${v}</option>`).join('')}</select>
         </div>
-        <ul>${(o.lines || []).map(l => `<li>${esc(l.name)} ${esc(l.optionLabel)}${l.months ? ` · ${l.months} mo` : ''} × ${l.qty} — ${rm2(l.subtotal)}</li>`).join('')}</ul>
+        <ul>${(o.lines || []).map(l => `<li>${esc(l.name)} ${esc(l.optionLabel)}${l.months ? ` · ${l.months} mo` : ''} × ${l.qty}: ${rm2(l.subtotal)}</li>`).join('')}</ul>
         <div class="order-head">
           <div><strong>${esc(o.name)}</strong> · <a href="https://wa.me/${esc(phone)}" target="_blank" rel="noopener">${esc(o.phone)}</a>
             ${d.device ? ` · Device: ${esc(d.device)}` : ''}${d.email ? ` · ${esc(d.email)}` : ''}${d.roblox ? ` · Roblox: ${esc(d.roblox)}` : ''}</div>
@@ -137,10 +137,10 @@
         <tbody>${rows.map(m => m === 1 ? `<tr>
             ${dur ? `<td>${sold1 ? '1 month' : 'Monthly rate <span class="hint">(optional, not sold)</span>'}</td>` : ''}
             <td>${num(pi, oi, 'price', o.price || '')}</td>
-            <td class="promo-col">${num(pi, oi, 'promo', o.promo, '—')}</td></tr>` : `<tr>
+            <td class="promo-col">${num(pi, oi, 'promo', o.promo, '-')}</td></tr>` : `<tr>
             <td>${monthName(m)}</td>
             <td>${num(pi, oi, 'prices', o.prices && o.prices[m], o.price ? (o.price * m).toFixed(2) : '', m)}</td>
-            <td class="promo-col">${num(pi, oi, 'promos', o.promos && o.promos[m], '—', m)}</td></tr>`).join('')}</tbody>
+            <td class="promo-col">${num(pi, oi, 'promos', o.promos && o.promos[m], '-', m)}</td></tr>`).join('')}</tbody>
       </table>
     </div>`;
   }
@@ -180,7 +180,7 @@
           <div><label>Category</label><select data-p="${pi}" data-f="category">${Object.entries(CATS).map(([k, v]) => `<option value="${k}" ${p.category === k ? 'selected' : ''}>${v}</option>`).join('')}</select></div>
           <div><label>Ask customer for</label><select data-p="${pi}" data-f="needs">${Object.entries(NEEDS).map(([k, v]) => `<option value="${k}" ${(p.needs || '') === k ? 'selected' : ''}>${v}</option>`).join('')}</select></div>
           <div><label>Pricing</label><select data-p="${pi}" data-f="pricing">
-            <option value="monthly" ${dur ? 'selected' : ''}>Subscription (1–12 months)</option>
+            <option value="monthly" ${dur ? 'selected' : ''}>Subscription (1-12 months)</option>
             <option value="package" ${dur ? '' : 'selected'}>One-off package (e.g. Robux)</option></select></div>
         </div>
         ${p._new ? `<div class="grid3"><div><label>Product ID</label><input data-p="${pi}" data-f="id" value="${esc(p.id)}" maxlength="40"><p class="hint">Permanent. Letters, numbers and dashes.</p></div></div>` : `<p class="hint">Product ID: <code>${esc(p.id)}</code></p>`}
@@ -188,7 +188,7 @@
 
         ${dur ? `<h4>Durations offered</h4>
         <div class="dur-chips">${MONTHS.map(m => `<label class="dur-chip"><input type="checkbox" data-p="${pi}" data-f="dur" value="${m}" ${p.durations.includes(m) ? 'checked' : ''}><span>${m === 12 ? '1 yr' : m + ' mo'}</span></label>`).join('')}</div>
-        <p class="hint">Tick only the lengths you sell — there is no minimum. For example, untick 1 mo and tick 1 yr for a yearly-only product.</p>` : ''}
+        <p class="hint">Tick only the lengths you sell. There is no minimum. For example, untick 1 mo and tick 1 yr for a yearly-only product.</p>` : ''}
         <h4>${dur ? 'Plans' : 'Packages'}</h4>
         ${p.options.map((o, oi) => planBlock(p, pi, o, oi, dur)).join('')}
         <button type="button" class="btn btn-ghost btn-sm" data-act="add-option" data-p="${pi}">+ Add ${dur ? 'plan' : 'package'}</button>
@@ -320,7 +320,7 @@
       p.logo = await resizeLogo(el.files[0]);
       markDirty();
       renderCatalog();
-      toast('Logo updated — remember to save.');
+      toast('Logo updated. Remember to save.');
     } catch (err) { toast(err.message); }
   }
 
@@ -350,7 +350,7 @@
       toast('Catalog saved.');
     } catch (e) {
       const list = e.errors && e.errors.length ? e.errors : [e.message];
-      box.innerHTML = `<strong>Not saved — please fix:</strong><ul>${list.map(x => `<li>${esc(x)}</li>`).join('')}</ul>`;
+      box.innerHTML = `<strong>Not saved. Please fix:</strong><ul>${list.map(x => `<li>${esc(x)}</li>`).join('')}</ul>`;
       box.hidden = false;
       box.scrollIntoView({ behavior: 'smooth', block: 'center' });
     }

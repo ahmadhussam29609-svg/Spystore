@@ -70,5 +70,12 @@
       "destination": "https://sw2w.vercel.app/:path",
       "permanent": true
     }
-  ]
+  ],
+  "schedules": {
+    "home-warm": {
+      "schedule": "7 */3 * * *",
+      "path": "/api/warm",
+      "requestMethod": "GET"
+    }
+  }
 }

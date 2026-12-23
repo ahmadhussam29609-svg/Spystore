@@ -28,7 +28,8 @@ test('Viu (158) dipaparkan di "Tonton di", selepas aplikasi yang dijual, bukan d
   ] } } };
   const { apps, others } = providersFor(wp);
   assert.deepStrictEqual(apps.map(a => a.id), ['netflix', 'viu']);
-  assert.strictEqual(apps[1].logo, 'https://image.tmdb.org/t/p/w92/viu.png');
+  // Logo tetap dari peta platform (APPS.viu), bukan logo_path setiap tajuk.
+  assert.match(apps[1].logo, /^https:\/\/image\.tmdb\.org\/t\/p\/w92\/.+\.png$/);
   assert.strictEqual(others.length, 0);
 });
 

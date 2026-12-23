@@ -4,8 +4,7 @@
   'use strict';
 
   const WA_NUMBER = '60189066291';
-  const KEYS = { cart: 'spystore_cart_v2', customer: 'spystore_customer_v2', lang: 'spystore_lang', theme: 'spystore_theme' };
-  const PLATFORMS = ['netflix', 'disney', 'hbomax', 'primevideo'];
+  const KEYS = { cart: 'spystore_cart_v2', customer: 'spystore_customer_v2', lang: 'spystore_lang', theme: 'spystore_theme', trendScope: 'spystore_trend_scope' };
   const TREND_CATS = [
     { id: 'series', all: 'tv_my', app: 'series' },
     { id: 'movies', all: 'movie_my', app: 'movies' },
@@ -14,6 +13,8 @@
     { id: 'top', all: 'popcorn', app: 'popcorn' },
     { id: 'exclusive', all: 'only_on', app: 'onlyOn' }
   ];
+  // Mod Sedunia: hanya penapis yang masuk akal untuk senarai trending mingguan TMDB.
+  const WORLD_CATS = ['all', 'series', 'movies', 'top'];
   const NEEDS = {
     device: { label: 'form.device', ph: 'form.devicePh', hint: 'form.deviceHint', type: 'text' },
     email: { label: 'form.email', ph: 'form.emailPh', hint: 'form.emailHint', type: 'email' },
@@ -24,8 +25,10 @@
     lang: 'en',
     products: [],
     cart: readJSON(KEYS.cart, []),
-    trending: null,
+    home: null,
+    trendScope: 'my',
     trendApp: 'all',
+    upType: 'movie',
     trendCat: 'series',
     catalogFilter: 'all',
     results: null,
@@ -40,6 +43,8 @@
   const rm = n => 'RM' + Number(n || 0).toFixed(2).replace(/\.00$/, '');
   const rm2 = n => 'RM' + Number(n || 0).toFixed(2);
   const round2 = n => Math.round(n * 100) / 100;
+  // Teks dari luar (sinopsis TMDB, deskripsi katalog): tiada "—" semasa dipaparkan; julat nombor guna "-".
+  const cleanText = v => String(v ?? '').replace(/\s*\u2014\s*/g, ', ').replace(/(\d)\s*\u2013\s*(\d)/g, '$1-$2');
 
   function t(key, vars) {
     const dict = window.SPY_I18N || {};
@@ -99,6 +104,7 @@
     renderCatalog();
     renderTrendTabs();
     renderTrending();
+    renderExtraRows();
     renderSuggestions();
     if (state.results) renderResults();
     if ($('#titleModal').open) renderTitle();
@@ -137,7 +143,7 @@
     p.category === 'streaming' && p.active !== false && (squash(p.short) === squash(app.label) || squash(p.short) === squash(app.id)));
   const hasDurations = p => Array.isArray(p.durations) && p.durations.length > 0;
   const inStock = p => p.active !== false && p.options.some(o => o.stock > 0);
-  const descOf = p => (state.lang === 'ms' && p.desc_ms) ? p.desc_ms : p.desc;
+  const descOf = p => cleanText((state.lang === 'ms' && p.desc_ms) ? p.desc_ms : p.desc);
   // Sama seperti api/_lib/catalog.js — pelayan tetap kira semula harga semasa tempahan.
   const mapVal = (m, d, legacy) => (m && typeof m === 'object' && m[d] != null && m[d] !== '') ? m[d] : legacy;
   const hasPromo = o => !!(o.promo || o.promo2 || (o.promos && Object.keys(o.promos).length));
@@ -373,7 +379,7 @@
     }).format(order.createdAt ? new Date(order.createdAt) : new Date());
     const items = order.lines.map((l, i) => {
       const plan = [l.optionLabel, l.months ? monthsLabel(l.months) : ''].filter(Boolean).join(' · ');
-      return `${i + 1}. ${l.name} — ${plan}${l.qty > 1 ? ` × ${l.qty}` : ''}\n    ${rm2(l.subtotal)}`;
+      return `${i + 1}. ${l.name}: ${plan}${l.qty > 1 ? ` × ${l.qty}` : ''}\n    ${rm2(l.subtotal)}`;
     });
     const d = data.details;
     return [
@@ -482,7 +488,7 @@
   }
 
   // Sinopsis & genre ikut bahasa: kedua-dua bahasa sudah ada dalam data API (tiada fetch semasa togol).
-  const overviewFor = it => (state.lang === 'ms' && it.overview_ms) || it.overview || '';
+  const overviewFor = it => cleanText((state.lang === 'ms' && it.overview_ms) || it.overview || '');
   function genresFor(it, max = 3) {
     const ids = Array.isArray(it.genreIds) ? it.genreIds : [];
     const names = ids.length
@@ -499,7 +505,8 @@
       it.mediaType !== 'SERIES' && it.runtime ? t('title.minutes', { n: it.runtime }) : '',
       it.rating && it.rating !== 'N/A' ? `★ ${it.rating}` : ''
     ].filter(Boolean).map(x => `<span>${esc(x)}</span>`).join('');
-    return parts + (it.upcoming ? `<span class="badge-soon">${esc(t('watch.upcoming'))}</span>` : '');
+    return parts + (it.upcoming ? `<span class="badge-soon">${esc(t('watch.upcoming'))}</span>` : '')
+      + (it.inCinemas ? `<span class="badge-soon">${esc(t('badge.cinema'))}</span>` : '');
   }
 
   async function runSearch(q) {
@@ -559,39 +566,118 @@
         <div><h2 id="titleModalName" class="modal-title">${esc(it.title)}</h2><div class="meta" style="margin:4px 0 0">${metaLine(it)}${genresFor(it).map(g => `<span class="genre">${esc(g)}</span>`).join('')}</div></div>
       </div>
       <p class="overview">${esc(overviewFor(it) || t('title.noOverview'))}</p>
-      ${providersBlock(it)}`;
+      ${it.trailer ? `<p><a class="btn btn-ghost btn-sm trailer-link" href="https://www.youtube.com/watch?v=${encodeURIComponent(it.trailer)}" target="_blank" rel="noopener">▶ ${esc(t('title.trailer'))}</a></p>` : ''}
+      ${it.releaseMY ? `<p class="muted">${esc(t(it.upcoming ? 'upcoming.date' : 'cinema.date', { date: fmtDate(it.releaseMY) }))}</p>` : ''}
+      ${it.upcoming ? `<p class="notice">${esc(t('title.notYet'))}</p>`
+        : it.inCinemas && !(it.availableApps || []).length ? `<p class="notice">${esc(t('title.inCinemas'))}</p>`
+        : providersBlock(it)}`;
   }
 
-  /* ---------- Trending ---------- */
-  async function loadTrending() {
-    $('#trendingRow').innerHTML = Array.from({ length: 5 }, () => '<div class="poster-card"><div class="img-wrap skeleton"></div></div>').join('');
-    try { state.trending = await getJSON('/api/trending'); } catch { state.trending = null; }
+  /* ---------- Snapshot muka depan (/api/home) ---------- */
+  const itemOf = k => (state.home && state.home.items && state.home.items[k]) || null;
+  const itemsOf = keys => (keys || []).map(itemOf).filter(Boolean);
+  const platformOf = id => ((state.home && state.home.platforms) || []).find(p => p.id === id);
+  function fmtDate(iso) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(String(iso || ''))) return '';
+    return new Intl.DateTimeFormat(state.lang === 'ms' ? 'ms-MY' : 'en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })
+      .format(new Date(`${iso}T00:00:00Z`));
+  }
+  // Logo platform: logo produk kedai jika ada, jika tidak logo TMDB dari snapshot.
+  function appLogo(id) {
+    const p = productById(id);
+    if (p && p.logo) return { src: p.logo, label: p.short };
+    const pl = platformOf(id);
+    return pl ? { src: pl.logo || '/assets/img/favicon-48.png', label: pl.label } : null;
+  }
+
+  async function loadHome() {
+    $('#trendingRow').innerHTML = Array.from({ length: 5 }, () => '<div class="poster-card"><div class="img-wrap skeleton"></div><div class="t"></div><div class="s"></div></div>').join('');
+    try { state.home = await getJSON('/api/home'); } catch { state.home = null; }
+    renderHero();
     renderTrendTabs();
     renderTrending();
+    renderExtraRows();
     renderSuggestions();
   }
 
-  function trendList(catId, app = state.trendApp) {
-    const tr = state.trending;
-    if (!tr) return [];
+  /* ---------- Latar hero: poster trending Malaysia (hiasan sahaja) ---------- */
+  // Dimuat SELEPAS tajuk dan kotak carian (LCP kekal teks). Lapisan mutlak: tiada anjakan susun atur.
+  function renderHero() {
+    const box = $('#heroBg');
+    const posters = (state.home && state.home.hero) || [];
+    const conn = navigator.connection;
+    if (!box || posters.length < 6 || (conn && conn.saveData)) return; // Save-Data: tiada poster langsung
+    const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const rows = 3;
+    const per = Math.ceil(posters.length / rows);
+    box.classList.toggle('static', reduce);
+    box.innerHTML = `<div class="hero-tilt">${Array.from({ length: rows }, (_, r) => {
+      const list = posters.slice(r * per, r * per + per);
+      // Senarai diulang dua kali supaya gelungan animasi bersambung tanpa jurang.
+      const imgs = (reduce ? list : [...list, ...list]).map(src =>
+        `<img src="${esc(src)}" alt="" width="185" height="278" decoding="async" fetchpriority="low" draggable="false">`).join('');
+      return `<div class="hero-strip${r % 2 ? ' rev' : ''}">${imgs}</div>`;
+    }).join('')}</div>`;
+    let pending = box.querySelectorAll('img').length;
+    const done = () => { if (--pending <= 0) box.classList.add('ready'); };
+    box.querySelectorAll('img').forEach(img => { if (img.complete) done(); else { img.onload = done; img.onerror = done; } });
+    setTimeout(() => box.classList.add('ready'), 2500);
+  }
+
+  /* ---------- Trending ---------- */
+  function worldList(catId, app) {
+    let list = itemsOf(state.home && state.home.world);
+    if (app !== 'all') list = list.filter(it => (it.availableApps || []).some(a => a.id === app));
+    if (catId === 'series') list = list.filter(it => it.mediaType === 'SERIES');
+    if (catId === 'movies') list = list.filter(it => it.mediaType === 'MOVIE');
+    if (catId === 'top') list = list.slice().sort((a, b) => (Number(b.rating) || 0) - (Number(a.rating) || 0));
+    return list;
+  }
+
+  function trendList(catId, app = state.trendApp, scope = state.trendScope) {
+    const h = state.home;
+    if (!h || !h.my) return [];
+    if (scope === 'world') return worldList(catId, app);
     const c = TREND_CATS.find(x => x.id === catId);
-    if (app === 'all') return (tr.categories && tr.categories[c.all]) || [];
-    return (tr.byApp && tr.byApp[app] && tr.byApp[app][c.app]) || [];
+    if (!c) return [];
+    if (app === 'all') return itemsOf(h.my.categories && h.my.categories[c.all]);
+    return itemsOf(h.my.byApp && h.my.byApp[app] && h.my.byApp[app][c.app]);
+  }
+
+  // Tab: platform dengan >= 6 tajuk disahkan (dari pelayan). Mod Sedunia: hanya yang ada tajuk.
+  function trendApps() {
+    const tabs = (state.home && state.home.tabs) || [];
+    return ['all', ...(state.trendScope === 'world' ? tabs.filter(a => worldList('all', a).length) : tabs)];
+  }
+
+  // Sub-tajuk trending: platform yang guna sandaran tanpa had masa (usesAllTime dalam snapshot,
+  // termasuk Crunchyroll) dapat teks "paling popular sekarang"; lain-lain kekal teks 12 bulan.
+  function trendSubText(world) {
+    if (world) return t('trending.subWorld');
+    const app = state.trendApp;
+    const meta = app && app !== 'all' && state.home && state.home.my && state.home.my.byApp[app];
+    if (meta && meta.usesAllTime) return t('trending.subAllTime', { platform: meta.label || app });
+    return t('trending.sub');
   }
 
   function renderTrendTabs() {
-    if (!state.trending) { $('#platformTabs').innerHTML = ''; $('#categoryChips').innerHTML = ''; return; }
-    const apps = ['all', ...PLATFORMS.filter(a => state.trending.byApp && state.trending.byApp[a] && (state.trending.byApp[a].all || []).length)];
+    const world = state.trendScope === 'world';
+    $('#trendTitle').textContent = t(world ? 'trending.titleWorld' : 'trending.title');
+    $('#trendSub').textContent = trendSubText(world);
+    document.querySelectorAll('#trendScope [data-scope]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.scope === state.trendScope)));
+    if (!state.home || !state.home.my) { $('#platformTabs').innerHTML = ''; $('#categoryChips').innerHTML = ''; return; }
+    const apps = trendApps();
     if (!apps.includes(state.trendApp)) state.trendApp = 'all';
     $('#platformTabs').innerHTML = apps.map(a => {
-      const p = productById(a);
-      const label = a === 'all' ? t('trending.all') : (p ? p.short : a);
-      return `<button type="button" class="tab" role="tab" data-app="${a}" aria-selected="${a === state.trendApp}">${p ? `<img src="${esc(p.logo || '/assets/img/favicon-48.png')}" alt="" width="20" height="20">` : ''}${esc(label)}</button>`;
+      const logo = a === 'all' ? null : appLogo(a);
+      const label = a === 'all' ? t('trending.all') : (logo ? logo.label : a);
+      return `<button type="button" class="tab" role="tab" data-app="${esc(a)}" aria-selected="${a === state.trendApp}">${logo ? `<img src="${esc(logo.src)}" alt="" width="20" height="20">` : ''}${esc(label)}</button>`;
     }).join('');
-    const cats = TREND_CATS.filter(c => trendList(c.id).length);
-    if (!cats.some(c => c.id === state.trendCat) && cats.length) state.trendCat = cats[0].id;
-    $('#categoryChips').innerHTML = cats.map(c =>
-      `<button type="button" class="chip" data-trend-cat="${c.id}" aria-pressed="${c.id === state.trendCat}">${esc(t('cat.' + c.id))}</button>`).join('');
+    const ids = world ? WORLD_CATS : TREND_CATS.map(c => c.id);
+    const cats = ids.filter(id => trendList(id).length);
+    if (!cats.includes(state.trendCat) && cats.length) state.trendCat = cats[0];
+    $('#categoryChips').innerHTML = cats.map(id =>
+      `<button type="button" class="chip" data-trend-cat="${id}" aria-pressed="${id === state.trendCat}">${esc(t('cat.' + id))}</button>`).join('');
     const note = $('#trendNote');
     note.hidden = state.trendApp !== 'disney';
     note.textContent = t('trending.disneyNote');
@@ -602,23 +688,33 @@
   function trendBadgeApp(it) {
     const apps = it.availableApps || [];
     if (state.trendApp !== 'all' && apps.some(a => a.id === state.trendApp)) return state.trendApp;
-    return apps.length ? apps[0].id : it.platformId;
+    return apps.length ? apps[0].id : null;
   }
 
+  function badgeImg(it) {
+    const id = trendBadgeApp(it);
+    if (!id) return '';
+    const app = (it.availableApps || []).find(a => a.id === id) || {};
+    const logo = appLogo(id) || (app.logo ? { src: app.logo, label: app.label } : null);
+    return logo ? `<img class="badge-app" src="${esc(logo.src)}" alt="${esc(logo.label)}">` : '';
+  }
+
+  const currentTrend = () => trendList(state.trendCat).slice(0, state.trendScope === 'world' ? 30 : 10);
+
   function renderTrending() {
-    const list = trendList(state.trendCat).slice(0, 10);
+    const list = currentTrend();
     const row = $('#trendingRow');
     if (!list.length) {
       row.innerHTML = `<div class="state" style="grid-column:1/-1">${esc(t('trending.empty'))}</div>`;
       return;
     }
+    // Sedunia dan Malaysia: semua tajuk sudah boleh ditonton di Malaysia (ada lencana platform).
     row.innerHTML = list.map((it, i) => {
-      const p = productById(trendBadgeApp(it));
       return `<button type="button" class="poster-card" data-trend="${i}">
         <div class="img-wrap">
           ${it.poster ? `<img src="${esc(it.poster)}" alt="" loading="lazy">` : ''}
           <span class="rank">#${i + 1}</span>
-          ${p ? `<img class="badge-app" src="${esc(p.logo || '/assets/img/favicon-48.png')}" alt="${esc(p.short)}">` : ''}
+          ${badgeImg(it)}
         </div>
         <div class="t">${esc(it.title)}</div>
         <div class="s">${esc([it.year, t(it.mediaType === 'SERIES' ? 'type.series' : 'type.movie'), genresFor(it, 1)[0]].filter(Boolean).join(' · '))}</div>
@@ -627,8 +723,33 @@
     row.scrollLeft = 0;
   }
 
+  /* ---------- Di pawagam & akan datang ---------- */
+  const upcomingList = () => itemsOf(state.home && state.home.upcoming && state.home.upcoming[state.upType === 'tv' ? 'tv' : 'movies']);
+  function rowCards(list, kind) {
+    return list.map((it, i) => `<button type="button" class="poster-card" data-row="${kind}" data-i="${i}">
+        <div class="img-wrap">
+          ${it.poster ? `<img src="${esc(it.poster)}" alt="" loading="lazy">` : ''}
+          ${kind === 'cinema' ? `<span class="badge-flag cinema">${esc(t('badge.cinema'))}</span>` : ''}
+        </div>
+        <div class="t">${esc(it.title)}</div>
+        <div class="s">${esc(it.releaseMY ? t(kind === 'cinema' ? 'cinema.date' : 'upcoming.date', { date: fmtDate(it.releaseMY) }) : '')}</div>
+      </button>`).join('');
+  }
+  function renderExtraRows() {
+    const h = state.home;
+    const cinemas = itemsOf(h && h.cinemas);
+    $('#cinemas').hidden = !cinemas.length;
+    $('#cinemaRow').innerHTML = rowCards(cinemas, 'cinema');
+    const hasUp = h && h.upcoming && ((h.upcoming.movies || []).length || (h.upcoming.tv || []).length);
+    $('#upcoming').hidden = !hasUp;
+    document.querySelectorAll('#upcomingType [data-up]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.up === state.upType)));
+    const up = upcomingList();
+    $('#upcomingRow').innerHTML = up.length ? rowCards(up, 'upcoming') : `<div class="state" style="grid-column:1/-1">${esc(t('upcoming.empty'))}</div>`;
+    $('#upcomingRow').scrollLeft = 0;
+  }
+
   function renderSuggestions() {
-    const picks = [...trendList('series', 'all').slice(0, 2), ...trendList('movies', 'all').slice(0, 2)];
+    const picks = [...trendList('series', 'all', 'my').slice(0, 2), ...trendList('movies', 'all', 'my').slice(0, 2)];
     $('#suggestions').innerHTML = picks.length
       ? `<span class="muted suggest-label">${esc(t('search.popular'))}</span>` + picks.map(it => `<button type="button" data-suggest="${esc(it.title)}">${esc(it.title)}</button>`).join('')
       : '';
@@ -654,9 +775,26 @@
       const res = el.closest('[data-result]');
       if (res && Array.isArray(state.results)) { openTitle(state.results[Number(res.dataset.result)]); return; }
       const tr = el.closest('[data-trend]');
-      if (tr) { openTitle(trendList(state.trendCat).slice(0, 10)[Number(tr.dataset.trend)]); return; }
+      if (tr) { openTitle(currentTrend()[Number(tr.dataset.trend)]); return; }
+      const rc = el.closest('[data-row]');
+      if (rc) { openTitle((rc.dataset.row === 'cinema' ? itemsOf(state.home && state.home.cinemas) : upcomingList())[Number(rc.dataset.i)]); return; }
+      const sc = el.closest('[data-scope]');
+      if (sc) {
+        state.trendScope = sc.dataset.scope === 'world' ? 'world' : 'my';
+        state.trendCat = state.trendScope === 'world' ? 'all' : 'series'; // penapis pertama mod itu
+        try { localStorage.setItem(KEYS.trendScope, state.trendScope); } catch { /* abaikan */ }
+        renderTrendTabs(); renderTrending(); return;
+      }
+      const ut = el.closest('[data-up]');
+      if (ut) { state.upType = ut.dataset.up === 'tv' ? 'tv' : 'movie'; renderExtraRows(); return; }
       const tab = el.closest('[data-app]');
-      if (tab) { state.trendApp = tab.dataset.app; renderTrendTabs(); renderTrending(); return; }
+      if (tab) {
+        state.trendApp = tab.dataset.app;
+        // Pilih cip pertama yang ada tajuk untuk platform ini (cip kosong disembunyikan).
+        const ids = state.trendScope === 'world' ? WORLD_CATS : TREND_CATS.map(c => c.id);
+        state.trendCat = ids.find(id => trendList(id).length) || ids[0];
+        renderTrendTabs(); renderTrending(); return;
+      }
       const tc = el.closest('[data-trend-cat]');
       if (tc) { state.trendCat = tc.dataset.trendCat; renderTrendTabs(); renderTrending(); return; }
       const cf = el.closest('[data-cat]');
@@ -689,15 +827,18 @@
     let saved = null;
     try { saved = localStorage.getItem(KEYS.lang); } catch { /* abaikan */ }
     state.lang = saved === 'ms' || saved === 'my' ? 'ms' : 'en';
+    try { state.trendScope = localStorage.getItem(KEYS.trendScope) === 'world' ? 'world' : 'my'; } catch { /* abaikan */ }
+    if (state.trendScope === 'world') state.trendCat = 'all';
     $('#year').textContent = new Date().getFullYear();
     applyStatic();
+    renderTrendTabs();
     bindEvents();
     saveCart();
     const q = new URLSearchParams(location.search).get('q');
     if (q) $('#searchInput').value = q;
     loadCatalog().then(() => {
       if (q) runSearch(q);
-      loadTrending();
+      loadHome();
     });
   }
 

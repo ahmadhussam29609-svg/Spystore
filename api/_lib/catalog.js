@@ -124,7 +124,7 @@ function sanitizeCatalog(input) {
       options
     });
   });
-  if (JSON.stringify(out).length > MAX_CATALOG_CHARS) errors.push('Catalog is too large — use smaller logo images.');
+  if (JSON.stringify(out).length > MAX_CATALOG_CHARS) errors.push('Catalog is too large. Use smaller logo images.');
   return { products: out.length ? out : null, errors };
 }
 

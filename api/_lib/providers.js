@@ -2,38 +2,61 @@
 // Hanya perkhidmatan LANGGANAN dikira (flatrate/free/ads). Kedai sewa/beli (Amazon Video, Apple TV
 // Store, Google Play Movies) TIDAK dipetakan: tajuk yang hanya boleh disewa di sana bukan "ada di Prime".
 
+const LOGO = path => `https://image.tmdb.org/t/p/w92${path}`;
 const APPS = {
   netflix: { id: 'netflix', label: 'Netflix' },
   disney: { id: 'disney', label: 'Disney+' },
   hbomax: { id: 'hbomax', label: 'HBO Max' },
-  primevideo: { id: 'primevideo', label: 'Prime Video' }
+  primevideo: { id: 'primevideo', label: 'Prime Video' },
+  // Platform langganan lain yang ada data Malaysia di TMDB (/watch/providers/{movie,tv}?watch_region=MY).
+  viu: { id: 'viu', label: 'Viu', logo: LOGO('/nBpJSaPMp3Ivg5Ny13ZU182D9w6.png') },
+  appletv: { id: 'appletv', label: 'Apple TV+', logo: LOGO('/v9SnyvYt0U3KGgBH3Sbh3z4yODe.png') },
+  crunchyroll: { id: 'crunchyroll', label: 'Crunchyroll', logo: LOGO('/uFL3c4Cq8M6WoLymlC5Y8bmGytV.png') },
+  zee5: { id: 'zee5', label: 'Zee5', logo: LOGO('/uQvhdtB8skccsGHmvKi3y5bqBsX.png') },
+  mubi: { id: 'mubi', label: 'MUBI', logo: LOGO('/k7iSlvgWzZuO4zU5PcBjhABMuia.png') },
+  sunnxt: { id: 'sunnxt', label: 'Sun NXT', logo: LOGO('/1T9VcLknesOZZen9ZgLfcDdm5Ys.png') },
+  hoichoi: { id: 'hoichoi', label: 'Hoichoi', logo: LOGO('/8dgAD4EzQWMsyudVwWCFg19998L.png') },
+  lionsgateplay: { id: 'lionsgateplay', label: 'Lionsgate Play', logo: LOGO('/vvUYyCXlJMfKEo24vw4cEMavzvu.png') },
+  curiositystream: { id: 'curiositystream', label: 'Curiosity Stream', logo: LOGO('/oPrhlrmvdq8QDWVXgHLAZz8B2Of.png') },
+  plex: { id: 'plex', label: 'Plex', logo: LOGO('/blAEhvx3XX8sV0fFVFk88FFjubs.png') }
 };
-// Susunan tetap untuk paparan (platform utama kad dalam "All platforms"). Juga senarai tab trending.
-const APP_ORDER = ['netflix', 'disney', 'hbomax', 'primevideo'];
+// 4 platform utama (dijual di kedai), kemudian Viu, kemudian yang lain. Tab trending disusun semula
+// ikut bilangan tajuk selepas Viu (lihat api/_lib/home.js); susunan ini juga susunan "Tonton di".
+const MAIN_APPS = ['netflix', 'disney', 'hbomax', 'primevideo'];
+const APP_ORDER = [...MAIN_APPS, 'viu', 'appletv', 'crunchyroll', 'zee5', 'mubi', 'sunnxt', 'hoichoi', 'lionsgateplay', 'curiositystream', 'plex'];
 
-// Platform langganan lain (Viu, Crunchyroll, iQIYI, dll.) turut dipaparkan di "Tonton di".
-// id = nama provider TMDB yang dipadatkan (cth. 'viu', 'crunchyroll'). Butang beli muncul di laman jika
-// katalog ada produk yang sepadan. Tidak masuk APP_ORDER, jadi tiada tab trending untuknya.
+// Platform langganan lain (tiada dalam PROVIDER_MAP) masih dipaparkan di "Tonton di" dengan nama TMDB.
 const MAX_EXTRA_APPS = 6;
 const slugOf = name => String(name || '').toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '');
 const DISPLAY_ORDER = APP_ORDER;
 
-// ID penyedia TMDB (watch/providers) → aplikasi yang kami jual. Komen = nama provider di TMDB.
-// Disahkan dengan /3/watch/providers/{movie,tv} (MY, SG, ID, TH, PH, US dan senarai global), 22 Dis 2026.
+// ID penyedia TMDB (watch/providers) → aplikasi. Komen = nama provider di TMDB.
+// Disahkan dengan /3/watch/providers/{movie,tv}?watch_region=MY (dan senarai global), 23 Dis 2026.
 const PROVIDER_MAP = {
   8: 'netflix',       // Netflix                          (MY, SG, SEA, US)
-  175: 'netflix',     // Netflix Kids                     (MY, SG, SEA, US) — sebahagian langganan Netflix
+  175: 'netflix',     // Netflix Kids                     (MY) sebahagian langganan Netflix
   1796: 'netflix',    // Netflix Standard with Ads        (US)
   337: 'disney',      // Disney Plus                      (SG, ID tv, US; tiada di MY dalam TMDB)
   1899: 'hbomax',     // HBO Max                          (MY, SG, SEA, US)
   119: 'primevideo',  // Amazon Prime Video               (MY, SG, SEA)
   9: 'primevideo',    // Amazon Prime Video               (US dan rantau lain)
-  2100: 'primevideo'  // Amazon Prime Video with Ads      (US)
-  // Sengaja TIDAK dimasukkan:
-  //   10   Amazon Video (kedai sewa/beli)       2    Apple TV Store (sewa/beli)
-  //   3    Google Play Movies (sewa/beli)       613  Amazon Prime Video Free with Ads (bukan langganan Prime)
-  //   122, 390, 384, 118, 280: tiada lagi dalam senarai provider TMDB.
+  2100: 'primevideo', // Amazon Prime Video with Ads      (US)
+  158: 'viu',         // Viu                              (MY)
+  350: 'appletv',     // Apple TV (langganan Apple TV+)   (MY)
+  283: 'crunchyroll', // Crunchyroll                      (MY)
+  232: 'zee5',        // Zee5                             (MY)
+  11: 'mubi',         // MUBI                             (MY)
+  309: 'sunnxt',      // Sun Nxt                          (MY)
+  315: 'hoichoi',     // Hoichoi                          (MY)
+  561: 'lionsgateplay', // Lionsgate Play                 (MY)
+  190: 'curiositystream', // Curiosity Stream             (MY)
+  538: 'plex'         // Plex                             (MY)
 };
+// Tidak dikira langsung (tidak dipetakan dan tidak dipaparkan di "Tonton di"):
+//   2 Apple TV Store, 3 Google Play Movies, 10 Amazon Video: kedai sewa/beli
+//   161 pawagam; 613 Amazon Prime Video Free with Ads (bukan langganan Prime); 160 iflix (sudah ditutup)
+// iQIYI, WeTV, Tonton dan sooka tiada data Malaysia di TMDB, jadi tiada tab untuknya.
+const EXCLUDED_PROVIDERS = new Set([2, 3, 10, 161, 613, 160]);
 
 // ID mengikut aplikasi, untuk /discover (with_watch_providers) — diterbitkan dari PROVIDER_MAP.
 const PROVIDER_IDS_BY_APP = APP_ORDER.reduce((acc, app) => {
@@ -64,6 +87,7 @@ function providersFor(wp, region = 'MY') {
   const reg = (wp && wp.results && wp.results[region]) || {};
   const list = MONETIZATION.flatMap(m => (Array.isArray(reg[m]) ? reg[m] : []));
   for (const p of list) {
+    if (EXCLUDED_PROVIDERS.has(p.provider_id)) continue;
     const app = PROVIDER_MAP[p.provider_id];
     if (app) {
       if (!apps.some(a => a.id === app)) apps.push({ ...APPS[app], estimated: false });
@@ -200,6 +224,6 @@ async function mapLimit(list, limit, fn) {
 }
 
 module.exports = {
-  APPS, APP_ORDER, PROVIDER_MAP, PROVIDER_IDS_BY_APP, DISNEY_DISCOVER_REGIONS,
+  APPS, APP_ORDER, MAIN_APPS, PROVIDER_MAP, EXCLUDED_PROVIDERS, PROVIDER_IDS_BY_APP, DISNEY_DISCOVER_REGIONS,
   providersFor, sortApps, verifyDisney, applyDisneyCache, disneyInMalaysia, cacheDb, mapLimit
 };
