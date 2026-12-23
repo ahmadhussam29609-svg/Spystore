@@ -1,9 +1,9 @@
-/* SW2W (Where to Watch) — carian & trending "di mana nak tonton", dengan kedai SPYSTORE by SW2W (katalog, troli, pesanan).
-   Kunci localStorage spystore_* dikekalkan dengan sengaja (troli, bahasa, tema pelanggan sedia ada). */
+/* SW2W (Where to Watch): carian & trending "di mana nak tonton" di Malaysia. Tiada jualan.
+   Kunci localStorage spystore_* dikekalkan dengan sengaja (bahasa, tema; KEYS tidak diubah supaya
+   cleanupOldStorage kekal sama). */
 (() => {
   'use strict';
 
-  const WA_NUMBER = '60189066291';
   const KEYS = { cart: 'spystore_cart_v2', customer: 'spystore_customer_v2', lang: 'spystore_lang', theme: 'spystore_theme', trendScope: 'spystore_trend_scope' };
   const TREND_CATS = [
     { id: 'series', all: 'tv_my', app: 'series' },
@@ -15,35 +15,21 @@
   ];
   // Mod Sedunia: hanya penapis yang masuk akal untuk senarai trending mingguan TMDB.
   const WORLD_CATS = ['all', 'series', 'movies', 'top'];
-  const NEEDS = {
-    device: { label: 'form.device', ph: 'form.devicePh', hint: 'form.deviceHint', type: 'text' },
-    email: { label: 'form.email', ph: 'form.emailPh', hint: 'form.emailHint', type: 'email' },
-    roblox: { label: 'form.roblox', ph: 'form.robloxPh', hint: 'form.robloxHint', type: 'text' }
-  };
-
   const state = {
     lang: 'en',
-    products: [],
-    cart: readJSON(KEYS.cart, []),
     home: null,
     trendScope: 'my',
     trendApp: 'all',
     upType: 'movie',
     trendCat: 'series',
-    catalogFilter: 'all',
     results: null,
-    lastQuery: '',
-    openProduct: null,
-    checkoutDone: null
+    lastQuery: ''
   };
 
   /* ---------- Utiliti ---------- */
   const $ = (sel, root = document) => root.querySelector(sel);
   const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const rm = n => 'RM' + Number(n || 0).toFixed(2).replace(/\.00$/, '');
-  const rm2 = n => 'RM' + Number(n || 0).toFixed(2);
-  const round2 = n => Math.round(n * 100) / 100;
-  // Teks dari luar (sinopsis TMDB, deskripsi katalog): tiada "—" semasa dipaparkan; julat nombor guna "-".
+  // Teks dari luar (sinopsis TMDB): tiada "—" semasa dipaparkan; julat nombor guna "-".
   const cleanText = v => String(v ?? '').replace(/\s*\u2014\s*/g, ', ').replace(/(\d)\s*\u2013\s*(\d)/g, '$1-$2');
 
   function t(key, vars) {
@@ -51,14 +37,6 @@
     let s = (dict[state.lang] && dict[state.lang][key]) ?? (dict.en && dict.en[key]) ?? key;
     if (vars) for (const [k, v] of Object.entries(vars)) s = s.split(`{${k}}`).join(v);
     return s;
-  }
-  const monthsLabel = n => n === 12 ? t('product.year') : t(n > 1 ? 'product.months' : 'product.month', { n });
-
-  function readJSON(key, fallback) {
-    try { const v = JSON.parse(localStorage.getItem(key)); return v ?? fallback; } catch { return fallback; }
-  }
-  function writeJSON(key, val) {
-    try { localStorage.setItem(key, JSON.stringify(val)); } catch { /* storan penuh/disekat */ }
   }
 
   let toastTimer;
@@ -76,7 +54,6 @@
     return r.json();
   }
 
-  const waLink = text => `https://wa.me/${WA_NUMBER}${text ? `?text=${encodeURIComponent(text)}` : ''}`;
   const openDialog = id => { const d = document.getElementById(id); if (!d.open) d.showModal(); };
   const closeDialog = id => { const d = document.getElementById(id); if (d.open) d.close(); };
 
@@ -93,23 +70,18 @@
     lt.setAttribute('aria-label', t('lang.switch'));
     lt.title = t('lang.switch');
     updateThemeButton();
-    document.querySelectorAll('[data-wa]').forEach(a => { a.href = waLink(t('wa.enquiry')); a.target = '_blank'; a.rel = 'noopener'; });
   }
 
   function setLang(lang) {
     state.lang = lang === 'ms' ? 'ms' : 'en';
     try { localStorage.setItem(KEYS.lang, state.lang); } catch { /* abaikan */ }
     applyStatic();
-    renderCatalogFilter();
-    renderCatalog();
     renderTrendTabs();
     renderTrending();
     renderExtraRows();
     renderSuggestions();
     if (state.results) renderResults();
     if ($('#titleModal').open) renderTitle();
-    if ($('#cartDrawer').open) { if (state.checkoutDone) renderDone(); else renderCart(); }
-    if ($('#productModal').open && state.openProduct) state.openProduct();
   }
 
   function currentTheme() { return document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light'; }
@@ -126,14 +98,16 @@
     updateThemeButton();
   }
 
-  /* ---------- Katalog ---------- */
-  const productById = id => state.products.find(p => p.id === id);
-  // Rujukan tempahan "SPY-…" (awalan kedai SPYSTORE). Admin juga menerima "SW2W-…" yang dibuat seketika sebelum ini.
-  const ORDER_REF_RE = /^(SPY|SW2W)-\d{6}-[A-F0-9]{6}$/;
-  // Laman rasmi platform (laman utama sahaja), dipapar bersebelahan butang beli supaya "Tonton di" kekal neutral.
+  /* ---------- Platform ---------- */
+  // Logo tempatan untuk empat platform utama (TMDB tidak dihantar untuk platform ini dalam data pelayan).
+  const APP_LOGOS = {
+    netflix: '/assets/img/apps/netflix.webp', disney: '/assets/img/apps/disney.webp',
+    hbomax: '/assets/img/apps/hbomax.webp', primevideo: '/assets/img/apps/primevideo.webp'
+  };
+  // Laman rasmi platform (laman utama sahaja), jika tiada pautan terus ke tajuk.
   const APP_HOME = {
     netflix: 'https://www.netflix.com/my/', disney: 'https://www.disneyplus.com/en-my', hbomax: 'https://www.hbomax.com/my/en',
-    primevideo: 'https://www.primevideo.com/', viu: 'https://www.viu.com/ott/my/', youtube: 'https://www.youtube.com/premium'
+    primevideo: 'https://www.primevideo.com/', viu: 'https://www.viu.com/ott/my/'
   };
   const appHome = app => APP_HOME[app.id] || APP_HOME[String(app.label || '').toLowerCase().replace(/[^a-z]/g, '')] || (/^https:\/\//.test(app.homepage || '') ? app.homepage : '');
   // Platform tempatan yang TIDAK dijejak automatik: pautan carian rasmi (disahkan dengan curl), atau laman
@@ -150,334 +124,10 @@
   const initials = label => String(label || '?').replace(/[^\p{L}\p{N} ]/gu, '').split(/\s+/).filter(Boolean).map(w => w[0]).join('').slice(0, 2).toUpperCase() || '?';
   const textBadge = (label, color) => `<span class="provider-badge" style="background:${/^#[0-9a-f]{6}$/i.test(color || '') ? color : '#556'}" aria-hidden="true">${esc(initials(label))}</span>`;
   const keyOf = it => (it && (it.key || it.id)) || '';
-  // Produk untuk platform tontonan: ID sama dahulu (netflix, disney, ...), kemudian nama pendek produk
-  // yang sama dengan nama platform (cth. produk 'viu-premium-lite' dengan nama pendek "Viu").
-  const squash = s => String(s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
-  const productForApp = app => productById(app.id) || state.products.find(p =>
-    p.category === 'streaming' && p.active !== false && (squash(p.short) === squash(app.label) || squash(p.short) === squash(app.id)));
-  const hasDurations = p => Array.isArray(p.durations) && p.durations.length > 0;
-  const inStock = p => p.active !== false && p.options.some(o => o.stock > 0);
-  const descOf = p => cleanText((state.lang === 'ms' && p.desc_ms) ? p.desc_ms : p.desc);
-  // Sama seperti api/_lib/catalog.js — pelayan tetap kira semula harga semasa tempahan.
-  const mapVal = (m, d, legacy) => (m && typeof m === 'object' && m[d] != null && m[d] !== '') ? m[d] : legacy;
-  const hasPromo = o => !!(o.promo || o.promo2 || (o.promos && Object.keys(o.promos).length));
-  function promoActive(p) {
-    if (!p.options.some(hasPromo)) return false;
-    return !p.promoEnds || Date.now() < Date.parse(p.promoEnds);
-  }
-  function regularPrice(p, o, months) {
-    if (!hasDurations(p) || !months || months === 1) return o.price;
-    return mapVal(o.prices, months, months === 2 ? o.price2 : null) || round2(o.price * months);
-  }
-  function unitPrice(p, o, months) {
-    const regular = regularPrice(p, o, months);
-    if (!promoActive(p)) return regular;
-    if (!hasDurations(p) || !months || months === 1) return o.promo || o.price;
-    const pm = mapVal(o.promos, months, months === 2 ? o.promo2 : null);
-    if (pm) return pm;
-    return o.promo ? Math.min(regular, round2(o.promo * months)) : regular;
-  }
-  // Tempoh terpendek yang dijual (tiada minimum: produk boleh dijual 1 tahun sahaja)
-  const firstDur = p => hasDurations(p) ? p.durations[0] : null;
-  const perLabel = p => { const d = firstDur(p); return !d ? '' : d === 1 ? t('price.perMonth') : `/ ${monthsLabel(d)}`; };
-  const minPrice = p => Math.min(...p.options.map(o => unitPrice(p, o, firstDur(p))));
-  const minRegular = p => Math.min(...p.options.map(o => regularPrice(p, o, firstDur(p))));
-  // Harga dengan harga asal dipotong jika promosi aktif
-  function priceHtml(now, was) {
-    return now < was ? `<s class="was">${esc(rm(was))}</s> ${esc(rm(now))}` : esc(rm(now));
-  }
-  function promoBadge(p) {
-    if (!promoActive(p)) return '';
-    const label = (state.lang === 'ms' && p.promoLabel_ms) ? p.promoLabel_ms : (p.promoLabel || t('promo.badge'));
-    const ends = p.promoEnds ? new Intl.DateTimeFormat(state.lang === 'ms' ? 'ms-MY' : 'en-GB', { day: 'numeric', month: 'short' }).format(new Date(p.promoEnds)) : '';
-    return `<span class="promo-badge">${esc(label)}</span>${ends ? `<span class="promo-ends">${esc(t('promo.ends', { date: ends }))}</span>` : ''}`;
-  }
-
-  async function loadCatalog() {
-    try {
-      state.products = (await getJSON('/api/catalog')).products;
-    } catch {
-      try { state.products = (await getJSON('/data/catalog.json')).products; } catch { state.products = []; }
-    }
-    state.products = state.products.filter(p => p.active !== false);
-    // Buang item yang tiada lagi dalam katalog — tetapi jangan kosongkan troli jika katalog gagal dimuat.
-    if (state.products.length) {
-      state.cart = state.cart.filter(it => {
-        const p = productById(it.productId);
-        return p && p.options.some(o => o.key === it.optionKey);
-      });
-      saveCart();
-    }
-    state.catalogReady = true;
-    if ($('#cartDrawer').open) renderCart();
-    renderCatalogFilter();
-    renderCatalog();
-  }
-
-  function renderCatalogFilter() {
-    const cats = ['all', ...new Set(state.products.map(p => p.category))];
-    $('#catalogFilter').innerHTML = cats.map(c =>
-      `<button type="button" class="chip" data-cat="${esc(c)}" aria-pressed="${c === state.catalogFilter}">${esc(t('catalog.' + c))}</button>`).join('');
-  }
-
-  function renderCatalog() {
-    const list = state.products.filter(p => state.catalogFilter === 'all' || p.category === state.catalogFilter);
-    $('#productGrid').innerHTML = list.map(p => {
-      const ok = inStock(p);
-      return `<button type="button" class="product${ok ? '' : ' disabled'}" data-product="${esc(p.id)}">
-        <div class="product-top">
-          <img src="${esc(p.logo || '/assets/img/favicon-48.png')}" alt="" width="48" height="48" loading="lazy">
-          <div><div class="product-name">${esc(p.name)}</div><div class="tags"><span class="tag">${esc(p.type)}</span>${promoBadge(p)}</div></div>
-        </div>
-        <p class="product-desc">${esc(descOf(p))}</p>
-        <div class="product-foot">
-          <span class="price">${(p.options || []).length > 1 || hasDurations(p) ? `<small>${esc(t('price.from'))} </small>` : ''}${priceHtml(minPrice(p), minRegular(p))}${hasDurations(p) ? `<small> ${esc(perLabel(p))}</small>` : ''}</span>
-          <span class="stock${ok ? '' : ' out'}">${esc(t(ok ? 'stock.in' : 'stock.out'))}</span>
-        </div>
-      </button>`;
-    }).join('');
-  }
-
-  /* ---------- Modal produk ---------- */
-  function openProduct(id) {
-    const p = productById(id);
-    if (!p) return;
-    const firstOpt = p.options.find(o => o.stock > 0) || p.options[0];
-    const sel = { optionKey: firstOpt.key, months: hasDurations(p) ? p.durations[0] : null, qty: 1 };
-    const body = $('#productModalBody');
-
-    const render = () => {
-      const o = p.options.find(x => x.key === sel.optionKey);
-      const unit = unitPrice(p, o, sel.months);
-      const ok = o.stock > 0;
-      const perMo = hasDurations(p) ? ` ${perLabel(p)}` : '';
-      body.innerHTML = `
-        <button type="button" class="icon-btn modal-close" data-close aria-label="${esc(t('close'))}">✕</button>
-        <div class="product-top">
-          <img src="${esc(p.logo || '/assets/img/favicon-48.png')}" alt="" width="48" height="48">
-          <div><h2 id="productModalName" class="modal-title">${esc(p.name)}</h2><div class="tags"><span class="tag">${esc(p.type)}</span>${promoBadge(p)}</div></div>
-        </div>
-        <p class="muted" style="margin-top:12px">${esc(descOf(p))}</p>
-        ${p.options.length > 1 ? `
-          <div class="option-label">${esc(t(hasDurations(p) ? 'product.plan' : 'product.package'))}</div>
-          <div class="option-grid">${p.options.map(x => `
-            <label class="option"><input type="radio" name="opt" value="${esc(x.key)}" ${x.key === sel.optionKey ? 'checked' : ''} ${x.stock > 0 ? '' : 'disabled'}>
-              <span>${esc(x.label)}<small>${x.stock > 0 ? priceHtml(unitPrice(p, x, firstDur(p)), regularPrice(p, x, firstDur(p))) + esc(perMo) : esc(t('stock.out'))}</small></span></label>`).join('')}
-          </div>` : ''}
-        ${hasDurations(p) ? `
-          <div class="option-label">${esc(t('product.duration'))}</div>
-          <div class="option-grid">${p.durations.map(m => `
-            <label class="option"><input type="radio" name="months" value="${m}" ${m === sel.months ? 'checked' : ''}>
-              <span>${esc(monthsLabel(m))}<small>${priceHtml(unitPrice(p, o, m), regularPrice(p, o, m))}</small></span></label>`).join('')}
-          </div>` : ''}
-        <div class="option-label">${esc(t('product.qty'))}</div>
-        <div class="qty"><button type="button" data-qty="-1" aria-label="${esc(t('qty.less'))}">−</button><span aria-live="polite">${sel.qty}</span><button type="button" data-qty="1" aria-label="${esc(t('qty.more'))}">+</button></div>
-        <div class="total-row"><span class="muted">${esc(t('product.total'))}</span><strong>${rm2(unit * sel.qty)}</strong></div>
-        ${ok ? '' : `<p class="notice">${esc(t('product.outNotice'))}</p>`}
-        <div class="actions">
-          <button type="button" class="btn btn-ghost" data-add ${ok ? '' : 'disabled'}>${esc(t('product.add'))}</button>
-          <button type="button" class="btn btn-primary" data-buy ${ok ? '' : 'disabled'}>${esc(t('product.buy'))}</button>
-        </div>`;
-    };
-
-    body.onchange = e => {
-      if (e.target.name === 'opt') sel.optionKey = e.target.value;
-      if (e.target.name === 'months') sel.months = Number(e.target.value);
-      render();
-      const again = body.querySelector(`input[name="${e.target.name}"][value="${CSS.escape(e.target.value)}"]`);
-      if (again) again.focus();
-    };
-    body.onclick = e => {
-      const q = e.target.closest('[data-qty]');
-      if (q) { sel.qty = Math.min(10, Math.max(1, sel.qty + Number(q.dataset.qty))); render(); return; }
-      if (e.target.closest('[data-add]')) { addToCart(p.id, sel); closeDialog('productModal'); toast(t('product.added', { name: p.short })); return; }
-      if (e.target.closest('[data-buy]')) { addToCart(p.id, sel); closeDialog('productModal'); openCart(); }
-    };
-    state.openProduct = render;
-    render();
-    openDialog('productModal');
-  }
-
-  /* ---------- Troli ---------- */
-  function saveCart() {
-    writeJSON(KEYS.cart, state.cart);
-    const n = state.cart.reduce((s, it) => s + it.qty, 0);
-    const el = $('#cartCount');
-    el.textContent = n;
-    el.hidden = n === 0;
-  }
-
-  function addToCart(productId, sel) {
-    const existing = state.cart.find(it => it.productId === productId && it.optionKey === sel.optionKey && it.months === sel.months);
-    if (existing) existing.qty = Math.min(10, existing.qty + sel.qty);
-    else state.cart.push({ productId, optionKey: sel.optionKey, months: sel.months, qty: sel.qty });
-    saveCart();
-  }
-
-  // Abaikan item yang produknya belum dimuat atau sudah dibuang (elak ralat bila katalog lambat).
-  function cartLines() {
-    return state.cart.map((it, i) => {
-      const p = productById(it.productId);
-      const o = p && p.options.find(x => x.key === it.optionKey);
-      if (!o) return null;
-      const unit = unitPrice(p, o, it.months);
-      return { i, p, o, it, unit, subtotal: round2(unit * it.qty) };
-    }).filter(Boolean);
-  }
-
-  function openCart() {
-    state.checkoutDone = null;
-    renderCart();
-    openDialog('cartDrawer');
-  }
-
-  function renderCart() {
-    const box = $('#cartContent');
-    if (!state.catalogReady && state.cart.length) {
-      box.innerHTML = `<div class="state">${esc(t('cart.loading'))}</div>`;
-      return;
-    }
-    const lines = cartLines();
-    if (!lines.length) {
-      box.innerHTML = `<div class="state">${esc(t('cart.empty'))}<br><br><button type="button" class="btn btn-primary btn-sm" data-goto-catalog>${esc(t('cart.browse'))}</button></div>`;
-      return;
-    }
-    const total = round2(lines.reduce((s, l) => s + l.subtotal, 0));
-    const needs = [...new Set(lines.map(l => l.p.needs).filter(Boolean))];
-    const form = $('#checkoutForm');
-    const saved = form ? Object.fromEntries(new FormData(form)) : readJSON(KEYS.customer, {});
-    box.innerHTML = `
-      <div class="cart-list">${lines.map(l => `
-        <div class="cart-item">
-          <img src="${esc(l.p.logo || '/assets/img/favicon-48.png')}" alt="" width="40" height="40">
-          <div><div class="n">${esc(l.p.short)} · ${esc(l.o.label)}</div>
-            <div class="d">${l.it.months ? `${esc(monthsLabel(l.it.months))} · ` : ''}${l.it.qty} × ${rm2(l.unit)}</div></div>
-          <div class="r"><div class="n">${rm2(l.subtotal)}</div><button type="button" data-remove="${l.i}">${esc(t('cart.remove'))}</button></div>
-        </div>`).join('')}
-      </div>
-      <div class="total-row" style="margin:0"><span class="muted">${esc(t('product.total'))}</span><strong>${rm2(total)}</strong></div>
-      <form class="form" id="checkoutForm" novalidate>
-        <div class="field"><label for="fName">${esc(t('form.name'))}</label><input id="fName" name="name" autocomplete="name" required maxlength="80" value="${esc(saved.name || '')}"></div>
-        <div class="field"><label for="fPhone">${esc(t('form.phone'))}</label><input id="fPhone" name="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="0123456789" required maxlength="20" value="${esc(saved.phone || '')}"></div>
-        ${needs.map(n => {
-          const f = NEEDS[n];
-          return `<div class="field"><label for="f_${n}">${esc(t(f.label))}</label><input id="f_${n}" name="${n}" type="${f.type}" placeholder="${esc(t(f.ph))}" required maxlength="120" value="${esc(saved[n] || '')}"><div class="hint">${esc(t(f.hint))}</div></div>`;
-        }).join('')}
-        <p class="notice">${t('form.notice')}</p>
-        <button type="submit" class="btn btn-primary btn-block">${esc(t('form.submit'))}</button>
-      </form>`;
-  }
-
-  function validateCheckout(f) {
-    const v = name => (f.elements[name] ? f.elements[name].value.trim() : '');
-    const data = { name: v('name'), phone: v('phone').replace(/[^\d+]/g, ''), details: {} };
-    if (data.name.length < 2) return { error: t('err.name'), field: 'name' };
-    if (/^0\d{8,10}$/.test(data.phone)) data.phone = '6' + data.phone;
-    data.phone = data.phone.replace(/^\+/, '');
-    if (!/^\d{9,15}$/.test(data.phone)) return { error: t('err.phone'), field: 'phone' };
-    for (const n of Object.keys(NEEDS)) {
-      if (!f.elements[n]) continue;
-      const val = v(n);
-      if (!val) return { error: t('err.required', { field: t(NEEDS[n].label) }), field: n };
-      if (n === 'email' && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(val)) return { error: t('err.email'), field: n };
-      if (n === 'roblox' && !/^[A-Za-z0-9_]{3,20}$/.test(val)) return { error: t('err.roblox'), field: n };
-      data.details[n] = val;
-    }
-    return { data };
-  }
-
-  // Templat mesej WhatsApp kepada admin (format *tebal* WhatsApp).
-  function buildWaText(order, data) {
-    const date = new Intl.DateTimeFormat(state.lang === 'ms' ? 'ms-MY' : 'en-GB', {
-      timeZone: 'Asia/Kuala_Lumpur', day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit'
-    }).format(order.createdAt ? new Date(order.createdAt) : new Date());
-    const items = order.lines.map((l, i) => {
-      const plan = [l.optionLabel, l.months ? monthsLabel(l.months) : ''].filter(Boolean).join(' · ');
-      return `${i + 1}. ${l.name}: ${plan}${l.qty > 1 ? ` × ${l.qty}` : ''}\n    ${rm2(l.subtotal)}`;
-    });
-    const d = data.details;
-    return [
-      `*${t('wa.header')}*`,
-      `${t('wa.ref')}: ${order.ref}`,
-      `${t('wa.date')}: ${date}`,
-      '',
-      `*${t('wa.items')}*`,
-      ...items,
-      '',
-      `*${t('wa.total')}: ${rm2(order.total)}*`,
-      '',
-      `*${t('wa.customer')}*`,
-      `${t('wa.name')}: ${data.name}`,
-      `${t('wa.phone')}: +${data.phone}`,
-      d.device ? `${t('wa.device')}: ${d.device}` : null,
-      d.email ? `${t('wa.email')}: ${d.email}` : null,
-      d.roblox ? `${t('wa.roblox')}: ${d.roblox}` : null,
-      '',
-      t('wa.closing')
-    ].filter(x => x !== null).join('\n');
-  }
-
-  async function submitCheckout(form) {
-    const res = validateCheckout(form);
-    if (res.error) {
-      toast(res.error);
-      if (form.elements[res.field]) form.elements[res.field].focus();
-      return;
-    }
-    const data = res.data;
-    writeJSON(KEYS.customer, { name: data.name, phone: form.elements.phone.value.trim(), ...data.details });
-    const btn = form.querySelector('[type="submit"]');
-    btn.disabled = true;
-    btn.textContent = t('form.sending');
-
-    const items = state.cart.map(it => ({ productId: it.productId, optionKey: it.optionKey, months: it.months, qty: it.qty }));
-    let order;
-    try {
-      const r = await fetch('/api/orders', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...data, items, lang: state.lang }) });
-      const j = await r.json().catch(() => ({}));
-      if (r.status === 400) {
-        toast(j.error || t('err.order'));
-        btn.disabled = false;
-        btn.textContent = t('form.submit');
-        return;
-      }
-      if (!r.ok || !j.ref) throw new Error('server');
-      order = j;
-    } catch {
-      // Pelayan tidak dapat dihubungi — jangan halang pelanggan, terus ke WhatsApp.
-      const local = cartLines();
-      order = {
-        ref: 'SPY-' + Date.now().toString(36).toUpperCase(),
-        lines: local.map(l => ({ name: l.p.short, optionLabel: l.o.label, months: l.it.months, qty: l.it.qty, subtotal: l.subtotal })),
-        total: round2(local.reduce((s, l) => s + l.subtotal, 0))
-      };
-    }
-
-    state.cart = [];
-    saveCart();
-    state.checkoutDone = { order, data };
-    renderDone();
-  }
-
-  function renderDone() {
-    const { order, data } = state.checkoutDone;
-    $('#toast').hidden = true;
-    $('#cartContent').innerHTML = `
-      <div class="success">
-        <div class="ok" aria-hidden="true">✓</div>
-        <h3>${esc(t('done.title'))}</h3>
-        <p class="muted">${esc(t('done.text'))}</p>
-        <p>${esc(t('done.ref'))}: <span class="ref">${esc(order.ref)}</span></p>
-        <p><strong>${rm2(order.total)}</strong></p>
-        <a class="btn btn-wa btn-block" href="${esc(waLink(buildWaText(order, data)))}" target="_blank" rel="noopener">${esc(t('done.button'))}</a>
-      </div>`;
-  }
-
   /* ---------- Carian ---------- */
   function appChip(app) {
-    const p = productForApp(app);
-    const logo = p ? p.logo : (app.logo || '');
-    const label = app.label || (p && p.short) || app.id;
+    const logo = APP_LOGOS[app.id] || app.logo || '';
+    const label = app.label || app.id;
     // Label kecil: "Mungkin" (anggaran Disney+ atau padanan Viu 'medium'), "Disahkan admin" (entri manual).
     const likely = app.estimated ? `<span class="provider-sub" title="${esc(t('watch.likelyHint'))}">${esc(t('watch.likely'))}</span>`
       : app.maybe ? `<span class="provider-sub" title="${esc(t('watch.viuMaybeHint'))}">${esc(t('watch.likely'))}</span>`
@@ -490,7 +140,6 @@
     return `<span class="provider" data-source="${esc(app.source || '')}">
       ${logo ? `<img src="${esc(logo)}" alt="" width="26" height="26">` : textBadge(label, app.color)}
       <span class="provider-text"><span class="provider-name">${esc(label)}</span>${likely}${link}</span>
-      ${p && inStock(p) ? `<button type="button" class="btn btn-primary" data-product="${esc(p.id)}">${esc(t('watch.subscribe', { price: rm(minPrice(p)) }))}</button>` : ''}
     </span>`;
   }
 
@@ -652,11 +301,10 @@
     return new Intl.DateTimeFormat(state.lang === 'ms' ? 'ms-MY' : 'en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })
       .format(new Date(`${iso}T00:00:00Z`));
   }
-  // Logo platform: logo produk kedai jika ada, jika tidak logo TMDB dari snapshot.
+  // Logo platform: logo tempatan (empat platform utama), jika tidak logo TMDB dari snapshot.
   function appLogo(id) {
-    const p = productById(id);
-    if (p && p.logo) return { src: p.logo, label: p.short };
     const pl = platformOf(id);
+    if (APP_LOGOS[id]) return { src: APP_LOGOS[id], label: pl ? pl.label : id };
     return pl ? { src: pl.logo || '/assets/img/favicon-48.png', label: pl.label } : null;
   }
 
@@ -833,12 +481,6 @@
     });
     document.addEventListener('click', e => {
       const el = e.target;
-      const prod = el.closest('[data-product]');
-      if (prod) {
-        if (el.closest('#titleModal')) closeDialog('titleModal');
-        openProduct(prod.dataset.product);
-        return;
-      }
       const sug = el.closest('[data-suggest]');
       if (sug) { $('#searchInput').value = sug.dataset.suggest; runSearch(sug.dataset.suggest); return; }
       const res = el.closest('[data-result]');
@@ -866,21 +508,10 @@
       }
       const tc = el.closest('[data-trend-cat]');
       if (tc) { state.trendCat = tc.dataset.trendCat; renderTrendTabs(); renderTrending(); return; }
-      const cf = el.closest('[data-cat]');
-      if (cf) { state.catalogFilter = cf.dataset.cat; renderCatalogFilter(); renderCatalog(); return; }
-      if (el.closest('[data-open-cart]')) { openCart(); return; }
-      const rmBtn = el.closest('[data-remove]');
-      if (rmBtn) { state.cart.splice(Number(rmBtn.dataset.remove), 1); saveCart(); renderCart(); return; }
-      if (el.closest('[data-goto-catalog]')) { closeDialog('cartDrawer'); location.hash = '#catalog'; return; }
       const close = el.closest('[data-close]');
       if (close) { close.closest('dialog').close(); return; }
       if (el.tagName === 'DIALOG') el.close();
     });
-
-    document.addEventListener('submit', e => {
-      if (e.target.id === 'checkoutForm') { e.preventDefault(); submitCheckout(e.target); }
-    });
-    $('#productModal').addEventListener('close', () => { state.openProduct = null; });
   }
 
   // Laman lama menyimpan akaun, kata laluan & pesanan dalam pelayar — padam semuanya.
@@ -902,13 +533,10 @@
     applyStatic();
     renderTrendTabs();
     bindEvents();
-    saveCart();
     const q = new URLSearchParams(location.search).get('q');
     if (q) $('#searchInput').value = q;
-    loadCatalog().then(() => {
-      if (q) runSearch(q);
-      loadHome();
-    });
+    if (q) runSearch(q);
+    loadHome();
   }
 
   init();

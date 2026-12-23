@@ -49,7 +49,7 @@ for (const a of [...Object.values(LOCAL_APPS), ...Object.values(OTHER_APPS)]) AP
 const LOCAL_ORDER = Object.keys(LOCAL_APPS);
 // Pendaftaran penuh (pilihan platform dalam admin): platform TMDB, tempatan, kemudian lain-lain.
 const REGISTRY_ORDER = [];
-// 4 platform utama (dijual di kedai), kemudian Viu, kemudian yang lain. Tab trending disusun semula
+// 4 platform utama, kemudian Viu, kemudian yang lain. Tab trending disusun semula
 // ikut bilangan tajuk selepas Viu (lihat api/_lib/home.js); susunan ini juga susunan "Tonton di".
 const MAIN_APPS = ['netflix', 'disney', 'hbomax', 'primevideo'];
 const APP_ORDER = [...MAIN_APPS, 'viu', 'appletv', 'crunchyroll', 'zee5', 'mubi', 'sunnxt', 'hoichoi', 'lionsgateplay', 'curiositystream', 'plex'];
@@ -107,7 +107,7 @@ const DISNEY_DISCOVER_REGIONS = [...DISNEY_SEA_REGIONS, DISNEY_LAST_RESORT];
 const MONETIZATION = ['flatrate', 'free', 'ads'];
 
 const orderOf = id => { const i = DISPLAY_ORDER.indexOf(id); return i < 0 ? DISPLAY_ORDER.length : i; };
-// Stabil: aplikasi yang dijual ikut APP_ORDER, platform lain kekal dalam susunan asal TMDB.
+// Stabil: aplikasi utama ikut APP_ORDER, platform lain kekal dalam susunan asal TMDB.
 const sortApps = apps => apps.map((a, i) => [a, i]).sort((x, y) => orderOf(x[0].id) - orderOf(y[0].id) || x[1] - y[1]).map(x => x[0]);
 
 // wp = respons TMDB /{movie|tv}/{id}/watch/providers. Pulangkan { apps, others }.
