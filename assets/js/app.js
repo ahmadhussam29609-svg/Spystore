@@ -522,6 +522,24 @@
     } catch { /* abaikan */ }
   }
 
+  /* ---------- Tatal automatik baris poster (desktop sahaja) ---------- */
+  // Trending: tatal ikut tetikus sahaja. Di Pawagam & Akan Datang: juga bergerak sendiri.
+  // Telefon dan peranti sentuh tidak disentuh (swipe + scroll-snap kekal).
+  const ROWS = [['trendingRow', false, 'row.trending'], ['cinemaRow', true, 'row.cinema'], ['upcomingRow', true, 'row.upcoming']];
+  function setupRowScroll() {
+    const RA = window.RowAutoscroll;
+    if (!RA || !window.matchMedia) return;
+    const mq = matchMedia('(hover: hover) and (pointer: fine)');
+    const apply = () => ROWS.forEach(([id, autoplay, labelKey]) => {
+      const row = document.getElementById(id);
+      if (!row) return;
+      if (mq.matches) RA.attach(row, { edgeHover: true, autoplay, labelKey, t });
+      else RA.detach(row);
+    });
+    apply();
+    if (mq.addEventListener) mq.addEventListener('change', apply);
+  }
+
   function init() {
     cleanupOldStorage();
     let saved = null;
@@ -533,6 +551,7 @@
     applyStatic();
     renderTrendTabs();
     bindEvents();
+    setupRowScroll();
     const q = new URLSearchParams(location.search).get('q');
     if (q) $('#searchInput').value = q;
     if (q) runSearch(q);

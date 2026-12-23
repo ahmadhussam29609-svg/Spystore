@@ -107,6 +107,11 @@ window.SPY_I18N = {
     'cinema.date': 'Released {date}',
 
     'upcoming.title': 'Coming Soon',
+    'row.trending': 'Trending list, scroll left or right',
+    'row.cinema': 'In cinemas list, scroll left or right',
+    'row.upcoming': 'Coming soon list, scroll left or right',
+    'row.prev': 'Scroll left',
+    'row.next': 'Scroll right',
     'upcoming.sub': 'New films in Malaysian cinemas and new series in the next 90 days.',
     'upcoming.type': 'Type',
     'upcoming.movies': 'Films',
@@ -265,6 +270,11 @@ window.SPY_I18N = {
     'cinema.date': 'Ditayangkan {date}',
 
     'upcoming.title': 'Akan Datang',
+    'row.trending': 'Senarai Trending, tatal kiri atau kanan',
+    'row.cinema': 'Senarai Di Pawagam, tatal kiri atau kanan',
+    'row.upcoming': 'Senarai Akan Datang, tatal kiri atau kanan',
+    'row.prev': 'Tatal ke kiri',
+    'row.next': 'Tatal ke kanan',
     'upcoming.sub': 'Filem baharu di pawagam Malaysia dan siri baharu dalam 90 hari akan datang.',
     'upcoming.type': 'Jenis',
     'upcoming.movies': 'Filem',
