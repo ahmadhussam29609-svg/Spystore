@@ -82,7 +82,7 @@ function telegramText(o) {
   const items = o.lines.map((l, i) => {
     const plan = [l.optionLabel, l.months ? `${l.months} month${l.months > 1 ? 's' : ''}` : ''].filter(Boolean).join(' · ');
     const promo = l.promo ? ` <i>(promo, was ${money(l.regular)})</i>` : '';
-    return `${i + 1}. <b>${html(l.name)}</b> — ${html(plan)}${l.qty > 1 ? ` × ${l.qty}` : ''}\n    ${money(l.subtotal)}${promo}`;
+    return `${i + 1}. <b>${html(l.name)}</b>: ${html(plan)}${l.qty > 1 ? ` × ${l.qty}` : ''}\n    ${money(l.subtotal)}${promo}`;
   });
   const d = o.details;
   const customer = [
@@ -104,7 +104,7 @@ function telegramText(o) {
     '<b>Customer</b>',
     ...customer,
     '',
-    'Status: <b>New</b> — awaiting payment confirmation.',
+    'Status: <b>New</b>, awaiting payment confirmation.',
     `Manage orders: ${SITE_URL}/admin`
   ].filter((x, i, a) => !(x === '' && a[i - 1] === '')).join('\n').trim();
 }

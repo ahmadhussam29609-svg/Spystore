@@ -38,7 +38,9 @@ const TRANSLATIONS = {
   ] },
   'movie-500': { translations: [{ iso_639_1: 'ms', iso_3166_1: 'MY', data: { overview: '   ' } }] }
 };
-const APP_BY_PROVIDERS = { '8|175|1796': 'netflix', '337': 'disney', '1899': 'hbomax', '9|119|2100': 'primevideo' };
+// ID provider (with_watch_providers) → aplikasi, termasuk platform tambahan (Viu, Apple TV+, ...).
+const { PROVIDER_IDS_BY_APP } = require('../api/_lib/providers');
+const APP_BY_PROVIDERS = Object.fromEntries(Object.entries(PROVIDER_IDS_BY_APP).map(([app, ids]) => [ids, app]));
 
 let calls;
 function installFetch() {
@@ -67,7 +69,21 @@ function installFetch() {
   };
 }
 
-const { buildTrending } = require('../api/trending')._test;
+// Trending Malaysia dari pembina snapshot (api/_lib/home.js), dipaparkan dalam bentuk lama /api/trending.
+const home = require('../api/_lib/home');
+async function buildTrending({ dayKey }) {
+  const tmdb = home.createTmdb({ key: 'test-key' });
+  const r = await home._test.buildTrendingMY({ tmdb, dayKey, deadline: Infinity, now: Date.now });
+  const { view } = home._test;
+  const byApp = {};
+  for (const [app, lists] of Object.entries(r.byApp)) {
+    byApp[app] = { label: lists.label };
+    for (const [n, list] of Object.entries(lists)) if (Array.isArray(list)) byApp[app][n] = list.map(c => view(c, app));
+  }
+  const categories = {};
+  for (const [n, list] of Object.entries(r.categories)) categories[n] = list.map(c => view(c, c.availableApps[0].id));
+  return { byApp, categories, counts: r.counts, stats: tmdb.stats };
+}
 const keysOf = list => list.map(x => x.id);
 
 test('calon Prime yang hanya Netflix flatrate + Amazon Video sewa dibuang dari Prime', async () => {
@@ -135,15 +151,17 @@ test('calon yang watch/providers gagal tidak dipaparkan', async () => {
   assert.ok(!keysOf(categories.new_in).includes(500));
 });
 
-test('bilangan panggilan TMDB sama seperti sebelum translations ditambah (24 = 21 discover + 3 butiran)', async () => {
+test('bilangan panggilan TMDB terkawal: 5 discover setiap platform utama, 2 setiap platform tambahan, 1 butiran setiap tajuk', async () => {
   installFetch();
   let total = 0;
   const base = global.fetch;
   global.fetch = async url => { total++; return base(url); };
   await buildTrending({ dayKey: TODAY, startKey: START });
-  assert.equal(total, 24);
-  assert.equal(calls.discover, 21);
+  const extras = Object.keys(PROVIDER_IDS_BY_APP).length - 4;
+  // 4 x 5 + extras x 2 + 1 (pilih rantau Disney+); butiran: 3 tajuk
+  assert.equal(calls.discover, 4 * 5 + extras * 2 + 1);
   assert.equal(Object.values(calls.watch).reduce((a, b) => a + b, 0), 3);
+  assert.equal(total, calls.discover + 3);
 });
 
 test('trending: overview kekal English, overview_ms dari translations (ms-MY diutamakan, kosong = null), genreIds', async () => {
