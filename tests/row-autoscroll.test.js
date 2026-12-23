@@ -74,13 +74,14 @@ function fakeEl(tag, attrs = {}, kids = []) {
   return el;
 }
 
-test('klon: aria-hidden="true", tabindex="-1" (tidak boleh difokus), dibina sekali sahaja', () => {
+test('klon: aria-hidden="true" dan inert (Tab & pembaca skrin melangkau), dibina sekali sahaja', () => {
   const row = fakeEl('DIV', { id: 'cinemaRow' }, [0, 1, 2].map(i => fakeEl('BUTTON', { class: 'poster-card', 'data-i': String(i), id: 'c' + i }, [fakeEl('A', { href: '#' })])));
   assert.equal(RA.buildClones(row), 3);
   assert.equal(row.children.length, 6);
   const clones = row.children.slice(3);
   for (const c of clones) {
     assert.equal(c.getAttribute('aria-hidden'), 'true');
+    assert.ok(c.hasAttribute('inert'), 'inert');
     assert.equal(c.getAttribute('tabindex'), '-1');
     assert.ok(c.hasAttribute('data-ras-clone'));
     assert.equal(c.getAttribute('id'), null, 'tiada id pendua');
@@ -128,4 +129,11 @@ test('label baharu ada dalam BM dan EN, tanpa "—"', () => {
     assert.notEqual(d.en[k], d.ms[k], k);
   }
   assert.ok(!read('assets/js/row-autoscroll.js').replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '').includes('\u2014'));
+});
+
+test('kabus tepi hanya setinggi poster (tidak menutup tajuk & tarikh kad)', () => {
+  const css = read('assets/css/style.css');
+  assert.match(css, /\.ras-fade \{[^}]*height: var\(--ras-poster-h/);
+  assert.doesNotMatch(css, /\.ras-fade \{[^}]*bottom:/);
+  assert.match(read('assets/js/row-autoscroll.js'), /setProperty\('--ras-poster-h'/);
 });

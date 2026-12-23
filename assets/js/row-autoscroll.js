@@ -52,9 +52,9 @@
   }
   function smoothstep(x) { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); }
 
-  // Klon set kad asal sekali di hujung baris. Klon disembunyikan daripada pembaca skrin
-  // (aria-hidden) dan tidak boleh difokus (tabindex -1), tetapi masih boleh diklik dengan tetikus
-  // kerana ia kelihatan semasa pusingan (inert akan menghalang klik).
+  // Klon set kad asal sekali di hujung baris. Klon ialah aria-hidden="true" dan inert: pembaca skrin
+  // dan kekunci Tab melangkaunya. inert juga menghalang klik pada klon, jadi klik di atas klon
+  // diteruskan kepada kad asal yang sama oleh pendengar klik baris (lihat onCloneClick).
   var FOCUSABLE = 'a[href], button, input, select, textarea, [tabindex]';
   function buildClones(row) {
     removeClones(row);
@@ -63,6 +63,7 @@
       var c = el.cloneNode(true);
       c.setAttribute('data-ras-clone', '');
       c.setAttribute('aria-hidden', 'true');
+      c.setAttribute('inert', '');
       c.setAttribute('tabindex', '-1');
       c.removeAttribute('id');
       Array.prototype.forEach.call(c.querySelectorAll(FOCUSABLE), function (f) { f.setAttribute('tabindex', '-1'); });
@@ -177,6 +178,9 @@
       var gap = orig.length > 1 ? orig[1].offsetLeft - first.offsetLeft - first.offsetWidth : 14;
       s.step = first.offsetWidth + gap;
       s.setW = s.contentW + gap;
+      // Kabus dan anak panah hanya meliputi poster, bukan tajuk dan tarikh kad.
+      var img = first.querySelector('.img-wrap');
+      if (img) wrapEl.style.setProperty('--ras-poster-h', img.offsetHeight + 'px');
     }
 
     // Bina semula: dipanggil apabila kandungan baris dilukis semula (tukar tab, muat semula data,
@@ -290,6 +294,20 @@
       }
     };
     var onFocusOut = function (e) { if (!wrapEl.contains(e.relatedTarget)) { s.focused = false; refreshPause(); } };
+    // Klon inert tidak menerima klik; pelayar menghantar klik kepada baris atau pembalut. Cari klon di bawah
+    // penuding (geometri) dan klik kad asal yang sepadan, supaya butiran tajuk dibuka seperti biasa.
+    var onCloneClick = function (e) {
+      if (!s.looping || (e.target !== row && e.target !== wrapEl)) return;
+      var clones = row.querySelectorAll('[data-ras-clone]');
+      for (var i = 0; i < clones.length; i++) {
+        var r = clones[i].getBoundingClientRect();
+        if (e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom) {
+          var orig = originalsOf()[i];
+          if (orig) orig.click();
+          return;
+        }
+      }
+    };
     var onArrowL = function () { stepBy(-1, ARROW_CARDS); };
     var onArrowR = function () { stepBy(1, ARROW_CARDS); };
 
@@ -300,6 +318,7 @@
     wrapEl.addEventListener('focusin', onFocusIn);
     wrapEl.addEventListener('focusout', onFocusOut);
     row.addEventListener('keydown', onKey);
+    wrapEl.addEventListener('click', onCloneClick);
     L.btn.addEventListener('click', onArrowL);
     R.btn.addEventListener('click', onArrowR);
 

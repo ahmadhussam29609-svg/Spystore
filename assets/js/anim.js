@@ -1,4 +1,4 @@
-/* Animasi halus SW2W (termasuk kedai SPYSTORE) — tidak mengubah susun atur, warna atau kandungan.
+/* Animasi halus SW2W: tidak mengubah susun atur, warna atau kandungan.
    1. Lenis: tatalan lancar, diselaraskan dengan GSAP ScrollTrigger (satu jam/ticker).
    2. Tajuk h1/h2: muncul perkataan demi perkataan (GSAP SplitText + ScrollTrigger), sekali sahaja.
    3. Kad: muncul berselang (Motion inView + animate), sekali sahaja; hover: naik sedikit, bayang lembut.
@@ -47,26 +47,59 @@
   }
 
   // ---------- 2. Tajuk: perkataan demi perkataan ----------
+  // SplitText kadang-kadang tidak meninggalkan ruang antara perkataan (cth. tajuk dalam seksyen yang
+  // masih tersembunyi semasa dipecah: "ComingSoon"). Pastikan ada satu ruang selepas setiap perkataan
+  // kecuali yang terakhir. Perkataan ialah inline-block, jadi ruang ini yang memberi jarak.
+  function keepSpaces(words) {
+    for (var i = 0; i < words.length - 1; i++) {
+      var next = words[i].nextSibling;
+      var hasSpace = false;
+      while (next && next !== words[i + 1]) {
+        if (next.nodeType === 3 && /\s/.test(next.nodeValue)) { hasSpace = true; break; }
+        next = next.nextSibling;
+      }
+      if (!hasSpace) words[i].parentNode.insertBefore(document.createTextNode(' '), words[i].nextSibling);
+    }
+  }
   function setupHeading(h) {
     var split = SplitText.create(h, { type: 'words', wordsClass: 'anim-word', aria: 'auto' });
-    gsap.set(split.words, { autoAlpha: 0, y: WORD.y });
-    var st = ScrollTrigger.create({
-      trigger: h,
-      start: 'top 90%',
-      once: true,
-      onEnter: function () {
-        h.dataset.animPlayed = '1';
-        gsap.to(split.words, {
-          autoAlpha: 1, y: 0, duration: WORD.duration, ease: EASE_GSAP, stagger: WORD.stagger,
-          clearProps: 'transform' // selepas siap, tiada transform tertinggal
-        });
+    keepSpaces(split.words);
+    // Keadaan awal dengan gaya inline, BUKAN gsap.set: untuk tajuk dalam seksyen yang masih tersembunyi
+    // (display: none), GSAP mengalihkan elemen sementara untuk membaca transform dan ruang antara
+    // perkataan hilang ("ComingSoon"). gsap.to di bawah hanya berjalan bila tajuk sudah kelihatan.
+    split.words.forEach(function (w) { w.style.opacity = '0'; w.style.visibility = 'hidden'; w.style.transform = 'translate(0px, ' + WORD.y + 'px)'; });
+    // Tajuk dalam seksyen tersembunyi (Di Pawagam, Akan Datang sebelum data dimuat) tiada kedudukan:
+    // ScrollTrigger akan menganggapnya "sudah masuk" dan GSAP menganimasikan elemen tersembunyi
+    // (ruang antara perkataan hilang). Jadi pencetus hanya dibina bila tajuk sudah dipaparkan.
+    var st = null, ro = null;
+    function arm() {
+      if (!h.getClientRects().length) {
+        if (!ro && window.ResizeObserver) {
+          ro = new ResizeObserver(function () { if (h.getClientRects().length) { ro.disconnect(); ro = null; arm(); } });
+          ro.observe(h);
+        }
+        return;
       }
-    });
+      st = ScrollTrigger.create({
+        trigger: h,
+        start: 'top 90%',
+        once: true,
+        onEnter: function () {
+          h.dataset.animPlayed = '1';
+          gsap.to(split.words, {
+            autoAlpha: 1, y: 0, duration: WORD.duration, ease: EASE_GSAP, stagger: WORD.stagger,
+            clearProps: 'transform' // selepas siap, tiada transform tertinggal
+          });
+        }
+      });
+    }
+    arm();
     // Tukar bahasa menggantikan teks tajuk. Buang label aria lama; jika belum dimainkan, pecah semula.
     var mo = new MutationObserver(function () {
       if (split.words[0] && h.contains(split.words[0])) return; // perubahan oleh SplitText sendiri
       mo.disconnect();
-      st.kill();
+      if (st) st.kill();
+      if (ro) { ro.disconnect(); ro = null; }
       // SplitText memulihkan teks LAMA yang disimpannya semasa revert/pecah semula, jadi simpan teks baharu dahulu.
       var text = h.textContent;
       split.revert();

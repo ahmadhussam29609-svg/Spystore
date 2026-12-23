@@ -226,3 +226,60 @@ test('sub-tajuk trending: "yang terkini didahulukan" untuk semua tab Malaysia (B
   }
   assert.ok(!/usesAllTime/.test(src));
 });
+
+test('tiada SPYSTORE yang dilihat pengguna (FAQ dibuang); nama dalaman spystore_* kekal', () => {
+  const d = i18n();
+  for (const lang of ['en', 'ms']) {
+    const bad = Object.entries(d[lang]).filter(([, v]) => /spystore/i.test(String(v))).map(([k]) => k);
+    assert.deepEqual(bad, [], lang);
+    assert.equal(d[lang]['faq.q5'], undefined);
+  }
+  const html = stripHtmlComments(read('index.html'));
+  assert.doesNotMatch(html.replace(/spystore\.vercel\.app|spystore_\w+/gi, ''), /spystore/i);
+  assert.match(read('assets/js/app.js'), /cart: 'spystore_cart_v2'/, 'kunci localStorage tidak diubah');
+});
+
+test('footer: atribusi JustWatch (BM dan EN) dengan pautan justwatch.com; TMDB dan Movie of the Night kekal', () => {
+  const d = i18n();
+  assert.match(d.en['footer.legal'], /Streaming availability data by <a href="https:\/\/www\.justwatch\.com\/" target="_blank" rel="noopener">JustWatch<\/a>/);
+  assert.match(d.ms['footer.legal'], /Data ketersediaan penstriman oleh <a href="https:\/\/www\.justwatch\.com\/" target="_blank" rel="noopener">JustWatch<\/a>/);
+  for (const lang of ['en', 'ms']) {
+    assert.match(d[lang]['footer.legal'], /themoviedb\.org/);
+    assert.match(d[lang]['footer.legal'], /movieofthenight\.com/);
+  }
+});
+
+test('Akan Datang disusun ikut tarikh keluar terdekat; contoh carian dari Trending dengan sandaran statik', () => {
+  const app = read('assets/js/app.js');
+  assert.match(app, /const upcomingList = \(\) => byRelease\(/);
+  const src = app.match(/const byRelease = [\s\S]*?\.map\(x => x\[0\]\);/)[0];
+  const byRelease = new Function(src + '; return byRelease;')();
+  const out = byRelease([{ t: 'c', releaseMY: '2027-01-04' }, { t: 'x' }, { t: 'a', releaseMY: '2026-12-24' }, { t: 'b', releaseMY: '2026-12-24' }]);
+  assert.deepEqual(out.map(x => x.t), ['a', 'b', 'c', 'x']);
+  assert.match(app, /trendList\('series', 'all', 'my'\)\.slice\(0, 3\)/);
+  assert.match(app, /t\('search\.placeholder'\)/, 'sandaran statik');
+  const d = i18n();
+  assert.equal(d.en['search.placeholderDyn'], 'e.g. {titles}…');
+  assert.equal(d.ms['search.placeholderDyn'], 'Cth: {titles}…');
+});
+
+test('bahasa lalai: pilihan tersimpan diutamakan, kemudian navigator.language "ms*" → BM', () => {
+  const app = read('assets/js/app.js');
+  const m = app.match(/if \(saved === 'ms' \|\| saved === 'my'\) state\.lang = 'ms';[\s\S]*?: 'en';/);
+  assert.ok(m, 'logik bahasa lalai');
+  const pick = (saved, language) => { const state = {}; const navigator = { language }; new Function('state', 'saved', 'navigator', m[0])(state, saved, navigator); return state.lang; };
+  assert.equal(pick(null, 'ms-MY'), 'ms');
+  assert.equal(pick(null, 'ms'), 'ms');
+  assert.equal(pick(null, 'en-US'), 'en');
+  assert.equal(pick(null, 'mss'), 'en');
+  assert.equal(pick('en', 'ms-MY'), 'en', 'pilihan tersimpan diutamakan');
+  assert.equal(pick('ms', 'en-GB'), 'ms');
+  assert.equal(pick(null, ''), 'en');
+});
+
+test('tajuk dianimasikan: ruang antara perkataan dipelihara; pencetus hanya bila tajuk dipaparkan', () => {
+  const a = read('assets/js/anim.js');
+  assert.match(a, /keepSpaces\(split\.words\)/);
+  assert.match(a, /if \(!h\.getClientRects\(\)\.length\)/);
+  assert.doesNotMatch(a, /gsap\.set\(split\.words/);
+});

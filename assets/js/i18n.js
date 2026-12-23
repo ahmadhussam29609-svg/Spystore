@@ -11,7 +11,7 @@ window.SPY_I18N = {
 
     close: 'Close',
 
-    'lang.switch': 'Bahasa Melayu',
+    'lang.switch': 'BM, tukar ke Bahasa Melayu',
 
     'theme.dark': 'Switch to dark mode',
     'theme.light': 'Switch to light mode',
@@ -22,6 +22,7 @@ window.SPY_I18N = {
 
     'search.label': 'Search films or series',
     'search.placeholder': 'e.g. Squid Game, Moana 2, The Last of Us…',
+    'search.placeholderDyn': 'e.g. {titles}…',
     'search.button': 'Search',
     'search.clear': 'Clear',
     'search.popular': 'Popular:',
@@ -150,7 +151,7 @@ window.SPY_I18N = {
     'footer.tag': 'Find where to watch films and series in Malaysia.',
     'footer.copy': 'SW2W · Where to Watch',
     'footer.faq': 'FAQ',
-    'footer.legal': 'Film and series data provided by <a href="https://www.themoviedb.org/" target="_blank" rel="noopener">TMDB</a>; Disney+ Malaysia availability by <a href="https://www.movieofthenight.com/about/api" target="_blank" rel="noopener">Movie of the Night</a>. This product uses the TMDB API but is not endorsed or certified by TMDB. Netflix, Disney+, HBO Max, Prime Video, Viu and other platform names are trademarks of their respective owners; SW2W is not affiliated with them.',
+    'footer.legal': 'Film and series data provided by <a href="https://www.themoviedb.org/" target="_blank" rel="noopener">TMDB</a>. Streaming availability data by <a href="https://www.justwatch.com/" target="_blank" rel="noopener">JustWatch</a>; Disney+ Malaysia availability by <a href="https://www.movieofthenight.com/about/api" target="_blank" rel="noopener">Movie of the Night</a>. This product uses the TMDB API but is not endorsed or certified by TMDB. Netflix, Disney+, HBO Max, Prime Video, Viu and other platform names are trademarks of their respective owners; SW2W is not affiliated with them.',
 
     'faq.q1': 'Where does the "where to watch" data come from?',
     'faq.a1': 'Availability comes from TMDB/JustWatch for Malaysia. Viu titles are also matched from Viu Malaysia\'s official site, and Disney+ titles are checked against the Malaysian Disney+ catalogue via Movie of the Night. Titles marked “Likely” could not be fully confirmed. Catalogues change, so please double-check on the platform.',
@@ -159,9 +160,7 @@ window.SPY_I18N = {
     'faq.q3': 'A title shows the wrong platform. What should I do?',
     'faq.a3': 'Open the title and use “Report”. We check every report and correct the listing.',
     'faq.q4': 'Is SW2W free?',
-    'faq.a4': 'Yes. SW2W is free to use with no account and no sign-up.',
-    'faq.q5': 'What happened to SPYSTORE?',
-    'faq.a5': 'SPYSTORE is no longer part of SW2W. SW2W is now only a where-to-watch guide for Malaysia.'
+    'faq.a4': 'Yes. SW2W is free to use with no account and no sign-up.'
   },
   ms: {
     skip: 'Langkau ke kandungan',
@@ -174,7 +173,7 @@ window.SPY_I18N = {
 
     close: 'Tutup',
 
-    'lang.switch': 'English',
+    'lang.switch': 'EN, switch to English',
 
     'theme.dark': 'Tukar ke mod gelap',
     'theme.light': 'Tukar ke mod cerah',
@@ -185,6 +184,7 @@ window.SPY_I18N = {
 
     'search.label': 'Cari filem atau siri',
     'search.placeholder': 'Cth: Squid Game, Moana 2, The Last of Us…',
+    'search.placeholderDyn': 'Cth: {titles}…',
     'search.button': 'Cari',
     'search.clear': 'Kosongkan',
     'search.popular': 'Popular:',
@@ -313,7 +313,7 @@ window.SPY_I18N = {
     'footer.tag': 'Cari di mana nak tonton filem dan siri di Malaysia.',
     'footer.copy': 'SW2W · Where to Watch',
     'footer.faq': 'Soalan lazim',
-    'footer.legal': 'Data filem & siri disediakan oleh <a href="https://www.themoviedb.org/" target="_blank" rel="noopener">TMDB</a>; ketersediaan Disney+ Malaysia oleh <a href="https://www.movieofthenight.com/about/api" target="_blank" rel="noopener">Movie of the Night</a>. Produk ini menggunakan API TMDB tetapi tidak disokong atau diperakui oleh TMDB. Netflix, Disney+, HBO Max, Prime Video, Viu dan nama platform lain ialah tanda dagangan pemilik masing-masing; SW2W tidak bergabung dengan mereka.',
+    'footer.legal': 'Data filem & siri disediakan oleh <a href="https://www.themoviedb.org/" target="_blank" rel="noopener">TMDB</a>. Data ketersediaan penstriman oleh <a href="https://www.justwatch.com/" target="_blank" rel="noopener">JustWatch</a>; ketersediaan Disney+ Malaysia oleh <a href="https://www.movieofthenight.com/about/api" target="_blank" rel="noopener">Movie of the Night</a>. Produk ini menggunakan API TMDB tetapi tidak disokong atau diperakui oleh TMDB. Netflix, Disney+, HBO Max, Prime Video, Viu dan nama platform lain ialah tanda dagangan pemilik masing-masing; SW2W tidak bergabung dengan mereka.',
 
     'faq.q1': 'Dari mana maklumat "di mana nak tonton"?',
     'faq.a1': 'Ketersediaan dari TMDB/JustWatch untuk Malaysia. Tajuk Viu juga dipadankan dari laman rasmi Viu Malaysia, dan tajuk Disney+ disemak dengan katalog Disney+ Malaysia melalui Movie of the Night. Tajuk bertanda “Mungkin” belum dapat disahkan sepenuhnya. Katalog boleh berubah, jadi sila semak di platform.',
@@ -322,8 +322,6 @@ window.SPY_I18N = {
     'faq.q3': 'Tajuk menunjukkan platform yang salah. Apa perlu saya buat?',
     'faq.a3': 'Buka tajuk itu dan tekan “Laporkan”. Kami semak setiap laporan dan betulkan senarai.',
     'faq.q4': 'Adakah SW2W percuma?',
-    'faq.a4': 'Ya. SW2W percuma tanpa akaun dan tanpa pendaftaran.',
-    'faq.q5': 'Apa jadi dengan SPYSTORE?',
-    'faq.a5': 'SPYSTORE bukan lagi sebahagian daripada SW2W. SW2W kini hanya panduan di mana nak tonton di Malaysia.'
+    'faq.a4': 'Ya. SW2W percuma tanpa akaun dan tanpa pendaftaran.'
   }
 };

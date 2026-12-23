@@ -80,6 +80,7 @@
     renderTrending();
     renderExtraRows();
     renderSuggestions();
+    renderPlaceholder();
     if (state.results) renderResults();
     if ($('#titleModal').open) renderTitle();
   }
@@ -316,6 +317,7 @@
     renderTrending();
     renderExtraRows();
     renderSuggestions();
+    renderPlaceholder();
   }
 
   /* ---------- Latar hero: poster trending Malaysia (hiasan sahaja) ---------- */
@@ -437,7 +439,12 @@
   }
 
   /* ---------- Di pawagam & akan datang ---------- */
-  const upcomingList = () => itemsOf(state.home && state.home.upcoming && state.home.upcoming[state.upType === 'tv' ? 'tv' : 'movies']);
+  // Akan Datang: tarikh keluar terdekat dahulu (tajuk tanpa tarikh di hujung; susunan asal jika sama).
+  const byRelease = list => list.map((it, i) => [it, i]).sort((a, b) => {
+    const da = a[0].releaseMY || '9999', db = b[0].releaseMY || '9999';
+    return da < db ? -1 : da > db ? 1 : a[1] - b[1];
+  }).map(x => x[0]);
+  const upcomingList = () => byRelease(itemsOf(state.home && state.home.upcoming && state.home.upcoming[state.upType === 'tv' ? 'tv' : 'movies']));
   function rowCards(list, kind) {
     return list.map((it, i) => `<button type="button" class="poster-card" data-row="${kind}" data-i="${i}">
         <div class="img-wrap">
@@ -459,6 +466,12 @@
     const up = upcomingList();
     $('#upcomingRow').innerHTML = up.length ? rowCards(up, 'upcoming') : `<div class="state" style="grid-column:1/-1">${esc(t('upcoming.empty'))}</div>`;
     $('#upcomingRow').scrollLeft = 0;
+  }
+
+  // Contoh dalam kotak carian: 3 tajuk teratas Trending Malaysia (lalai), sandaran statik jika tiada data.
+  function renderPlaceholder() {
+    const top = state.home ? trendList('series', 'all', 'my').slice(0, 3).map(it => it.title).filter(Boolean) : [];
+    $('#searchInput').placeholder = top.length === 3 ? t('search.placeholderDyn', { titles: top.join(', ') }) : t('search.placeholder');
   }
 
   function renderSuggestions() {
@@ -544,7 +557,10 @@
     cleanupOldStorage();
     let saved = null;
     try { saved = localStorage.getItem(KEYS.lang); } catch { /* abaikan */ }
-    state.lang = saved === 'ms' || saved === 'my' ? 'ms' : 'en';
+    // Pilihan tersimpan diutamakan; jika tiada, ikut bahasa pelayar (ms, ms-MY → BM).
+    if (saved === 'ms' || saved === 'my') state.lang = 'ms';
+    else if (saved === 'en') state.lang = 'en';
+    else state.lang = /^ms\b/i.test(navigator.language || '') ? 'ms' : 'en';
     try { state.trendScope = localStorage.getItem(KEYS.trendScope) === 'world' ? 'world' : 'my'; } catch { /* abaikan */ }
     if (state.trendScope === 'world') state.trendCat = 'all';
     $('#year').textContent = new Date().getFullYear();
