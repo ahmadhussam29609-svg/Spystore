@@ -15,7 +15,7 @@ function memdb() {
     doc: id => docRef(col, id || `auto${++auto}`),
     async add(data) { const id = `auto${++auto}`; store.set(`${col}/${id}`, { ...data }); return docRef(col, id); },
     async get() {
-      const docs = [...store.entries()].filter(([k]) => k.startsWith(`${col}/`)).map(([k, v]) => snap(k.slice(col.length + 1), v));
+      const docs = [...store.entries()].filter(([k]) => k.startsWith(`${col}/`)).map(([k, v]) => { const id = k.slice(col.length + 1); return { ...snap(id, v), ref: docRef(col, id) }; });
       return { docs, size: docs.length, empty: !docs.length, forEach: f => docs.forEach(f) };
     }
   });
