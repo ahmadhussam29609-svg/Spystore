@@ -135,7 +135,21 @@
     netflix: 'https://www.netflix.com/my/', disney: 'https://www.disneyplus.com/en-my', hbomax: 'https://www.hbomax.com/my/en',
     primevideo: 'https://www.primevideo.com/', viu: 'https://www.viu.com/ott/my/', youtube: 'https://www.youtube.com/premium'
   };
-  const appHome = app => APP_HOME[app.id] || APP_HOME[String(app.label || '').toLowerCase().replace(/[^a-z]/g, '')] || '';
+  const appHome = app => APP_HOME[app.id] || APP_HOME[String(app.label || '').toLowerCase().replace(/[^a-z]/g, '')] || (/^https:\/\//.test(app.homepage || '') ? app.homepage : '');
+  // Platform tempatan yang TIDAK dijejak automatik: pautan carian rasmi (disahkan dengan curl), atau laman
+  // utama jika corak carian tidak dapat disahkan. Lencana teks berwarna, bukan logo rasmi.
+  const CHECK_SITES = [
+    { id: 'tonton', label: 'Tonton', color: '#E4002B', home: 'https://www.tonton.com.my/' },
+    { id: 'sooka', label: 'sooka', color: '#6A1B9A', home: 'https://www.sooka.my/' },
+    { id: 'astrogo', label: 'Astro GO', color: '#E6007E', home: 'https://astrogo.astro.com.my/' },
+    { id: 'iqiyi', label: 'iQIYI', color: '#00A651', home: 'https://www.iq.com/', search: 'https://www.iq.com/search?query={q}' },
+    { id: 'wetv', label: 'WeTV', color: '#FF6A00', home: 'https://wetv.vip/', search: 'https://wetv.vip/en/search/{q}' },
+    { id: 'rtmklik', label: 'RTMKlik', color: '#0B3D91', home: 'https://rtmklik.rtm.gov.my/' }
+  ];
+  const checkUrl = (site, title) => (site.search ? site.search.replace('{q}', encodeURIComponent(title)) : site.home);
+  const initials = label => String(label || '?').replace(/[^\p{L}\p{N} ]/gu, '').split(/\s+/).filter(Boolean).map(w => w[0]).join('').slice(0, 2).toUpperCase() || '?';
+  const textBadge = (label, color) => `<span class="provider-badge" style="background:${/^#[0-9a-f]{6}$/i.test(color || '') ? color : '#556'}" aria-hidden="true">${esc(initials(label))}</span>`;
+  const keyOf = it => (it && (it.key || it.id)) || '';
   // Produk untuk platform tontonan: ID sama dahulu (netflix, disney, ...), kemudian nama pendek produk
   // yang sama dengan nama platform (cth. produk 'viu-premium-lite' dengan nama pendek "Viu").
   const squash = s => String(s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
@@ -463,10 +477,19 @@
   function appChip(app) {
     const p = productForApp(app);
     const logo = p ? p.logo : (app.logo || '');
-    const likely = app.estimated ? `<span class="provider-sub" title="${esc(t('watch.likelyHint'))}">${esc(t('watch.likely'))}</span>` : '';
-    return `<span class="provider">
-      ${logo ? `<img src="${esc(logo)}" alt="" width="26" height="26">` : ''}
-      <span class="provider-text"><span class="provider-name">${esc(app.label || (p && p.short) || app.id)}</span>${likely}${appHome(app) ? `<a class="provider-link" href="${esc(appHome(app))}" target="_blank" rel="noopener">${esc(t('watch.official'))} ↗</a>` : ''}</span>
+    const label = app.label || (p && p.short) || app.id;
+    // Label kecil: "Mungkin" (anggaran Disney+ atau padanan Viu 'medium'), "Disahkan admin" (entri manual).
+    const likely = app.estimated ? `<span class="provider-sub" title="${esc(t('watch.likelyHint'))}">${esc(t('watch.likely'))}</span>`
+      : app.maybe ? `<span class="provider-sub" title="${esc(t('watch.viuMaybeHint'))}">${esc(t('watch.likely'))}</span>`
+      : app.source === 'manual' ? `<span class="provider-sub verified">${esc(t('watch.adminVerified'))}</span>` : '';
+    // Pautan terus ke tajuk (sitemap Viu, entri manual, Movie of the Night), jika tidak laman rasmi.
+    const direct = /^https:\/\//.test(app.url || '') ? app.url : '';
+    const link = direct
+      ? `<a class="provider-link" href="${esc(direct)}" target="_blank" rel="noopener">${esc(t('watch.openIn', { app: label }))} ↗</a>`
+      : appHome(app) ? `<a class="provider-link" href="${esc(appHome(app))}" target="_blank" rel="noopener">${esc(t('watch.official'))} ↗</a>` : '';
+    return `<span class="provider" data-source="${esc(app.source || '')}">
+      ${logo ? `<img src="${esc(logo)}" alt="" width="26" height="26">` : textBadge(label, app.color)}
+      <span class="provider-text"><span class="provider-name">${esc(label)}</span>${likely}${link}</span>
       ${p && inStock(p) ? `<button type="button" class="btn btn-primary" data-product="${esc(p.id)}">${esc(t('watch.subscribe', { price: rm(minPrice(p)) }))}</button>` : ''}
     </span>`;
   }
@@ -480,6 +503,7 @@
       ? `<div class="provider-list">${apps.map(appChip).join('')}</div>`
       : `<div class="not-available">${esc(t('watch.notAvailable'))}</div>`;
     if (apps.some(a => a.estimated)) html += `<p class="estimate-note">${esc(t('watch.likelyHint'))}</p>`;
+    else if (apps.some(a => a.maybe)) html += `<p class="estimate-note">${esc(t('watch.viuMaybeHint'))}</p>`;
     if (others.length) {
       html += `<div class="watch-label" style="margin-top:12px">${esc(t('watch.also'))}</div><div class="provider-list">${others.map(o =>
         `<span class="provider other">${o.logo ? `<img src="${esc(o.logo)}" alt="" width="26" height="26" loading="lazy">` : ''}<span class="provider-name">${esc(o.name)}</span></span>`).join('')}</div>`;
@@ -542,6 +566,7 @@
           <div class="meta">${metaLine(it)}${genresFor(it).map(g => `<span class="genre">${esc(g)}</span>`).join('')}</div>
           ${overviewFor(it) ? `<p class="result-overview">${esc(overviewFor(it))}</p>` : ''}
           ${providersBlock(it)}
+          ${reportBlock(it)}
         </div>
       </article>`).join('');
   }
@@ -570,7 +595,52 @@
       ${it.releaseMY ? `<p class="muted">${esc(t(it.upcoming ? 'upcoming.date' : 'cinema.date', { date: fmtDate(it.releaseMY) }))}</p>` : ''}
       ${it.upcoming ? `<p class="notice">${esc(t('title.notYet'))}</p>`
         : it.inCinemas && !(it.availableApps || []).length ? `<p class="notice">${esc(t('title.inCinemas'))}</p>`
-        : providersBlock(it)}`;
+        : providersBlock(it) + checkBlock(it)}
+      ${reportBlock(it)}`;
+  }
+
+  // "Semak di": platform tempatan yang tidak dijejak automatik (yang sudah dalam "Tonton di" disembunyikan).
+  function checkBlock(it) {
+    const have = new Set((it.availableApps || []).map(a => a.id));
+    const sites = CHECK_SITES.filter(s => !have.has(s.id));
+    if (!sites.length) return '';
+    return `<div class="check-sites"><span class="check-label">${esc(t('check.label'))}</span>${sites.map(s =>
+      `<a class="check-link" href="${esc(checkUrl(s, it.title || ''))}" target="_blank" rel="noopener">${textBadge(s.label, s.color)}${esc(s.label)}</a>`).join('')}</div>`;
+  }
+
+  // "Platform salah atau tiada?": laporan ringkas ke admin (tiada data peribadi).
+  function reportBlock(it) {
+    if (!it || !it.title) return '';
+    return `<details class="report-box">
+      <summary>${esc(t('report.toggle'))}</summary>
+      <form class="report-form" data-report-key="${esc(keyOf(it))}" data-report-title="${esc(it.title)}">
+        <label class="sr-only" for="rn-${esc(keyOf(it))}">${esc(t('report.noteLabel'))}</label>
+        <textarea id="rn-${esc(keyOf(it))}" name="note" rows="2" maxlength="500" placeholder="${esc(t('report.note'))}"></textarea>
+        <button type="submit" class="btn btn-ghost btn-sm">${esc(t('report.send'))}</button>
+        <p class="report-status" role="status" aria-live="polite"></p>
+      </form>
+    </details>`;
+  }
+
+  async function sendReport(form) {
+    const btn = form.querySelector('button[type=submit]');
+    const status = form.querySelector('.report-status');
+    btn.disabled = true;
+    try {
+      const r = await fetch('/api/report', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ title: form.dataset.reportTitle, tmdbKey: form.dataset.reportKey, note: form.note.value })
+      });
+      if (r.status === 429) throw new Error('tooMany');
+      if (!r.ok) throw new Error('failed');
+      status.textContent = t('report.sent');
+      form.note.value = '';
+      form.note.hidden = true;
+      btn.hidden = true;
+    } catch (e) {
+      status.textContent = t(e.message === 'tooMany' ? 'report.tooMany' : 'report.failed');
+      btn.disabled = false;
+    }
   }
 
   /* ---------- Snapshot muka depan (/api/home) ---------- */
@@ -644,20 +714,15 @@
     return itemsOf(h.my.byApp && h.my.byApp[app] && h.my.byApp[app][c.app]);
   }
 
-  // Tab: platform dengan >= 6 tajuk disahkan (dari pelayan). Mod Sedunia: hanya yang ada tajuk.
+  // Tab: platform dengan >= 10 tajuk disahkan (dari pelayan). Mod Sedunia: hanya yang ada tajuk.
   function trendApps() {
     const tabs = (state.home && state.home.tabs) || [];
     return ['all', ...(state.trendScope === 'world' ? tabs.filter(a => worldList('all', a).length) : tabs)];
   }
 
-  // Sub-tajuk trending: platform yang guna sandaran tanpa had masa (usesAllTime dalam snapshot,
-  // termasuk Crunchyroll) dapat teks "paling popular sekarang"; lain-lain kekal teks 12 bulan.
+  // Sub-tajuk trending: semua senarai Malaysia disusun tetingkap 12 bulan dahulu (terkini), kemudian populariti.
   function trendSubText(world) {
-    if (world) return t('trending.subWorld');
-    const app = state.trendApp;
-    const meta = app && app !== 'all' && state.home && state.home.my && state.home.my.byApp[app];
-    if (meta && meta.usesAllTime) return t('trending.subAllTime', { platform: meta.label || app });
-    return t('trending.sub');
+    return t(world ? 'trending.subWorld' : 'trending.sub');
   }
 
   function renderTrendTabs() {
@@ -762,6 +827,10 @@
     $('#langToggle').addEventListener('click', () => setLang(state.lang === 'en' ? 'ms' : 'en'));
     $('#themeToggle').addEventListener('click', toggleTheme);
 
+    document.addEventListener('submit', e => {
+      const f = e.target.closest('form.report-form');
+      if (f) { e.preventDefault(); sendReport(f); }
+    });
     document.addEventListener('click', e => {
       const el = e.target;
       const prod = el.closest('[data-product]');

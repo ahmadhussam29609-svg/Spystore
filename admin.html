@@ -7,14 +7,37 @@
   <title>Admin SPYSTORE · SW2W</title>
   <meta name="theme-color" content="#FFFFFF" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#0E0B1A" media="(prefers-color-scheme: dark)">
-  <link rel="icon" href="/assets/img/favicon.svg?v=20261223j" type="image/svg+xml">
-  <link rel="icon" href="/assets/img/favicon-32.png?v=20261223j" type="image/png" sizes="32x32">
-  <script src="/assets/js/theme.js?v=20261223j"></script>
+  <link rel="icon" href="/assets/img/favicon.svg?v=20261223k" type="image/svg+xml">
+  <link rel="icon" href="/assets/img/favicon-32.png?v=20261223k" type="image/png" sizes="32x32">
+  <script src="/assets/js/theme.js?v=20261223k"></script>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap">
-  <link rel="stylesheet" href="/assets/css/style.css?v=20261223j">
+  <link rel="stylesheet" href="/assets/css/style.css?v=20261223k">
   <style>
     body { background: var(--bg-alt); }
     .admin-wrap { padding: 32px 0 64px; }
+    .site-header .brand { flex: none; }
+    #adminNav { min-width: 0; overflow-x: auto; scrollbar-width: none; }
+    #adminNav a { white-space: nowrap; }
+    @media (max-width: 560px) {
+      .site-header .header-inner { flex-wrap: wrap; row-gap: 4px; height: auto; min-height: 64px; padding: 8px 0; }
+      #adminNav { order: 3; flex-basis: 100%; }
+      #logoutBtn { margin-left: auto; }
+    }
+    .avail-form { display: grid; gap: 14px; }
+    .avail-row { display: flex; gap: 8px; }
+    .avail-row input { flex: 1; min-width: 0; }
+    .avail-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
+    .field select { width: 100%; font: inherit; border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 11px 12px; background: var(--surface); color: var(--text); }
+    .avail-results { display: grid; gap: 6px; margin-top: 8px; }
+    .avail-results:empty { display: none; }
+    .avail-hit { display: flex; gap: 10px; align-items: center; text-align: left; width: 100%; font: inherit; padding: 6px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface); color: inherit; cursor: pointer; }
+    .avail-hit[aria-selected="true"] { border-color: var(--primary); box-shadow: 0 0 0 2px var(--primary-soft); }
+    .avail-hit img, .avail-hit .ph { width: 34px; height: 50px; border-radius: 4px; object-fit: cover; background: var(--bg-alt); flex: none; }
+    .avail-picked { margin: 8px 0 0; }
+    .avail-entry { display: flex; gap: 12px; align-items: center; justify-content: space-between; padding: 12px 16px; margin-bottom: 8px; }
+    .avail-entry.expired { opacity: .55; }
+    .avail-tag { font-size: .74rem; font-weight: 700; padding: 1px 8px; border-radius: 999px; background: var(--primary-soft); color: var(--primary-on-soft); }
+    .avail-tag.remove { background: #fde3e3; color: #9b1c1c; }
     .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 20px; }
     .login { max-width: 420px; margin: 64px auto; }
     .toolbar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; margin-bottom: 16px; }
@@ -100,10 +123,11 @@
 <body>
   <header class="site-header">
     <div class="container header-inner">
-      <a href="/" class="brand" aria-label="SW2W"><img class="logo-light brand-logo" src="/assets/img/sw2w-wordmark-light.webp?v=20261223j" srcset="/assets/img/sw2w-wordmark-light.webp?v=20261223j 1x, /assets/img/sw2w-wordmark-light@2x.webp?v=20261223j 2x" alt="SW2W" width="198" height="32"><img class="logo-dark brand-logo" src="/assets/img/sw2w-wordmark-dark.webp?v=20261223j" srcset="/assets/img/sw2w-wordmark-dark.webp?v=20261223j 1x, /assets/img/sw2w-wordmark-dark@2x.webp?v=20261223j 2x" alt="SW2W" width="198" height="32"></a>
+      <a href="/" class="brand" aria-label="SW2W"><img class="logo-light brand-logo" src="/assets/img/sw2w-wordmark-light.webp?v=20261223k" srcset="/assets/img/sw2w-wordmark-light.webp?v=20261223k 1x, /assets/img/sw2w-wordmark-light@2x.webp?v=20261223k 2x" alt="SW2W" width="198" height="32"><img class="logo-dark brand-logo" src="/assets/img/sw2w-wordmark-dark.webp?v=20261223k" srcset="/assets/img/sw2w-wordmark-dark.webp?v=20261223k 1x, /assets/img/sw2w-wordmark-dark@2x.webp?v=20261223k 2x" alt="SW2W" width="198" height="32"></a>
       <nav class="main-nav" id="adminNav" hidden>
         <a href="#orders" data-view="orders">Orders</a>
         <a href="#catalog" data-view="catalog">Catalog</a>
+        <a href="#availability" data-view="availability">Availability</a>
       </nav>
       <button type="button" class="btn btn-ghost btn-sm" id="logoutBtn" hidden>Log out</button>
     </div>
@@ -142,9 +166,34 @@
       <div class="errors-box" id="catalogErrors" role="alert" hidden></div>
       <div id="catalogEditor"></div>
     </section>
+
+    <section id="availabilityView" hidden>
+      <div class="toolbar">
+        <div><h1 style="font-size:1.4rem;margin:0">Ketersediaan manual</h1><p class="muted" style="margin:0">Manual availability: add a platform the automatic sources miss, or hide a wrong one.</p></div>
+      </div>
+      <form class="card avail-form" id="availForm" autocomplete="off">
+        <div class="field avail-search">
+          <label for="availQuery">Title</label>
+          <div class="avail-row"><input id="availQuery" type="search" placeholder="Search a title, e.g. Khunsa"><button type="button" class="btn btn-ghost btn-sm" id="availSearchBtn">Search</button></div>
+          <div id="availResults" class="avail-results" role="listbox" aria-label="Search results"></div>
+          <p class="avail-picked muted" id="availPicked">No title selected.</p>
+        </div>
+        <div class="avail-grid">
+          <div class="field"><label for="availPlatform">Platform</label><select id="availPlatform" required></select></div>
+          <div class="field"><label for="availAction">Action</label>
+            <select id="availAction"><option value="add">Tambah (add)</option><option value="remove">Buang (data salah)</option></select></div>
+          <div class="field"><label for="availUrl">Link (optional, https)</label><input id="availUrl" type="url" placeholder="https://"></div>
+          <div class="field"><label for="availNote">Note (optional)</label><input id="availNote" type="text" maxlength="300"></div>
+        </div>
+        <p class="muted" style="margin:0">Entries expire after 365 days.</p>
+        <button type="submit" class="btn btn-primary btn-sm" id="availSave">Save entry</button>
+      </form>
+      <h2 style="font-size:1.1rem;margin:24px 0 8px">Entries</h2>
+      <div id="availList"></div>
+    </section>
   </main>
 
   <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
-  <script src="/assets/js/admin.js?v=20261223j" defer></script>
+  <script src="/assets/js/admin.js?v=20261223k" defer></script>
 </body>
 </html>

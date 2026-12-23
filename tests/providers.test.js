@@ -63,5 +63,7 @@ test('susunan availableApps tetap: netflix, disney, hbomax, primevideo', () => {
 
 test('Disney+ anggaran dari Asia Tenggara kekal estimated:true', () => {
   const r = providersFor({ results: { MY: { flatrate: [P(8)] }, SG: { flatrate: [P(337)] } } }, 'MY');
-  assert.deepEqual(r.apps, [{ id: 'netflix', label: 'Netflix', estimated: false }, { id: 'disney', label: 'Disney+', estimated: true }]);
+  const pick = ({ id, label, estimated, source }) => ({ id, label, estimated, source });
+  assert.deepEqual(r.apps.map(pick), [{ id: 'netflix', label: 'Netflix', estimated: false, source: 'tmdb' }, { id: 'disney', label: 'Disney+', estimated: true, source: 'tmdb' }]);
+  assert.equal(r.apps[0].homepage, 'https://www.netflix.com/my/');
 });

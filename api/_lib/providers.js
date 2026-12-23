@@ -20,6 +20,35 @@ const APPS = {
   curiositystream: { id: 'curiositystream', label: 'Curiosity Stream', logo: LOGO('/oPrhlrmvdq8QDWVXgHLAZz8B2Of.png') },
   plex: { id: 'plex', label: 'Plex', logo: LOGO('/blAEhvx3XX8sV0fFVFk88FFjubs.png') }
 };
+// Laman rasmi setiap platform (https). Digunakan oleh entri manual admin dan pautan "Laman rasmi".
+const HOMEPAGES = {
+  netflix: 'https://www.netflix.com/my/', disney: 'https://www.disneyplus.com/en-my', hbomax: 'https://www.hbomax.com/my/en',
+  primevideo: 'https://www.primevideo.com/', viu: 'https://www.viu.com/ott/my/', appletv: 'https://tv.apple.com/my',
+  crunchyroll: 'https://www.crunchyroll.com/', zee5: 'https://www.zee5.com/', mubi: 'https://mubi.com/en/my',
+  sunnxt: 'https://www.sunnxt.com/', hoichoi: 'https://www.hoichoi.tv/', lionsgateplay: 'https://www.lionsgateplay.com/',
+  curiositystream: 'https://curiositystream.com/', plex: 'https://watch.plex.tv/'
+};
+for (const [id, url] of Object.entries(HOMEPAGES)) APPS[id].homepage = url;
+
+// Platform tempatan TANPA data TMDB: hanya melalui entri manual admin (dan pautan "Semak di").
+// Lencana teks berwarna (bukan logo rasmi). search: corak URL carian rasmi yang disahkan dengan curl
+// (23 Dis 2026); null = tidak dapat disahkan, jadi pautan "Semak di" guna homepage sahaja.
+const LOCAL_APPS = {
+  tonton: { id: 'tonton', label: 'Tonton', homepage: 'https://www.tonton.com.my/', color: '#E4002B', search: null },
+  sooka: { id: 'sooka', label: 'sooka', homepage: 'https://www.sooka.my/', color: '#6A1B9A', search: null },
+  astrogo: { id: 'astrogo', label: 'Astro GO', homepage: 'https://astrogo.astro.com.my/', color: '#E6007E', search: null },
+  iqiyi: { id: 'iqiyi', label: 'iQIYI', homepage: 'https://www.iq.com/', color: '#00A651', search: 'https://www.iq.com/search?query={q}' },
+  wetv: { id: 'wetv', label: 'WeTV', homepage: 'https://wetv.vip/', color: '#FF6A00', search: 'https://wetv.vip/en/search/{q}' },
+  rtmklik: { id: 'rtmklik', label: 'RTMKlik', homepage: 'https://rtmklik.rtm.gov.my/', color: '#0B3D91', search: null }
+};
+// Platform lain yang mungkin datang dari Movie of the Night (tiada dalam PROVIDER_MAP Malaysia).
+const OTHER_APPS = {
+  viki: { id: 'viki', label: 'Rakuten Viki', homepage: 'https://www.viki.com/', color: '#1E88E5' }
+};
+for (const a of [...Object.values(LOCAL_APPS), ...Object.values(OTHER_APPS)]) APPS[a.id] = { ...a, local: true };
+const LOCAL_ORDER = Object.keys(LOCAL_APPS);
+// Pendaftaran penuh (pilihan platform dalam admin): platform TMDB, tempatan, kemudian lain-lain.
+const REGISTRY_ORDER = [];
 // 4 platform utama (dijual di kedai), kemudian Viu, kemudian yang lain. Tab trending disusun semula
 // ikut bilangan tajuk selepas Viu (lihat api/_lib/home.js); susunan ini juga susunan "Tonton di".
 const MAIN_APPS = ['netflix', 'disney', 'hbomax', 'primevideo'];
@@ -28,7 +57,8 @@ const APP_ORDER = [...MAIN_APPS, 'viu', 'appletv', 'crunchyroll', 'zee5', 'mubi'
 // Platform langganan lain (tiada dalam PROVIDER_MAP) masih dipaparkan di "Tonton di" dengan nama TMDB.
 const MAX_EXTRA_APPS = 6;
 const slugOf = name => String(name || '').toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '');
-const DISPLAY_ORDER = APP_ORDER;
+const DISPLAY_ORDER = [...APP_ORDER, ...LOCAL_ORDER, 'viki'];
+REGISTRY_ORDER.push(...DISPLAY_ORDER);
 
 // ID penyedia TMDB (watch/providers) → aplikasi. Komen = nama provider di TMDB.
 // Disahkan dengan /3/watch/providers/{movie,tv}?watch_region=MY (dan senarai global), 23 Dis 2026.
@@ -90,19 +120,19 @@ function providersFor(wp, region = 'MY') {
     if (EXCLUDED_PROVIDERS.has(p.provider_id)) continue;
     const app = PROVIDER_MAP[p.provider_id];
     if (app) {
-      if (!apps.some(a => a.id === app)) apps.push({ ...APPS[app], estimated: false });
+      if (!apps.some(a => a.id === app)) apps.push({ ...APPS[app], estimated: false, source: 'tmdb' });
       continue;
     }
     const id = slugOf(p.provider_name);
     if (!id || apps.some(a => a.id === id) || apps.filter(a => !APPS[a.id]).length >= MAX_EXTRA_APPS) continue;
-    apps.push({ id, label: p.provider_name, estimated: false, logo: p.logo_path ? `https://image.tmdb.org/t/p/w92${p.logo_path}` : '' });
+    apps.push({ id, label: p.provider_name, estimated: false, source: 'tmdb', logo: p.logo_path ? `https://image.tmdb.org/t/p/w92${p.logo_path}` : '' });
   }
   if (!apps.some(a => a.id === 'disney')) {
     const results = (wp && wp.results) || {};
     const hasDisney = r => ((results[r] && results[r].flatrate) || []).some(p => DISNEY_PROVIDER_IDS.includes(p.provider_id));
     const seaTracked = DISNEY_SEA_REGIONS.some(r => results[r]);
     const found = seaTracked ? DISNEY_SEA_REGIONS.some(hasDisney) : hasDisney(DISNEY_LAST_RESORT);
-    if (found) apps.push({ ...APPS.disney, estimated: true });
+    if (found) apps.push({ ...APPS.disney, estimated: true, source: 'tmdb' });
   }
   return { apps: sortApps(apps), others };
 }
@@ -112,6 +142,7 @@ function providersFor(wp, region = 'MY') {
 // Lalai: API rasmi Movie of the Night (developers.movieofthenight.com).
 // Set STREAMING_AVAILABILITY_PROVIDER=rapidapi hanya jika kunci itu dari RapidAPI.
 const SA_KEY = process.env.STREAMING_AVAILABILITY_KEY || '';
+const MOTN_COLLECTION = 'spystore_motn_my'; // cache Movie of the Night Malaysia (lihat availability.js)
 const SA_VIA_RAPIDAPI = String(process.env.STREAMING_AVAILABILITY_PROVIDER || '').toLowerCase() === 'rapidapi';
 const SA_RAPID_HOST = 'streaming-availability.p.rapidapi.com';
 const SA_BASE = SA_VIA_RAPIDAPI ? `https://${SA_RAPID_HOST}` : 'https://api.movieofthenight.com/v4';
@@ -151,15 +182,17 @@ async function disneyInMalaysia(type, id) {
   const cached = await disneyCached(type, id);
   if (cached !== null) return cached;
   let available = null;
+  let raw = null; // semua pilihan tontonan MY dari respons yang sama (untuk sandaran carian, tanpa panggilan kedua)
   try {
     const r = await fetch(`${SA_BASE}/shows/${type}/${id}?country=my`, {
       headers: SA_HEADERS,
       signal: AbortSignal.timeout(3000)
     });
-    if (r.status === 404) available = false;
+    if (r.status === 404) { available = false; raw = []; }
     else if (r.ok) {
       const j = await r.json();
       const opts = (j && j.streamingOptions && j.streamingOptions.my) || [];
+      raw = opts.filter(o => o && o.service && o.service.id).map(o => ({ s: String(o.service.id), t: String(o.type || ''), l: typeof o.link === 'string' ? o.link.slice(0, 300) : '' })).slice(0, 40);
       available = opts.some(o => o && o.service && o.service.id === 'disney' && (o.type === 'subscription' || o.type === 'addon'));
     } else {
       let msg = '';
@@ -175,12 +208,13 @@ async function disneyInMalaysia(type, id) {
   if (db && available !== null) {
     db.collection(SA_COLLECTION).doc(`${type}-${id}`).set({ available, checkedAt: Date.now() }).catch(() => {});
   }
+  if (db && raw) db.collection(MOTN_COLLECTION).doc(`${type}-${id}`).set({ raw, checkedAt: Date.now() }).catch(() => {});
   return available;
 }
 
 function setDisney(item, ok) {
   item.availableApps = item.availableApps.filter(a => a.id !== 'disney');
-  if (ok) item.availableApps = sortApps([...item.availableApps, { ...APPS.disney, estimated: false }]);
+  if (ok) item.availableApps = sortApps([...item.availableApps, { ...APPS.disney, estimated: false, source: 'motn' }]);
 }
 
 // Carian: sahkan/buang Disney+ (mengikut kedudukan, maksimum SA_MAX_LOOKUPS panggilan API).
@@ -224,6 +258,7 @@ async function mapLimit(list, limit, fn) {
 }
 
 module.exports = {
+  SA_KEY, SA_BASE, SA_HEADERS, MOTN_COLLECTION, HOMEPAGES, LOCAL_APPS, LOCAL_ORDER, REGISTRY_ORDER,
   APPS, APP_ORDER, MAIN_APPS, PROVIDER_MAP, EXCLUDED_PROVIDERS, PROVIDER_IDS_BY_APP, DISNEY_DISCOVER_REGIONS,
   providersFor, sortApps, verifyDisney, applyDisneyCache, disneyInMalaysia, cacheDb, mapLimit
 };
