@@ -139,7 +139,7 @@ test('kontras tajuk & lead hero memenuhi WCAG AA (4.5:1) dalam mod cerah dan gel
 
 test('teks baharu (trending sedunia, pawagam, akan datang, treler) ada dalam BM dan EN', () => {
   const d = i18n();
-  const keys = ['trending.titleWorld', 'trending.scopeMY', 'trending.scopeWorld', 'trending.subCrunchyroll', 'badge.cinema',
+  const keys = ['trending.titleWorld', 'trending.scopeMY', 'trending.scopeWorld', 'trending.subAllTime', 'badge.cinema',
     'cinema.title', 'cinema.date', 'upcoming.title', 'upcoming.movies', 'upcoming.series', 'upcoming.date',
     'title.trailer', 'title.notYet', 'cat.all'];
   for (const k of keys) {
@@ -148,8 +148,9 @@ test('teks baharu (trending sedunia, pawagam, akan datang, treler) ada dalam BM 
   }
   assert.equal(d.ms['trending.title'], 'Trending di Malaysia');
   assert.equal(d.ms['trending.titleWorld'], 'Trending Sedunia');
-  assert.equal(d.ms['trending.subCrunchyroll'], 'Anime paling popular di Crunchyroll sekarang');
-  assert.equal(d.en['trending.subCrunchyroll'], 'Most popular anime on Crunchyroll right now');
+  assert.equal(d.ms['trending.subAllTime'], 'Tajuk paling popular di {platform} sekarang');
+  assert.equal(d.en['trending.subAllTime'], 'Most popular on {platform} right now');
+  assert.equal(d.ms['trending.subCrunchyroll'], undefined);
   // Lencana "Belum ada di Malaysia" dibuang sepenuhnya (trending hanya tajuk yang tersedia)
   assert.equal(d.ms['trending.notInMY'], undefined);
   assert.equal(d.en['trending.notInMY'], undefined);
@@ -189,7 +190,28 @@ test('cip kategori kosong disembunyikan; tukar platform memilih cip pertama yang
   assert.match(js, /state\.trendCat = ids\.find\(id => trendList\(id\)\.length\) \|\| ids\[0\]/);
 });
 
-test('sub-tajuk trending bertukar untuk tab Crunchyroll', () => {
-  const js = read('assets/js/app.js');
-  assert.match(js, /state\.trendApp === 'crunchyroll' \? 'trending\.subCrunchyroll'/);
+test('sub-tajuk trending ikut tab: usesAllTime -> "paling popular sekarang", lain kekal 12 bulan (BM dan EN)', () => {
+  const d = i18n();
+  const src = read('assets/js/app.js');
+  const body = src.slice(src.indexOf('function trendSubText('), src.indexOf('function renderTrendTabs('));
+  const run = (lang, home, trendApp, world = false) => {
+    const t = (key, vars) => { let s = d[lang][key] ?? d.en[key]; if (vars) for (const [k, v] of Object.entries(vars)) s = s.split(`{${k}}`).join(v); return s; };
+    return vm.runInNewContext(`${body}; trendSubText(${world})`, { t, state: { trendApp, home } });
+  };
+  const home = { my: { byApp: {
+    crunchyroll: { label: 'Crunchyroll', usesAllTime: true },
+    zee5: { label: 'Zee5', usesAllTime: true },
+    netflix: { label: 'Netflix', usesAllTime: false }
+  } } };
+  assert.equal(run('ms', home, 'crunchyroll'), 'Tajuk paling popular di Crunchyroll sekarang');
+  assert.equal(run('en', home, 'crunchyroll'), 'Most popular on Crunchyroll right now');
+  assert.equal(run('ms', home, 'zee5'), 'Tajuk paling popular di Zee5 sekarang');
+  assert.equal(run('en', home, 'zee5'), 'Most popular on Zee5 right now');
+  for (const lang of ['ms', 'en']) {
+    assert.equal(run(lang, home, 'netflix'), d[lang]['trending.sub']);
+    assert.equal(run(lang, home, 'all'), d[lang]['trending.sub']);
+    assert.equal(run(lang, home, 'crunchyroll', true), d[lang]['trending.subWorld']);
+  }
+  assert.match(d.ms['trending.sub'], /12 bulan/);
+  assert.match(d.en['trending.sub'], /12 months/);
 });

@@ -82,7 +82,7 @@ async function buildTrending({ dayKey }) {
   }
   const categories = {};
   for (const [n, list] of Object.entries(r.categories)) categories[n] = list.map(c => view(c, c.availableApps[0].id));
-  return { byApp, categories, counts: r.counts, stats: tmdb.stats };
+  return { byApp, categories, counts: r.counts, stats: tmdb.stats, stage2: r.stats.stage2 };
 }
 const keysOf = list => list.map(x => x.id);
 
@@ -151,15 +151,19 @@ test('calon yang watch/providers gagal tidak dipaparkan', async () => {
   assert.ok(!keysOf(categories.new_in).includes(500));
 });
 
-test('bilangan panggilan TMDB terkawal: 5 discover setiap platform utama, 2 setiap platform tambahan, 5 untuk Crunchyroll, 1 butiran setiap tajuk', async () => {
+test('bilangan panggilan TMDB terkawal: peringkat 1 (5 discover utama, 2 tambahan) + peringkat 2 (3 setiap platform < 10 tajuk, +2 anime Crunchyroll), 1 butiran setiap tajuk', async () => {
   installFetch();
   let total = 0;
   const base = global.fetch;
   global.fetch = async url => { total++; return base(url); };
-  await buildTrending({ dayKey: TODAY, startKey: START });
-  const extras = Object.keys(PROVIDER_IDS_BY_APP).length - 5; // tanpa 4 utama dan Crunchyroll
-  // 4 x 5 + extras x 2 + Crunchyroll (tv 2 halaman, anime 2 halaman, filem 1) + 1 (pilih rantau Disney+); butiran: 3 tajuk
-  assert.equal(calls.discover, 4 * 5 + extras * 2 + 5 + 1);
+  const r = await buildTrending({ dayKey: TODAY, startKey: START });
+  const apps = Object.keys(PROVIDER_IDS_BY_APP).length;
+  const extras = apps - 4;
+  // Dunia tiruan ini: setiap platform < 10 tajuk, jadi peringkat 2 berjalan untuk semua platform.
+  assert.equal(r.stage2.apps.length, apps);
+  // Peringkat 1: 4 x 5 + extras x 2 + 1 (pilih rantau Disney+). Peringkat 2: tv 1-2 + filem 1 setiap platform, + anime 1-2 Crunchyroll.
+  assert.equal(calls.discover, 4 * 5 + extras * 2 + 1 + apps * 3 + 2);
+  // Butiran: 3 tajuk; calon peringkat 2 yang sudah disahkan di peringkat 1 tidak disahkan semula
   assert.equal(Object.values(calls.watch).reduce((a, b) => a + b, 0), 3);
   assert.equal(total, calls.discover + 3);
 });

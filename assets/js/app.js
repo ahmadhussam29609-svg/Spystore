@@ -650,11 +650,20 @@
     return ['all', ...(state.trendScope === 'world' ? tabs.filter(a => worldList('all', a).length) : tabs)];
   }
 
+  // Sub-tajuk trending: platform yang guna sandaran tanpa had masa (usesAllTime dalam snapshot,
+  // termasuk Crunchyroll) dapat teks "paling popular sekarang"; lain-lain kekal teks 12 bulan.
+  function trendSubText(world) {
+    if (world) return t('trending.subWorld');
+    const app = state.trendApp;
+    const meta = app && app !== 'all' && state.home && state.home.my && state.home.my.byApp[app];
+    if (meta && meta.usesAllTime) return t('trending.subAllTime', { platform: meta.label || app });
+    return t('trending.sub');
+  }
+
   function renderTrendTabs() {
     const world = state.trendScope === 'world';
     $('#trendTitle').textContent = t(world ? 'trending.titleWorld' : 'trending.title');
-    // Crunchyroll: anime popular tanpa had 12 bulan, jadi sub-tajuk berbeza.
-    $('#trendSub').textContent = t(world ? 'trending.subWorld' : state.trendApp === 'crunchyroll' ? 'trending.subCrunchyroll' : 'trending.sub');
+    $('#trendSub').textContent = trendSubText(world);
     document.querySelectorAll('#trendScope [data-scope]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.scope === state.trendScope)));
     if (!state.home || !state.home.my) { $('#platformTabs').innerHTML = ''; $('#categoryChips').innerHTML = ''; return; }
     const apps = trendApps();
