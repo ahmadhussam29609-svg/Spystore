@@ -189,7 +189,7 @@ function buildIndex(docs) {
     if (!d.tmdbKey || d.confidence === 'unmatched') continue;
     const cur = map[d.tmdbKey];
     if (!cur || rank(d.confidence) > rank(cur.confidence)) {
-      map[d.tmdbKey] = { url: d.url, confidence: d.confidence, p: d.popularity || 0, m: d.lastmod || '' };
+      map[d.tmdbKey] = { url: d.url, confidence: d.confidence, p: d.popularity || 0, m: d.lastmod || '', d: d.refDate || '' };
     }
   }
   return { map, counts };

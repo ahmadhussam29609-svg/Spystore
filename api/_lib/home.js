@@ -21,7 +21,7 @@ const SNAPSHOT_VERSION = 5;
 const CONCURRENCY = 8;            // had panggilan TMDB serentak bagi satu binaan
 const BUILD_DEADLINE_MS = 60000;  // selepas ini calon yang belum disahkan diabaikan
 const PER_LIST = 14;              // calon dari setiap senarai discover
-const VIU_INDEX_MAX = 40;         // calon tambahan dari indeks sitemap Viu ('high' sahaja), bajet berasingan
+const VIU_INDEX_MAX = 60;         // calon tambahan dari indeks sitemap Viu ('high' sahaja), bajet berasingan
 const MAX_VALIDATIONS = 340;      // had panggilan butiran untuk trending Malaysia
 // Slot pengesahan dijamin untuk platform tambahan (giliran adil, sebelum platform utama mengisi baki).
 const EXTRA_RESERVE = 12;
@@ -276,38 +276,30 @@ async function buildTrendingMY({ tmdb, dayKey, deadline, now, maxValidations = M
     if (Array.isArray(d.genres) && d.genres.length) it.genreIds = genreIdsOf(d.genres, 6);
     it.availableApps = apps;
     it.otherProviders = others;
-    it.recentDate = recentDateOf(d, it._type) || it.releaseDate;
     // Sumber lain: sitemap Viu ('high' sahaja untuk trending) dan entri manual admin.
     mergeAvailability(it, it.key, { ...sources, minConfidence: 'high' });
     return d;
   }
-  // "Terkini": siri ikut episod terakhir yang sudah ditayangkan, filem ikut tarikh tayangan.
-  function recentDateOf(d, type) {
-    const first = type === 'tv' ? d.first_air_date : d.release_date;
-    const last = type === 'tv' ? d.last_air_date : null;
-    return (isDay(last) && last <= dayKey && (!isDay(first) || last >= first)) ? last : (isDay(first) ? first : '');
-  }
   const candidates = [...pool.values()];
   await Promise.all(candidates.map(validate));
 
-  // Calon Viu tambahan dari indeks sitemap ('high'), peraturan 12 bulan yang sama: filem ikut tarikh
-  // tayangan, siri ikut episod terkini (last_air_date, seperti air_date untuk platform tambahan).
+  // Calon Viu tambahan dari indeks sitemap ('high'): tajuk dengan tayangan pertama dalam 12 bulan terkini
+  // dahulu (d = tarikh tayangan pertama dari padanan TMDB), kemudian ikut populariti.
   const viuStats = { candidates: 0, added: 0 };
   const viuMap = (sources.viu && sources.viu.map) || {};
   const viuKeys = Object.entries(viuMap)
     .filter(([k, v]) => v.confidence === 'high' && !pool.has(k) && /^(movie|tv)-\d+$/.test(k) && (!v.m || v.m >= startKey))
-    .sort((a, b) => (b[1].p || 0) - (a[1].p || 0)).slice(0, VIU_INDEX_MAX).map(([k]) => k);
+    .sort((a, b) => (Number(inWindow(b[1].d)) - Number(inWindow(a[1].d))) || ((b[1].p || 0) - (a[1].p || 0))).slice(0, VIU_INDEX_MAX).map(([k]) => k);
   viuStats.candidates = viuKeys.length;
   const viuFromIndex = (await Promise.all(viuKeys.map(async key => {
     const [type, id] = key.split('-');
     const stub = { key, _type: type, _tmdbId: Number(id) };
     const d = await validate(stub);
     if (!d || d.adult || !d.poster_path) return null;
-    const ref = type === 'tv' ? (d.last_air_date || d.first_air_date) : d.release_date;
-    if (!released(d.release_date || d.first_air_date) || !inWindow(ref)) return null;
+    // Tajuk lama di Viu juga disimpan: susunan tetingkap meletakkannya selepas tajuk 12 bulan terkini.
+    if (!released(d.release_date || d.first_air_date)) return null;
     const it = Object.assign(baseItem({ ...d, genre_ids: (d.genres || []).map(g => g.id) }, type, dayKey), {
-      overview_ms: stub.overview_ms, genreIds: stub.genreIds, availableApps: stub.availableApps, otherProviders: stub.otherProviders,
-      recentDate: stub.recentDate
+      overview_ms: stub.overview_ms, genreIds: stub.genreIds, availableApps: stub.availableApps, otherProviders: stub.otherProviders
     });
     it.isNew = inWindow(it.releaseDate);
     return it.availableApps.some(a => a.id === 'viu') ? it : null;
@@ -324,7 +316,8 @@ async function buildTrendingMY({ tmdb, dayKey, deadline, now, maxValidations = M
     const days = Math.round((Date.parse(dayKey) - Date.parse(date)) / 86400000);
     return days <= 0 ? 0 : Math.floor((days - 1) / 365);
   };
-  const recentOf = c => c.recentDate || c.releaseDate || '';
+  // "Terkini" = tarikh tayangan pertama (siri: episod pertama; filem: tarikh tayangan).
+  const recentOf = c => c.releaseDate || '';
   const byRecent = (a, b) => (tierOf(recentOf(a)) - tierOf(recentOf(b))) || byPopularity(a, b);
   const byNewest = (a, b) => (tierOf(a.releaseDate) - tierOf(b.releaseDate)) || byPopularity(a, b);
   const scoreOf = c => (Number(c.rating) || 0) * 10 + c.popularity;
@@ -347,8 +340,11 @@ async function buildTrendingMY({ tmdb, dayKey, deadline, now, maxValidations = M
   };
   for (let step = 0; step <= FILL_STEPS + 1 && budget > 0 && now() < deadline; step++) {
     const todo = [];
+    // Kurang = tajuk dalam tetingkap 0..langkah ini < 10, walaupun senarai sudah penuh dengan tajuk lama:
+    // tajuk terkini dicari dahulu sebelum tajuk lama digunakan.
+    const upto = step > FILL_STEPS ? Infinity : step;
     for (const appId of APP_ORDER) {
-      const items = onApp(appId);
+      const items = onApp(appId).filter(c => tierOf(recentOf(c)) <= upto);
       for (const [type, test] of Object.entries(TYPES)) {
         const have = items.filter(test).length;
         if (have < listMin) todo.push({ appId, type, need: listMin - have });
@@ -364,7 +360,7 @@ async function buildTrendingMY({ tmdb, dayKey, deadline, now, maxValidations = M
         with_watch_monetization_types: 'flatrate|free|ads', sort_by: 'popularity.desc', 'vote_count.gte': '1', language: 'en-US', page: '1'
       };
       if (type === 'kdrama') params.with_original_language = 'ko';
-      const field = tv ? 'air_date' : 'primary_release_date';
+      const field = tv ? 'first_air_date' : 'primary_release_date';
       if (w.gte) params[`${field}.gte`] = w.gte;
       params[`${field}.lte`] = w.lte;
       const pages = step === 0 ? ['1', '2'] : ['1'];
@@ -662,6 +658,9 @@ function expandTrending(snap) {
 
 /* ---------- Simpanan (Firestore) & binaan semula ---------- */
 const COLLECTION = 'spystore_snapshot';
+// Preview Vercel berkongsi Firestore dengan production: guna dokumen sendiri supaya kod preview dan
+// production tidak saling menulis ganti snapshot (dan kunci binaan) masing-masing.
+const docId = name => (process.env.VERCEL_ENV === 'preview' ? `${name}-preview` : name);
 const MAX_AGE_MS = 3 * 3600 * 1000;      // lebih lama dari ini: pulangkan yang lama, bina semula di latar
 const LOCK_MS = 5 * 60 * 1000;           // kunci binaan tamat sendiri jika binaan gagal di tengah jalan
 const MEMO_MS = 60 * 1000;               // cache dalam ingatan instance
@@ -673,7 +672,7 @@ async function loadSnapshot(db, now = Date.now) {
   if (memo && now() - memo.at < MEMO_MS) return memo.snap;
   if (db) {
     try {
-      const doc = await db.collection(COLLECTION).doc('home').get();
+      const doc = await db.collection(COLLECTION).doc(docId('home')).get();
       if (doc.exists && doc.data().gz) {
         const snap = JSON.parse(zlib.gunzipSync(Buffer.from(doc.data().gz)).toString('utf8'));
         memo = { snap, at: now() };
@@ -690,13 +689,13 @@ async function saveSnapshot(db, snap, now = Date.now) {
   memo = { snap, at: now() };
   if (!db) return;
   const gz = zlib.gzipSync(Buffer.from(JSON.stringify(snap)));
-  await db.collection(COLLECTION).doc('home').set({ gz, builtAt: snap.builtAt, day: snap.day, stats: snap.stats, bytes: gz.length });
+  await db.collection(COLLECTION).doc(docId('home')).set({ gz, builtAt: snap.builtAt, day: snap.day, stats: snap.stats, bytes: gz.length });
 }
 
 // Kunci Firestore: hanya satu binaan pada satu masa (merentas instance). true jika kunci diperoleh.
 async function acquireLock(db, owner, now = Date.now) {
   if (!db) return true;
-  const ref = db.collection(COLLECTION).doc('lock');
+  const ref = db.collection(COLLECTION).doc(docId('lock'));
   return db.runTransaction(async tx => {
     const cur = await tx.get(ref);
     if (cur.exists && (cur.data().until || 0) > now()) return false;
@@ -706,7 +705,7 @@ async function acquireLock(db, owner, now = Date.now) {
 }
 async function releaseLock(db, owner) {
   if (!db) return;
-  const ref = db.collection(COLLECTION).doc('lock');
+  const ref = db.collection(COLLECTION).doc(docId('lock'));
   await db.runTransaction(async tx => {
     const cur = await tx.get(ref);
     if (cur.exists && cur.data().owner === owner) tx.delete(ref);

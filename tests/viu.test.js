@@ -121,7 +121,7 @@ test('larian berperingkat: maksimum 300 slug BAHARU setiap larian; sitemap sekal
   assert.strictEqual(fetchImpl.calls.length, 4);
   assert.deepStrictEqual([r2.stats.titles, r2.stats.high, r2.stats.unmatched], [350, 315, 35]);
   const idx = (await db.collection(viu.INDEX_COLLECTION).doc('all').get()).data();
-  assert.deepStrictEqual(idx.map['tv-1001'], { url: U('en', 1, 'Show-1'), confidence: 'high', p: 1, m: '2026-12-01' });
+  assert.deepStrictEqual(idx.map['tv-1001'], { url: U('en', 1, 'Show-1'), confidence: 'high', p: 1, m: '2026-12-01', d: '' });
   assert.strictEqual(Object.keys(idx.map).length, 315);
   const doc = (await db.collection(viu.MAP_COLLECTION).doc('show1').get()).data();
   for (const k of ['tmdbKey', 'confidence', 'url', 'title', 'popularity', 'refDate', 'posterPath', 'checkedAt']) assert.ok(k in doc, k);

@@ -182,7 +182,7 @@ test('indeks Viu ("high" sahaja) menambah calon Viu dalam tetingkap 12 bulan; K-
   const kd = { name: 'Viu K-Drama', original_language: 'ko', poster_path: '/v.jpg', first_air_date: '2026-10-01', last_air_date: '2026-12-15', popularity: 80, vote_average: 8, vote_count: 30, genres: [{ id: 18, name: 'Drama' }] };
   Object.assign(EXTRA_DETAIL, {
     'tv-800': kd,
-    'tv-801': { ...kd, name: 'Old Viu Show', first_air_date: '2019-01-01', last_air_date: '2019-03-01' },
+    'tv-801': { ...kd, name: 'Old Viu Variety', first_air_date: '2010-07-11', last_air_date: '2026-12-20', popularity: 900 }, // seperti Running Man
     'tv-802': { ...kd, name: 'Medium Match' }
   });
   const url = id => `https://www.viu.com/ott/my/en/vod/${id}/X`;
@@ -192,14 +192,16 @@ test('indeks Viu ("high" sahaja) menambah calon Viu dalam tetingkap 12 bulan; K-
   };
   const tmdb = home.createTmdb({ key: 'test-key' });
   const r = await home._test.buildTrendingMY({ tmdb, dayKey: TODAY, deadline: Infinity, now: Date.now, sources, listMin: 1 });
+  // Tajuk 12 bulan terkini (tv-800) dahulu; tajuk Viu lama (2019) disimpan tetapi di belakang
+  // walaupun indeksnya lebih awal dalam senarai populariti.
   const viuAll = r.byApp.viu ? r.byApp.viu.all.map(c => c.key) : [];
-  assert.deepEqual(viuAll, ['tv-800']);
-  assert.deepEqual(r.byApp.viu.kdrama.map(c => c.key), ['tv-800']);
+  assert.deepEqual(viuAll, ['tv-800', 'tv-801']);
+  assert.deepEqual(r.byApp.viu.kdrama.map(c => c.key), ['tv-800', 'tv-801']);
   const it = r.byApp.viu.all[0];
   assert.deepEqual(it.availableApps.map(a => `${a.id}:${a.source}`), ['viu:viu']);
   assert.equal(it.availableApps[0].url, url(800));
   assert.equal(calls.watch['tv-802'], undefined); // 'medium' tidak divalidasi untuk trending
   assert.ok(!r.byApp.netflix.all.some(c => c.key === 'tv-700'), 'manual remove: tv-700 tiada dalam Netflix');
-  assert.deepEqual(r.stats.viuIndex, { candidates: 2, added: 1 });
+  assert.deepEqual(r.stats.viuIndex, { candidates: 2, added: 2 });
   for (const k of Object.keys(EXTRA_DETAIL)) delete EXTRA_DETAIL[k];
 });
