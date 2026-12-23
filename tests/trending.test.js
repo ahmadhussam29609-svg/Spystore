@@ -151,15 +151,15 @@ test('calon yang watch/providers gagal tidak dipaparkan', async () => {
   assert.ok(!keysOf(categories.new_in).includes(500));
 });
 
-test('bilangan panggilan TMDB terkawal: 5 discover setiap platform utama, 2 setiap platform tambahan, 1 butiran setiap tajuk', async () => {
+test('bilangan panggilan TMDB terkawal: 5 discover setiap platform utama, 2 setiap platform tambahan, 5 untuk Crunchyroll, 1 butiran setiap tajuk', async () => {
   installFetch();
   let total = 0;
   const base = global.fetch;
   global.fetch = async url => { total++; return base(url); };
   await buildTrending({ dayKey: TODAY, startKey: START });
-  const extras = Object.keys(PROVIDER_IDS_BY_APP).length - 4;
-  // 4 x 5 + extras x 2 + 1 (pilih rantau Disney+); butiran: 3 tajuk
-  assert.equal(calls.discover, 4 * 5 + extras * 2 + 1);
+  const extras = Object.keys(PROVIDER_IDS_BY_APP).length - 5; // tanpa 4 utama dan Crunchyroll
+  // 4 x 5 + extras x 2 + Crunchyroll (tv 2 halaman, anime 2 halaman, filem 1) + 1 (pilih rantau Disney+); butiran: 3 tajuk
+  assert.equal(calls.discover, 4 * 5 + extras * 2 + 5 + 1);
   assert.equal(Object.values(calls.watch).reduce((a, b) => a + b, 0), 3);
   assert.equal(total, calls.discover + 3);
 });

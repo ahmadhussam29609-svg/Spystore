@@ -215,7 +215,6 @@ button { font: inherit; color: inherit; }
 /* Lencana poster: Di pawagam, Belum ada di Malaysia (pudar) */
 .badge-flag { position: absolute; left: 8px; bottom: 8px; max-width: calc(100% - 16px); font-size: .72rem; font-weight: 800; line-height: 1.3; padding: 3px 8px; border-radius: 999px; color: #fff; }
 .badge-flag.cinema { background: #c62f2f; left: auto; right: 8px; top: 8px; bottom: auto; }
-.badge-flag.muted-flag { background: rgba(11, 21, 48, .72); font-weight: 600; opacity: .9; }
 .trailer-link { margin-top: 4px; }
 .chips { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 4px; margin-bottom: 18px; scrollbar-width: none; }
 .chips::-webkit-scrollbar { display: none; }
@@ -224,8 +223,15 @@ button { font: inherit; color: inherit; }
 .chip[aria-pressed="true"] { background: var(--text); border-color: var(--text); color: var(--bg); }
 
 /* Poster */
-.poster-row { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(150px, 1fr); gap: 14px; overflow-x: auto; padding-bottom: 8px; scroll-snap-type: x mandatory; }
-@media (min-width: 1000px) { .poster-row { grid-auto-columns: calc((100% - 4 * 14px) / 5); } }
+/* Lebar kad tetap untuk SEMUA baris poster (trending, di pawagam, akan datang): kad tidak melebar walaupun
+   senarai hanya ada 1 tajuk; senarai pendek dijajarkan ke kiri. Desktop: 5 kad bagi setiap paparan. */
+.poster-row { display: grid; grid-auto-flow: column; grid-auto-columns: clamp(140px, 40vw, 180px); justify-content: start; gap: 14px; overflow-x: auto; padding-bottom: 8px; scroll-snap-type: x mandatory; }
+@media (min-width: 1000px) {
+  /* Lebar dikira dari lebar bekas (.container), bukan dari bilangan kad. */
+  .section > .container { container-type: inline-size; }
+  .poster-row { grid-auto-columns: calc((100cqi - 4 * 14px) / 5); }
+}
+.poster-row:has(> .state) { display: block; }
 .poster-card { scroll-snap-align: start; background: none; border: 0; padding: 0; text-align: left; cursor: pointer; }
 .poster-card .img-wrap { position: relative; aspect-ratio: 2/3; border-radius: var(--radius); overflow: hidden; background: var(--bg-alt); }
 .poster-card img { width: 100%; height: 100%; object-fit: cover; transition: transform .25s; }

@@ -18,9 +18,14 @@ const IMG = 'https://image.tmdb.org/t/p';
 const CONCURRENCY = 8;            // had panggilan TMDB serentak bagi satu binaan
 const BUILD_DEADLINE_MS = 60000;  // selepas ini calon yang belum disahkan diabaikan
 const PER_LIST = 14;              // calon dari setiap senarai discover
-const MAX_VALIDATIONS = 260;      // had panggilan butiran untuk trending Malaysia
+const MAX_VALIDATIONS = 340;      // had panggilan butiran untuk trending Malaysia
+// Slot pengesahan dijamin untuk platform tambahan (giliran adil, sebelum platform utama mengisi baki).
+const EXTRA_RESERVE = 12;
+const CRUNCHYROLL_RESERVE = 20;
+const CRUNCHYROLL_LIST_MAX = 20;  // calon dari setiap senarai Crunchyroll (2 halaman)
 const MIN_TAB_TITLES = 6;         // tab platform hanya muncul dengan >= 6 tajuk yang disahkan
-const WORLD_MAX = 30;             // trending sedunia: 20-30 tajuk
+const WORLD_TARGET = 20;          // trending sedunia: 20 tajuk yang sudah boleh ditonton di Malaysia
+const WORLD_MAX_PAGES = 5;
 const CINEMA_MAX = 20;
 const UPCOMING_MAX = 20;
 const UPCOMING_TV_DAYS = 90;
@@ -31,8 +36,7 @@ const HORROR = 27;
 
 const REGION_BY_APP = { disney: DISNEY_DISCOVER_REGIONS };
 // Platform tambahan: cukup 2 senarai discover (siri popular, filem popular).
-const MAIN_LISTS = ['series', 'movies', 'kdrama', 'newSeries', 'newMovies'];
-const EXTRA_LISTS = ['series', 'movies'];
+const ALL_LISTS = ['series', 'movies', 'kdrama', 'newSeries', 'newMovies', 'anime'];
 
 /* ---------- Tarikh (waktu Malaysia) ---------- */
 function todayMY(now = Date.now()) {
@@ -158,7 +162,7 @@ function releaseDateMY(releaseDates) {
 }
 
 /* ---------- 1. Trending Malaysia ---------- */
-async function buildTrendingMY({ tmdb, dayKey, deadline, now }) {
+async function buildTrendingMY({ tmdb, dayKey, deadline, now, maxValidations = MAX_VALIDATIONS }) {
   const startKey = addDays(dayKey, -365); // tetingkap "baharu": 12 bulan terakhir
   const inWindow = s => isDay(s) && s >= startKey && s <= dayKey;
 
@@ -173,48 +177,91 @@ async function buildTrendingMY({ tmdb, dayKey, deadline, now }) {
     return regions[regions.length - 1];
   }
 
-  const discovered = {};
-  await Promise.all(APP_ORDER.map(async appId => {
+  const released = s => isDay(s) && s <= dayKey; // tiada tajuk dengan tarikh tayangan selepas hari ini
+
+  // Senarai discover setiap platform.
+  // - Platform utama: logik sedia ada (tarikh tayangan pertama dalam 12 bulan).
+  // - Platform tambahan: siri dengan episod ditayangkan dalam 12 bulan (air_date), supaya musim baharu
+  //   siri lama dikira; filem dalam 12 bulan; vote_count >= 2.
+  // - Crunchyroll: TIADA had masa (anime lama yang masih popular dikira), vote_count >= 20.
+  function listsFor(appId, region) {
     const provIds = PROVIDER_IDS_BY_APP[appId];
-    const main = MAIN_APPS.includes(appId);
-    const region = REGION_BY_APP[appId] ? await pickRegion(REGION_BY_APP[appId], provIds) : 'MY';
-    const common = { watch_region: region, with_watch_providers: provIds, with_watch_monetization_types: 'flatrate|free|ads', language: 'en-US', page: '1' };
+    const common = { watch_region: region, with_watch_providers: provIds, with_watch_monetization_types: 'flatrate|free|ads', language: 'en-US' };
     const mov = { ...common, 'primary_release_date.gte': startKey, 'primary_release_date.lte': dayKey };
     const tv = { ...common, 'first_air_date.gte': startKey, 'first_air_date.lte': dayKey };
-    const reqs = {
-      series: () => tmdb.get('/discover/tv', { ...tv, sort_by: 'popularity.desc', 'vote_count.gte': '5' }),
-      movies: () => tmdb.get('/discover/movie', { ...mov, sort_by: 'popularity.desc', 'vote_count.gte': '5' }),
-      kdrama: () => tmdb.get('/discover/tv', { ...tv, with_original_language: 'ko', sort_by: 'popularity.desc', 'vote_count.gte': '5' }),
-      newSeries: () => tmdb.get('/discover/tv', { ...tv, sort_by: 'first_air_date.desc', 'vote_count.gte': '3' }),
-      newMovies: () => tmdb.get('/discover/movie', { ...mov, sort_by: 'primary_release_date.desc', 'vote_count.gte': '5' })
+    const pages = (path, params, n) => Promise.all(Array.from({ length: n }, (_, i) => tmdb.get(path, { ...params, page: String(i + 1) })))
+      .then(rs => ({ results: rs.flatMap(r => (r && Array.isArray(r.results) ? r.results : [])) }));
+    if (appId === 'crunchyroll') {
+      const base = { ...common, sort_by: 'popularity.desc', 'vote_count.gte': '20' };
+      return {
+        series: { req: () => pages('/discover/tv', base, 2), type: 'tv', window: false, max: CRUNCHYROLL_LIST_MAX },
+        anime: { req: () => pages('/discover/tv', { ...base, with_genres: '16', with_original_language: 'ja' }, 2), type: 'tv', window: false, max: CRUNCHYROLL_LIST_MAX },
+        movies: { req: () => pages('/discover/movie', base, 1), type: 'movie', window: false, max: CRUNCHYROLL_LIST_MAX }
+      };
+    }
+    if (!MAIN_APPS.includes(appId)) {
+      return {
+        series: { req: () => tmdb.get('/discover/tv', { ...common, 'air_date.gte': startKey, 'air_date.lte': dayKey, sort_by: 'popularity.desc', 'vote_count.gte': '2', page: '1' }), type: 'tv', window: false },
+        movies: { req: () => tmdb.get('/discover/movie', { ...mov, sort_by: 'popularity.desc', 'vote_count.gte': '2', page: '1' }), type: 'movie', window: true }
+      };
+    }
+    const p1 = { page: '1' };
+    return {
+      series: { req: () => tmdb.get('/discover/tv', { ...tv, ...p1, sort_by: 'popularity.desc', 'vote_count.gte': '5' }), type: 'tv', window: true },
+      movies: { req: () => tmdb.get('/discover/movie', { ...mov, ...p1, sort_by: 'popularity.desc', 'vote_count.gte': '5' }), type: 'movie', window: true },
+      kdrama: { req: () => tmdb.get('/discover/tv', { ...tv, ...p1, with_original_language: 'ko', sort_by: 'popularity.desc', 'vote_count.gte': '5' }), type: 'tv', window: true },
+      newSeries: { req: () => tmdb.get('/discover/tv', { ...tv, ...p1, sort_by: 'first_air_date.desc', 'vote_count.gte': '3' }), type: 'tv', window: true },
+      newMovies: { req: () => tmdb.get('/discover/movie', { ...mov, ...p1, sort_by: 'primary_release_date.desc', 'vote_count.gte': '5' }), type: 'movie', window: true }
     };
-    const names = main ? MAIN_LISTS : EXTRA_LISTS;
-    const res = await Promise.all(names.map(n => reqs[n]()));
-    const out = { series: [], movies: [], kdrama: [], newSeries: [], newMovies: [] };
+  }
+
+  const discovered = {};
+  await Promise.all(APP_ORDER.map(async appId => {
+    const region = REGION_BY_APP[appId] ? await pickRegion(REGION_BY_APP[appId], PROVIDER_IDS_BY_APP[appId]) : 'MY';
+    const defs = listsFor(appId, region);
+    const names = Object.keys(defs);
+    const res = await Promise.all(names.map(n => defs[n].req()));
+    const out = Object.fromEntries(ALL_LISTS.map(n => [n, []]));
     names.forEach((n, i) => {
-      const mType = /series|kdrama/i.test(n) ? 'tv' : 'movie';
+      const { type: mType, window, max = PER_LIST } = defs[n];
       const seen = new Set();
       for (const raw of (res[i] && Array.isArray(res[i].results) ? res[i].results : [])) {
         if (!raw || !raw.id || seen.has(raw.id) || !raw.poster_path || raw.adult) continue;
-        if (!inWindow(raw.release_date || raw.first_air_date)) continue;
+        const rel = raw.release_date || raw.first_air_date;
+        if (!released(rel)) continue;
+        if (window && !inWindow(rel)) continue;
         seen.add(raw.id);
         const it = baseItem(raw, mType, dayKey);
+        it.isNew = inWindow(rel);
         if (n === 'kdrama' && !it.isKdrama) continue;
         out[n].push(it);
-        if (out[n].length >= PER_LIST) break;
+        if (out[n].length >= max) break;
       }
     });
     discovered[appId] = out;
   }));
 
-  // Calon unik, mengikut keutamaan (kedudukan dahulu, merentas aplikasi).
+  // Calon unik. 1) Slot dijamin untuk setiap platform tambahan (giliran adil: Crunchyroll 20, lain 12).
+  // 2) Baki diisi mengikut keutamaan sedia ada (kedudukan dahulu, merentas aplikasi).
   const pool = new Map();
-  for (let i = 0; i < PER_LIST; i++) {
-    for (const appId of APP_ORDER) {
-      for (const l of MAIN_LISTS) {
-        const it = discovered[appId][l][i];
-        if (it && !pool.has(it.key) && pool.size < MAX_VALIDATIONS) pool.set(it.key, it);
+  const add = it => { if (it && !pool.has(it.key) && pool.size < maxValidations) pool.set(it.key, it); };
+  for (const appId of APP_ORDER.filter(a => !MAIN_APPS.includes(a))) {
+    const quota = appId === 'crunchyroll' ? CRUNCHYROLL_RESERVE : EXTRA_RESERVE;
+    const lists = ALL_LISTS.map(l => discovered[appId][l]).filter(l => l.length);
+    const mine = new Set();
+    for (let i = 0; mine.size < quota && lists.some(l => i < l.length); i++) {
+      for (const l of lists) {
+        const it = l[i];
+        if (!it || mine.has(it.key) || mine.size >= quota) continue;
+        mine.add(it.key);
+        add(it);
       }
+    }
+  }
+  const maxLen = Math.max(PER_LIST, CRUNCHYROLL_LIST_MAX);
+  for (let i = 0; i < maxLen; i++) {
+    for (const appId of APP_ORDER) {
+      for (const l of ALL_LISTS) add(discovered[appId][l][i]);
     }
   }
 
@@ -244,17 +291,24 @@ async function buildTrendingMY({ tmdb, dayKey, deadline, now }) {
   for (const appId of APP_ORDER) {
     const d = discovered[appId];
     const keep = list => list.map(x => canon(x.key)).filter(c => c && c.availableApps.some(a => a.id === appId));
-    const series = keep(d.series), movies = keep(d.movies), kdrama = keep(d.kdrama);
+    const main = MAIN_APPS.includes(appId);
+    const series = keep(d.series), movies = keep(d.movies), kdrama = keep(d.kdrama), anime = keep(d.anime);
     const newSeries = keep(d.newSeries), newMovies = keep(d.newMovies);
-    const all = uniqByKey([...series, ...movies, ...kdrama, ...newSeries, ...newMovies]);
-    all.forEach(c => shown.add(c.key));
+    const all = uniqByKey([...series, ...anime, ...movies, ...kdrama, ...newSeries, ...newMovies]);
+    // "All platforms" kekal tajuk 12 bulan (tayangan pertama). Tajuk lama dari platform tambahan
+    // (musim baharu via air_date, atau Crunchyroll tanpa had masa) hanya dalam tab platform itu.
+    all.filter(c => main || inWindow(c.releaseDate)).forEach(c => shown.add(c.key));
     counts[appId] = all.length;
+    // "New": peraturan tajuk baharu sedia ada (tayangan pertama dalam 12 bulan) untuk semua platform.
+    const byDateDesc = (a, b) => (b.releaseDate > a.releaseDate ? 1 : b.releaseDate < a.releaseDate ? -1 : 0);
+    const newList = main ? uniqByKey([...newSeries, ...newMovies, ...series, ...movies])
+      : uniqByKey([...series, ...anime, ...movies]).filter(c => inWindow(c.releaseDate)).sort(byDateDesc);
     byApp[appId] = {
       label: APPS[appId].label,
       all: all.slice(0, 20),
       movies: movies.slice(0, 10),
-      series: series.slice(0, 10),
-      newReleases: uniqByKey([...newSeries, ...newMovies, ...series, ...movies]).slice(0, 10),
+      series: uniqByKey([...series, ...anime]).slice(0, 10),
+      newReleases: newList.slice(0, 10),
       popcorn: movies.slice().sort((a, b) => ((Number(b.rating) || 0) * 10 + b.popularity) - ((Number(a.rating) || 0) * 10 + a.popularity)).slice(0, 10),
       kdrama: kdrama.slice(0, 10),
       onlyOn: all.filter(c => c.availableApps.length === 1).slice(0, 10)
@@ -270,7 +324,11 @@ async function buildTrendingMY({ tmdb, dayKey, deadline, now }) {
     kdrama: sortedAll.filter(x => x.isKdrama).slice(0, 10),
     only_on: sortedAll.filter(x => x.availableApps.length === 1).slice(0, 10)
   };
-  return { byApp, categories, counts, sortedAll, pool, stats: { candidates: candidates.length, verified: verified.length } };
+  return { byApp, categories, counts, sortedAll, pool, stats: {
+    candidates: candidates.length, verified: verified.length,
+    // Bilangan calon yang disahkan bagi setiap platform (bukti giliran adil)
+    candidatesByApp: Object.fromEntries(APP_ORDER.map(a => [a, new Set(ALL_LISTS.flatMap(l => discovered[a][l].map(x => x.key)).filter(k => pool.has(k))).size]))
+  } };
 }
 
 // Tab platform: >= 6 tajuk disahkan. 4 platform utama dahulu, kemudian Viu, kemudian ikut bilangan.
@@ -296,36 +354,45 @@ function heroPosters(items, max = HERO_MAX) {
 }
 
 /* ---------- 2. Trending sedunia ---------- */
+// Hanya tajuk yang SUDAH boleh ditonton di Malaysia: availableApps MY >= 1 (providersFor yang sama,
+// anggaran Disney+ dikira tersedia) dan tarikh tayangan <= hari ini. Halaman 1-5 sehingga 20 tajuk.
 async function buildWorld({ tmdb, dayKey, known }) {
-  const pages = await Promise.all([1, 2].map(page => tmdb.get('/trending/all/week', { language: 'en-US', page: String(page) })));
   const seen = new Set();
-  const raws = [];
-  for (const raw of pages.flatMap(p => (p && Array.isArray(p.results) ? p.results : []))) {
-    if (!raw || !raw.id || (raw.media_type !== 'movie' && raw.media_type !== 'tv') || raw.adult || !raw.poster_path) continue;
-    const key = `${raw.media_type}-${raw.id}`;
-    if (seen.has(key)) continue;
-    seen.add(key);
-    raws.push(raw);
-    if (raws.length >= WORLD_MAX) break;
+  const list = [];
+  let pagesRead = 0;
+  for (let page = 1; page <= WORLD_MAX_PAGES && list.length < WORLD_TARGET; page++) {
+    const j = await tmdb.get('/trending/all/week', { language: 'en-US', page: String(page) });
+    pagesRead = page;
+    const raws = (j && Array.isArray(j.results) ? j.results : []).filter(raw => {
+      if (!raw || !raw.id || (raw.media_type !== 'movie' && raw.media_type !== 'tv') || raw.adult || !raw.poster_path) return false;
+      const key = `${raw.media_type}-${raw.id}`;
+      if (seen.has(key)) return false;
+      seen.add(key);
+      const rel = raw.release_date || raw.first_air_date;
+      return isDay(rel) && rel <= dayKey; // belum ditayangkan: dibuang tanpa panggilan butiran
+    });
+    const items = await Promise.all(raws.map(async raw => {
+      const key = `${raw.media_type}-${raw.id}`;
+      const k = known.get(key);
+      if (k && k.availableApps && k.availableApps.length) return k; // sudah disahkan dalam trending Malaysia
+      const it = baseItem(raw, raw.media_type, dayKey);
+      it.isNew = false;
+      const d = await tmdb.get(`/${it._type}/${it._tmdbId}`, { language: 'en-US', append_to_response: 'watch/providers,translations' }, 4000);
+      if (!d) return null;
+      const { apps, others } = providersFor(d['watch/providers'], 'MY');
+      if (!apps.length) return null; // hanya di pawagam / tiada platform Malaysia
+      it.availableApps = apps;
+      it.otherProviders = others;
+      it.overview_ms = overviewMs(d.translations);
+      if (Array.isArray(d.genres) && d.genres.length) it.genreIds = genreIdsOf(d.genres, 6);
+      return it;
+    }));
+    const fresh = items.filter(Boolean);
+    await applyDisneyCache(fresh.filter(it => !known.has(it.key)));
+    // Semakan Disney+ dari cache boleh membuang anggaran: kekalkan hanya yang masih ada platform.
+    for (const it of fresh) if (it.availableApps.length && list.length < WORLD_TARGET) list.push(it);
   }
-  const items = await Promise.all(raws.map(async raw => {
-    const key = `${raw.media_type}-${raw.id}`;
-    const k = known.get(key);
-    if (k && k.availableApps && k.availableApps.length) return k; // sudah disahkan dalam trending Malaysia
-    const it = baseItem(raw, raw.media_type, dayKey);
-    it.isNew = false;
-    const d = await tmdb.get(`/${it._type}/${it._tmdbId}`, { language: 'en-US', append_to_response: 'watch/providers,translations' }, 4000);
-    if (!d) return null;
-    // Logik providers.js yang SAMA seperti carian dan trending Malaysia (termasuk peraturan Disney+).
-    const { apps, others } = providersFor(d['watch/providers'], 'MY');
-    it.availableApps = apps;
-    it.otherProviders = others;
-    it.overview_ms = overviewMs(d.translations);
-    if (Array.isArray(d.genres) && d.genres.length) it.genreIds = genreIdsOf(d.genres, 6);
-    return it;
-  }));
-  const list = items.filter(Boolean);
-  await applyDisneyCache(list.filter(it => !known.has(it.key)));
+  list.pagesRead = pagesRead;
   return list;
 }
 
@@ -425,7 +492,6 @@ async function buildSnapshot({ now = Date.now, tmdb = createTmdb() } = {}) {
   };
   const keys = list => list.map(put);
 
-  const cinemaKeys = new Set(cinemas.map(c => c.key));
   const byApp = {};
   for (const [appId, lists] of Object.entries(my.byApp)) {
     byApp[appId] = { label: lists.label };
@@ -447,12 +513,10 @@ async function buildSnapshot({ now = Date.now, tmdb = createTmdb() } = {}) {
     upcoming: { movies: keys(upMovies), tv: keys(upTv) },
     hero: heroPosters(my.sortedAll)
   };
-  // Lencana "Di pawagam" untuk tajuk sedunia yang juga ada dalam senarai di pawagam.
-  for (const k of worldKeys) if (cinemaKeys.has(k)) items[k].inCinemas = true;
   snap.stats = {
     calls: tmdb.stats.calls, failed: tmdb.stats.failed, maxConcurrent: tmdb.stats.maxActive, ms: now() - t0,
     myCandidates: my.stats.candidates, myVerified: my.stats.verified, counts: my.counts,
-    world: world.length, worldNotInMY: world.filter(w => !w.availableApps.length).length,
+    world: world.length, worldPages: world.pagesRead,
     cinemas: snap.cinemas.length, upcomingMovies: snap.upcoming.movies.length, upcomingTv: snap.upcoming.tv.length, hero: snap.hero.length
   };
   return snap;
@@ -562,5 +626,5 @@ const _reset = () => { memo = null; localBuild = null; };
 module.exports = {
   buildSnapshot, expandTrending, getSnapshot, rebuild, loadSnapshot, platformTabs, heroPosters,
   createTmdb, todayMY, addDays, trailerOf, releaseDateMY, MAX_AGE_MS, MIN_TAB_TITLES,
-  _test: { buildTrendingMY, buildWorld, buildCinemas, buildUpcomingMovies, buildUpcomingTv, baseItem, view, acquireLock, _reset }
+  _test: { MAX_VALIDATIONS, createTmdb, buildTrendingMY, buildWorld, buildCinemas, buildUpcomingMovies, buildUpcomingTv, baseItem, view, acquireLock, _reset }
 };

@@ -139,7 +139,7 @@ test('kontras tajuk & lead hero memenuhi WCAG AA (4.5:1) dalam mod cerah dan gel
 
 test('teks baharu (trending sedunia, pawagam, akan datang, treler) ada dalam BM dan EN', () => {
   const d = i18n();
-  const keys = ['trending.titleWorld', 'trending.scopeMY', 'trending.scopeWorld', 'trending.notInMY', 'badge.cinema',
+  const keys = ['trending.titleWorld', 'trending.scopeMY', 'trending.scopeWorld', 'trending.subCrunchyroll', 'badge.cinema',
     'cinema.title', 'cinema.date', 'upcoming.title', 'upcoming.movies', 'upcoming.series', 'upcoming.date',
     'title.trailer', 'title.notYet', 'cat.all'];
   for (const k of keys) {
@@ -148,7 +148,13 @@ test('teks baharu (trending sedunia, pawagam, akan datang, treler) ada dalam BM 
   }
   assert.equal(d.ms['trending.title'], 'Trending di Malaysia');
   assert.equal(d.ms['trending.titleWorld'], 'Trending Sedunia');
-  assert.equal(d.ms['trending.notInMY'], 'Belum ada di Malaysia');
+  assert.equal(d.ms['trending.subCrunchyroll'], 'Anime paling popular di Crunchyroll sekarang');
+  assert.equal(d.en['trending.subCrunchyroll'], 'Most popular anime on Crunchyroll right now');
+  // Lencana "Belum ada di Malaysia" dibuang sepenuhnya (trending hanya tajuk yang tersedia)
+  assert.equal(d.ms['trending.notInMY'], undefined);
+  assert.equal(d.en['trending.notInMY'], undefined);
+  assert.ok(!/notInMY|muted-flag/.test(read('assets/js/app.js')));
+  assert.ok(!/muted-flag/.test(read('assets/css/style.css')));
   assert.equal(d.ms['badge.cinema'], 'Di pawagam');
   assert.equal(d.ms['upcoming.date'], 'Tayang {date}');
   assert.equal(d.ms['title.notYet'], 'Belum tersedia untuk ditonton.');
@@ -159,4 +165,31 @@ test('pilihan togol trending disimpan dalam localStorage spystore_trend_scope (t
   assert.match(app, /trendScope: 'spystore_trend_scope'/);
   assert.match(app, /const KEYS = \{[^}]*trendScope: 'spystore_trend_scope'/);
   assert.match(app, /const keep = new Set\(Object\.values\(KEYS\)\)/);
+});
+
+test('baris poster: lebar kad tetap (tidak melebar walaupun 1 tajuk), sama untuk trending, pawagam dan akan datang', () => {
+  const css = read('assets/css/style.css');
+  const rule = (css.match(/\.poster-row\s*\{[^}]*\}/) || [''])[0];
+  assert.match(rule, /grid-auto-columns:\s*clamp\(140px,\s*40vw,\s*180px\)/);
+  assert.match(rule, /justify-content:\s*start/, 'senarai pendek dijajarkan ke kiri');
+  assert.ok(!/minmax\([^)]*1fr\)/.test(rule), 'tiada 1fr: kad tidak boleh melebar');
+  // Desktop: 5 kad bagi setiap paparan, lebar dikira dari bekas (bukan dari bilangan kad)
+  const desk = (css.match(/@media \(min-width: 1000px\) \{[^@]*?\.poster-row \{[^}]*\}/) || [''])[0];
+  assert.match(desk, /container-type:\s*inline-size/);
+  assert.match(desk, /grid-auto-columns:\s*calc\(\(100cqi - 4 \* 14px\) \/ 5\)/);
+  assert.ok(!/1fr|auto-fit|auto-fill/.test(desk));
+  // Semua baris guna kelas yang sama
+  const html = read('index.html');
+  for (const id of ['trendingRow', 'cinemaRow', 'upcomingRow']) assert.match(html, new RegExp(`id="${id}"[^>]*class="[^"]*poster-row|class="[^"]*poster-row[^"]*"[^>]*id="${id}"`), id);
+});
+
+test('cip kategori kosong disembunyikan; tukar platform memilih cip pertama yang ada tajuk', () => {
+  const js = read('assets/js/app.js');
+  assert.match(js, /const cats = ids\.filter\(id => trendList\(id\)\.length\)/);
+  assert.match(js, /state\.trendCat = ids\.find\(id => trendList\(id\)\.length\) \|\| ids\[0\]/);
+});
+
+test('sub-tajuk trending bertukar untuk tab Crunchyroll', () => {
+  const js = read('assets/js/app.js');
+  assert.match(js, /state\.trendApp === 'crunchyroll' \? 'trending\.subCrunchyroll'/);
 });

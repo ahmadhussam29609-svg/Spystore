@@ -653,7 +653,8 @@
   function renderTrendTabs() {
     const world = state.trendScope === 'world';
     $('#trendTitle').textContent = t(world ? 'trending.titleWorld' : 'trending.title');
-    $('#trendSub').textContent = t(world ? 'trending.subWorld' : 'trending.sub');
+    // Crunchyroll: anime popular tanpa had 12 bulan, jadi sub-tajuk berbeza.
+    $('#trendSub').textContent = t(world ? 'trending.subWorld' : state.trendApp === 'crunchyroll' ? 'trending.subCrunchyroll' : 'trending.sub');
     document.querySelectorAll('#trendScope [data-scope]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.scope === state.trendScope)));
     if (!state.home || !state.home.my) { $('#platformTabs').innerHTML = ''; $('#categoryChips').innerHTML = ''; return; }
     const apps = trendApps();
@@ -698,15 +699,13 @@
       row.innerHTML = `<div class="state" style="grid-column:1/-1">${esc(t('trending.empty'))}</div>`;
       return;
     }
-    const world = state.trendScope === 'world';
+    // Sedunia dan Malaysia: semua tajuk sudah boleh ditonton di Malaysia (ada lencana platform).
     row.innerHTML = list.map((it, i) => {
-      const none = !(it.availableApps || []).length;
       return `<button type="button" class="poster-card" data-trend="${i}">
         <div class="img-wrap">
           ${it.poster ? `<img src="${esc(it.poster)}" alt="" loading="lazy">` : ''}
           <span class="rank">#${i + 1}</span>
-          ${world && it.inCinemas ? `<span class="badge-flag cinema">${esc(t('badge.cinema'))}</span>` : ''}
-          ${none ? `<span class="badge-flag muted-flag">${esc(t('trending.notInMY'))}</span>` : badgeImg(it)}
+          ${badgeImg(it)}
         </div>
         <div class="t">${esc(it.title)}</div>
         <div class="s">${esc([it.year, t(it.mediaType === 'SERIES' ? 'type.series' : 'type.movie'), genresFor(it, 1)[0]].filter(Boolean).join(' · '))}</div>
@@ -780,7 +779,13 @@
       const ut = el.closest('[data-up]');
       if (ut) { state.upType = ut.dataset.up === 'tv' ? 'tv' : 'movie'; renderExtraRows(); return; }
       const tab = el.closest('[data-app]');
-      if (tab) { state.trendApp = tab.dataset.app; renderTrendTabs(); renderTrending(); return; }
+      if (tab) {
+        state.trendApp = tab.dataset.app;
+        // Pilih cip pertama yang ada tajuk untuk platform ini (cip kosong disembunyikan).
+        const ids = state.trendScope === 'world' ? WORLD_CATS : TREND_CATS.map(c => c.id);
+        state.trendCat = ids.find(id => trendList(id).length) || ids[0];
+        renderTrendTabs(); renderTrending(); return;
+      }
       const tc = el.closest('[data-trend-cat]');
       if (tc) { state.trendCat = tc.dataset.trendCat; renderTrendTabs(); renderTrending(); return; }
       const cf = el.closest('[data-cat]');

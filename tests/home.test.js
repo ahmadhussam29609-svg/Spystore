@@ -72,7 +72,11 @@ function installWorld({ delay = 0 } = {}) {
   const WATCH = {
     'movie-11': { results: { MY: { flatrate: [P(8, 'Netflix')] } } },        // ada di Netflix MY
     'movie-12': { results: { US: { flatrate: [P(8, 'Netflix')] } } },        // tiada platform MY
-    'movie-31': { results: {} }
+    'movie-31': { results: {} },                                              // hanya di pawagam
+    'movie-15': { results: { MY: { flatrate: [P(158, 'Viu')] } } },          // halaman 2, ada di Viu MY
+    'tv-61': { results: { MY: { flatrate: [P(283, 'Crunchyroll')] } } },     // anime lama di Crunchyroll
+    'tv-63': { results: { MY: { flatrate: [P(158, 'Viu')] } } },             // siri lama, musim baharu di Viu
+    'movie-62': { results: { MY: { flatrate: [P(158, 'Viu')] } } }           // filem Viu lama (luar 12 bulan)
   };
   const RELEASES = {
     'movie-31': [{ type: 3, release_date: `${PAST}T00:00:00.000Z` }],
@@ -87,10 +91,14 @@ function installWorld({ delay = 0 } = {}) {
     const p = u.pathname.replace(/^\/3/, '');
     const page = u.searchParams.get('page');
     if (p === '/trending/all/week') {
-      return json({ results: page === '1' ? [
-        movie(11, 'On Netflix'), movie(12, 'Not In Malaysia'), movie(31, 'In Cinemas Too'),
-        { id: 99, media_type: 'person', name: 'Some Actor' }, movie(13, 'Adult Title', { adult: true })
-      ] : [] });
+      if (page === '1') {
+        return json({ results: [
+          movie(11, 'On Netflix'), movie(12, 'Not In Malaysia'), movie(31, 'In Cinemas Too'),
+          { id: 99, media_type: 'person', name: 'Some Actor' }, movie(13, 'Adult Title', { adult: true }),
+          movie(14, 'Not Released Yet', { release_date: FUTURE })
+        ] });
+      }
+      return json({ results: page === '2' ? [movie(15, 'Page Two On Viu'), movie(11, 'On Netflix')] : [] });
     }
     if (p === '/movie/now_playing') return json({ results: page === '1' ? [movie(31, 'In Cinemas Too')] : [] });
     if (p === '/movie/upcoming') return json({ results: page === '1' ? [movie(41, 'Future Film'), movie(42, 'Today Film'), movie(43, 'Past Film')] : [] });
@@ -100,6 +108,12 @@ function installWorld({ delay = 0 } = {}) {
         tv(54, 'Airs Today', { first_air_date: TODAY })
       ] : [] });
     }
+    const prov = u.searchParams.get('with_watch_providers');
+    if (prov === '283' && p === '/discover/tv') {
+      return json({ total_results: 50, results: page === '1' ? [tv(61, 'One Piece', { first_air_date: '1999-10-20', vote_average: 8.7, vote_count: 900 })] : [] });
+    }
+    if (prov === '158' && p === '/discover/tv') return json({ results: [tv(63, 'Old Show New Season', { first_air_date: '2015-01-01', vote_average: 8, vote_count: 40 })] });
+    if (prov === '158' && p === '/discover/movie') return json({ results: [movie(62, 'Old Viu Film', { release_date: '2015-01-01' })] });
     if (/^\/discover\//.test(p)) return json({ total_results: 50, results: [] });
     const m = p.match(/^\/(movie|tv)\/(\d+)$/);
     if (m) {
@@ -117,18 +131,128 @@ function installWorld({ delay = 0 } = {}) {
   return calls;
 }
 
-test('Sedunia: tanpa person/adult; tajuk tanpa platform MY tiada availableApps (lencana "Belum ada di Malaysia")', async () => {
-  installWorld();
+test('Sedunia: hanya tajuk yang sudah boleh ditonton di Malaysia; halaman 1-5 sehingga 20 tajuk', async () => {
+  const calls = installWorld();
   const snap = await home.buildSnapshot();
   const world = snap.world.map(k => snap.items[k]);
-  assert.deepEqual(world.map(w => w.id), [11, 12, 31]);
-  assert.deepEqual(snap.items['movie-11'].availableApps.map(a => a.id), ['netflix']);
-  assert.deepEqual(snap.items['movie-12'].availableApps, [], 'tiada platform MY: frontend papar "Belum ada di Malaysia"');
+  // 12 (tiada platform MY), 31 (hanya di pawagam), 14 (belum ditayangkan), person dan adult dibuang
+  assert.deepEqual(world.map(w => w.id), [11, 15]);
+  assert.ok(world.every(w => w.availableApps.length >= 1), 'setiap kad ada lencana platform');
+  assert.ok(world.every(w => w.releaseDate <= TODAY), 'tiada tajuk belum ditayangkan');
+  assert.ok(world.every(w => !w.inCinemas), 'tiada lencana "Di pawagam" dalam trending');
+  assert.ok(!snap.items['movie-12'] || !snap.world.includes('movie-12'));
   // Logik providers.js yang SAMA seperti carian
   assert.deepEqual(snap.items['movie-11'].availableApps, providersFor({ results: { MY: { flatrate: [P(8, 'Netflix')] } } }, 'MY').apps);
-  // Filem sedunia yang juga di pawagam: lencana "Di pawagam"
-  assert.equal(snap.items['movie-31'].inCinemas, true);
-  assert.ok(!snap.items['movie-11'].inCinemas);
+  // Kurang 20: baca sehingga halaman 5, tidak lebih; tajuk belum ditayangkan tidak dibuat panggilan butiran
+  const pages = calls.filter(u => u.pathname === '/3/trending/all/week').map(u => Number(u.searchParams.get('page')));
+  assert.deepEqual(pages, [1, 2, 3, 4, 5]);
+  assert.equal(snap.stats.worldPages, 5);
+  assert.ok(!calls.some(u => u.pathname === '/3/movie/14'));
+  // Tajuk pawagam kekal dalam baris Di Pawagam
+  assert.deepEqual(snap.cinemas, ['movie-31']);
+});
+
+test('Sedunia: berhenti membaca halaman selepas 20 tajuk tersedia', async () => {
+  const calls = [];
+  const json = b => ({ ok: true, status: 200, json: async () => b });
+  global.fetch = async url => {
+    const u = new URL(url); calls.push(u);
+    const p = u.pathname.replace(/^\/3/, '');
+    const page = Number(u.searchParams.get('page') || 1);
+    if (p === '/trending/all/week') {
+      return json({ results: Array.from({ length: 20 }, (_, i) => ({ id: page * 100 + i, media_type: 'movie', title: `W${page}-${i}`, poster_path: '/w.jpg', release_date: PAST, popularity: 10 })) });
+    }
+    const m = p.match(/^\/(movie|tv)\/(\d+)$/);
+    if (m) {
+      const id = Number(m[2]);
+      // separuh tersedia di Netflix MY
+      return json({ id, genres: [], translations: { translations: [] }, 'watch/providers': id % 2 ? { results: { MY: { flatrate: [P(8)] } } } : { results: {} } });
+    }
+    return json({ results: [] });
+  };
+  const list = await home._test.buildWorld({ tmdb: home._test.createTmdb(), dayKey: TODAY, known: new Map() });
+  assert.equal(list.length, 20);
+  assert.ok(list.every(w => w.availableApps.length >= 1));
+  assert.deepEqual(calls.filter(u => u.pathname === '/3/trending/all/week').map(u => u.searchParams.get('page')), ['1', '2']);
+});
+
+test('trending Malaysia: tiada tajuk dengan tarikh tayangan selepas hari ini', async () => {
+  installWorld();
+  const snap = await home.buildSnapshot();
+  const keys = new Set([
+    ...Object.values(snap.my.byApp).flatMap(b => Object.values(b).filter(Array.isArray).flat()),
+    ...Object.values(snap.my.categories).flat()
+  ]);
+  assert.ok(keys.size > 0);
+  for (const k of keys) assert.ok(snap.items[k].releaseDate <= TODAY, `${k} ${snap.items[k].releaseDate}`);
+});
+
+test('Crunchyroll: tiada had 12 bulan (anime lama kekal); platform tambahan lain guna air_date 12 bulan', async () => {
+  const calls = installWorld();
+  const snap = await home.buildSnapshot();
+  const cr = snap.my.byApp.crunchyroll;
+  assert.ok(cr.all.includes('tv-61'), 'One Piece (1999) mesti kekal dalam Crunchyroll');
+  assert.ok(cr.series.includes('tv-61'), 'kategori popular tanpa had masa');
+  assert.ok(!cr.newReleases.includes('tv-61'), '"New" masih ikut peraturan tajuk baharu');
+  // Senarai discover Crunchyroll: tanpa penapis tarikh, vote_count >= 20, 3 senarai (tv, anime ja, filem)
+  const crCalls = calls.filter(u => u.searchParams.get('with_watch_providers') === '283');
+  assert.ok(crCalls.length >= 5);
+  for (const u of crCalls) {
+    assert.ok(![...u.searchParams.keys()].some(k => /date/.test(k)), `tiada penapis tarikh: ${u.search}`);
+    assert.equal(u.searchParams.get('vote_count.gte'), '20');
+    assert.equal(u.searchParams.get('watch_region'), 'MY');
+    assert.equal(u.searchParams.get('with_watch_monetization_types'), 'flatrate|free|ads');
+  }
+  const anime = crCalls.filter(u => u.searchParams.get('with_genres') === '16');
+  assert.deepEqual(anime.map(u => u.searchParams.get('page')).sort(), ['1', '2']);
+  assert.ok(anime.every(u => u.searchParams.get('with_original_language') === 'ja' && u.pathname === '/3/discover/tv'));
+  assert.equal(crCalls.filter(u => u.pathname === '/3/discover/movie').length, 1);
+
+  // Platform tambahan lain (Viu): siri ikut air_date 12 bulan, filem masih ditapis 12 bulan, vote_count >= 2
+  const viuTv = calls.find(u => u.searchParams.get('with_watch_providers') === '158' && u.pathname === '/3/discover/tv');
+  assert.ok(viuTv.searchParams.get('air_date.gte') && viuTv.searchParams.get('air_date.lte') === TODAY);
+  assert.equal(viuTv.searchParams.get('first_air_date.gte'), null);
+  assert.equal(viuTv.searchParams.get('vote_count.gte'), '2');
+  const viu = snap.my.byApp.viu;
+  assert.ok(viu.all.includes('tv-63'), 'musim baharu siri lama dikira');
+  assert.ok(!viu.all.includes('movie-62'), 'filem lama Viu masih ditapis 12 bulan');
+  // Tajuk lama hanya dalam tab platform, bukan "Semua platform"
+  const allCats = Object.values(snap.my.categories).flat();
+  assert.ok(!allCats.includes('tv-61') && !allCats.includes('tv-63'));
+  assert.equal(snap.stats.counts.crunchyroll, 1);
+});
+
+test('giliran adil: setiap platform tambahan dijamin slot pengesahan (Crunchyroll 20, lain 12)', async () => {
+  const json = b => ({ ok: true, status: 200, json: async () => b });
+  const owner = new Map();
+  let next = 1;
+  global.fetch = async url => {
+    const u = new URL(url);
+    const p = u.pathname.replace(/^\/3/, '');
+    const prov = u.searchParams.get('with_watch_providers');
+    if (p === '/watch/providers/movie' || p === '/watch/providers/tv') return json({ results: [] });
+    if (/^\/discover\//.test(p)) {
+      // Setiap senarai penuh dengan tajuk unik: calon melebihi MAX_VALIDATIONS
+      const type = p.endsWith('tv') ? 'tv' : 'movie';
+      const results = Array.from({ length: 20 }, () => {
+        const id = next++; owner.set(`${type}-${id}`, prov);
+        return { id, [type === 'tv' ? 'name' : 'title']: `T${id}`, poster_path: '/x.jpg', [type === 'tv' ? 'first_air_date' : 'release_date']: PAST, popularity: 50, vote_count: 100, vote_average: 7 };
+      });
+      return json({ total_results: 100, results });
+    }
+    const m = p.match(/^\/(movie|tv)\/(\d+)$/);
+    if (m) return json({ id: Number(m[2]), genres: [], translations: { translations: [] }, 'watch/providers': { results: {} } });
+    return json({ results: [] });
+  };
+  const { stats } = await home._test.buildTrendingMY({ tmdb: home._test.createTmdb(), dayKey: TODAY, deadline: Date.now() + 60000, now: Date.now, maxValidations: 150 });
+  // Had rendah: tanpa giliran adil, giliran biasa hanya memberi Crunchyroll ~11 slot
+  assert.equal(stats.candidates, 150, 'calon melebihi had');
+  const per = stats.candidatesByApp;
+  const { PROVIDER_IDS_BY_APP } = require('../api/_lib/providers');
+  for (const app of APP_ORDER.filter(a => !['netflix', 'disney', 'hbomax', 'primevideo'].includes(a))) {
+    assert.ok(per[app] >= (app === 'crunchyroll' ? 20 : 12), `${app}: ${per[app]} slot`);
+  }
+  assert.ok(PROVIDER_IDS_BY_APP.crunchyroll);
 });
 
 test('Di Pawagam: region=MY; Akan Datang: hanya tarikh selepas hari ini (filem & siri)', async () => {
