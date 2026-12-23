@@ -14,6 +14,8 @@ const { overviewMs, genreIdsOf } = require('./tmdb-i18n');
 
 const TMDB = 'https://api.themoviedb.org/3';
 const IMG = 'https://image.tmdb.org/t/p';
+// Naikkan apabila bentuk/peraturan snapshot berubah: versi lain dikira lapuk (dipulangkan, dibina semula di latar).
+const SNAPSHOT_VERSION = 2;
 
 const CONCURRENCY = 8;            // had panggilan TMDB serentak bagi satu binaan
 const BUILD_DEADLINE_MS = 60000;  // selepas ini calon yang belum disahkan diabaikan
@@ -501,7 +503,7 @@ async function buildSnapshot({ now = Date.now, tmdb = createTmdb() } = {}) {
   for (const [name, list] of Object.entries(my.categories)) categories[name] = keys(list);
   const worldKeys = keys(world);
   const snap = {
-    v: 1,
+    v: SNAPSHOT_VERSION,
     day: dayKey,
     builtAt: now(),
     items,
@@ -616,15 +618,20 @@ async function rebuild({ db, build = buildSnapshot, now = Date.now, useLock = tr
 async function getSnapshot({ db, waitUntil = p => p, now = Date.now, build = buildSnapshot } = {}) {
   const snap = await loadSnapshot(db, now);
   if (!snap) return { snap: await rebuild({ db, build, now, useLock: false }), stale: false, fresh: true };
-  const stale = now() - (snap.builtAt || 0) > MAX_AGE_MS;
+  const stale = isStale(snap, now, MAX_AGE_MS);
   if (stale) waitUntil(rebuild({ db, build, now }).catch(e => console.error('[home] rebuild:', e.message)));
   return { snap, stale, fresh: false };
+}
+
+// Lapuk jika lebih tua dari maxAge, atau dibina oleh versi kod yang lain.
+function isStale(snap, now = Date.now, maxAge = MAX_AGE_MS) {
+  return !snap || snap.v !== SNAPSHOT_VERSION || now() - (snap.builtAt || 0) > maxAge;
 }
 
 const _reset = () => { memo = null; localBuild = null; };
 
 module.exports = {
-  buildSnapshot, expandTrending, getSnapshot, rebuild, loadSnapshot, platformTabs, heroPosters,
+  buildSnapshot, expandTrending, getSnapshot, rebuild, isStale, SNAPSHOT_VERSION, loadSnapshot, platformTabs, heroPosters,
   createTmdb, todayMY, addDays, trailerOf, releaseDateMY, MAX_AGE_MS, MIN_TAB_TITLES,
   _test: { MAX_VALIDATIONS, createTmdb, buildTrendingMY, buildWorld, buildCinemas, buildUpcomingMovies, buildUpcomingTv, baseItem, view, acquireLock, _reset }
 };

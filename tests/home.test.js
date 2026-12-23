@@ -384,3 +384,12 @@ test('/api/trending: bentuk lama dari snapshot yang sama', async () => {
   assert.ok(tr.byApp && tr.categories && tr.day);
   assert.ok(Object.keys(tr.byApp).includes('viu'));
 });
+
+test('snapshot dari versi kod lain dikira lapuk: dipulangkan serta-merta, dibina semula di latar', async () => {
+  home._test._reset();
+  const now = () => 1_000_000_000;
+  const old = { v: home.SNAPSHOT_VERSION - 1, builtAt: now() - 60_000, items: {} };
+  assert.equal(home.isStale(old, now), true, 'versi lama walaupun baru dibina');
+  assert.equal(home.isStale({ ...old, v: home.SNAPSHOT_VERSION }, now), false);
+  assert.equal(home.isStale(null, now), true);
+});
