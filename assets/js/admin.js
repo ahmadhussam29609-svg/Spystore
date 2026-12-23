@@ -89,30 +89,6 @@
     } catch (err) { toast(err.message); }
   }
 
-  /* Padam data kedai lama (sementara, /api/purge-shop) */
-  const purgeText = c => `Pesanan: ${c.orders} · Katalog tersuai: ${c.catalog} · Rekod had kadar pesanan: ${c.ratelimit}`;
-  async function purgeCheck() {
-    $('#purgeStatus').textContent = 'Menyemak…';
-    try {
-      const { counts } = await api('/api/purge-shop');
-      const total = counts.orders + counts.catalog + counts.ratelimit;
-      $('#purgeStatus').textContent = total ? purgeText(counts) : 'Tiada data kedai lama. Semuanya sudah dipadam.';
-      $('#purgeRun').disabled = !total;
-    } catch (err) { $('#purgeStatus').textContent = err.message; }
-  }
-  async function purgeRun() {
-    const typed = prompt('Taip PADAM untuk memadam semua data kedai lama secara kekal.');
-    if (typed !== 'PADAM') { toast('Dibatalkan.'); return; }
-    $('#purgeRun').disabled = true;
-    $('#purgeStatus').textContent = 'Memadam…';
-    try {
-      const r = await api('/api/purge-shop', { method: 'POST', body: JSON.stringify({ confirm: 'PADAM' }) });
-      const left = r.remaining.orders + r.remaining.catalog + r.remaining.ratelimit;
-      $('#purgeStatus').textContent = `Dipadam: ${purgeText(r.deleted)}. ${left ? `Masih tinggal: ${purgeText(r.remaining)}` : 'Tiada lagi data kedai lama.'}`;
-      toast('Data kedai lama dipadam.');
-    } catch (err) { $('#purgeStatus').textContent = err.message; $('#purgeRun').disabled = false; }
-  }
-
   function route() {
     if (!sessionStorage.getItem(KEY)) return show('login');
     show('availability');
@@ -136,8 +112,6 @@
     try { await api(`/api/availability?id=${encodeURIComponent(b.dataset.availDel)}`, { method: 'DELETE' }); toast('Entry deleted.'); await loadAvail(); }
     catch (err) { toast(err.message); }
   });
-  $('#purgeCheck').addEventListener('click', purgeCheck);
-  $('#purgeRun').addEventListener('click', purgeRun);
   window.addEventListener('hashchange', route);
   route();
 })();
