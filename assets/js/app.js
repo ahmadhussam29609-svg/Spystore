@@ -714,20 +714,15 @@
     return itemsOf(h.my.byApp && h.my.byApp[app] && h.my.byApp[app][c.app]);
   }
 
-  // Tab: platform dengan >= 6 tajuk disahkan (dari pelayan). Mod Sedunia: hanya yang ada tajuk.
+  // Tab: platform dengan >= 10 tajuk disahkan (dari pelayan). Mod Sedunia: hanya yang ada tajuk.
   function trendApps() {
     const tabs = (state.home && state.home.tabs) || [];
     return ['all', ...(state.trendScope === 'world' ? tabs.filter(a => worldList('all', a).length) : tabs)];
   }
 
-  // Sub-tajuk trending: platform yang guna sandaran tanpa had masa (usesAllTime dalam snapshot,
-  // termasuk Crunchyroll) dapat teks "paling popular sekarang"; lain-lain kekal teks 12 bulan.
+  // Sub-tajuk trending: semua senarai Malaysia disusun tetingkap 12 bulan dahulu (terkini), kemudian populariti.
   function trendSubText(world) {
-    if (world) return t('trending.subWorld');
-    const app = state.trendApp;
-    const meta = app && app !== 'all' && state.home && state.home.my && state.home.my.byApp[app];
-    if (meta && meta.usesAllTime) return t('trending.subAllTime', { platform: meta.label || app });
-    return t('trending.sub');
+    return t(world ? 'trending.subWorld' : 'trending.sub');
   }
 
   function renderTrendTabs() {

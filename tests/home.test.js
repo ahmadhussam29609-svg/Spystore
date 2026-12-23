@@ -42,12 +42,12 @@ test('pengecualian dipatuhi: kedai sewa/beli, pawagam, Prime Free with Ads, ifli
   }
 });
 
-test('tab hanya muncul pada >= 6 tajuk; 4 platform utama, kemudian Viu, kemudian ikut bilangan', () => {
-  const counts = { netflix: 40, disney: 5, hbomax: 6, primevideo: 30, viu: 6, appletv: 9, mubi: 20, plex: 6, crunchyroll: 0, zee5: 5 };
+test('tab hanya muncul pada >= 10 tajuk; 4 platform utama, kemudian Viu, kemudian ikut bilangan', () => {
+  const counts = { netflix: 40, disney: 9, hbomax: 10, primevideo: 30, viu: 10, appletv: 19, mubi: 20, plex: 10, crunchyroll: 0, zee5: 6 };
   assert.deepEqual(home.platformTabs(counts), ['netflix', 'hbomax', 'primevideo', 'viu', 'mubi', 'appletv', 'plex']);
-  assert.ok(!home.platformTabs(counts).includes('disney'), 'Disney+ (5) tidak sepatutnya ada tab');
-  assert.ok(!home.platformTabs({ viu: 5 }).includes('viu'));
-  assert.equal(home.MIN_TAB_TITLES, 6);
+  assert.ok(!home.platformTabs(counts).includes('disney'), 'Disney+ (9) tidak sepatutnya ada tab');
+  assert.ok(!home.platformTabs({ viu: 9 }).includes('viu'));
+  assert.equal(home.MIN_TAB_TITLES, 10);
 });
 
 /* ---------- Latar hero ---------- */
@@ -188,146 +188,141 @@ test('trending Malaysia: tiada tajuk dengan tarikh tayangan selepas hari ini', a
 });
 
 /* ---------- Had 12 bulan dengan sandaran (peringkat 2) ---------- */
-const OLD = '2015-01-01';
-// Dunia tiruan: tajuk baharu (peringkat 1, ada penapis tarikh) dan tajuk lama (peringkat 2, tanpa tarikh).
-function installStages({ recent = {}, old = {} } = {}) {
+// Dunia tiruan bertarikh: discover mematuhi penapis tarikh (first_air_date / air_date / primary_release_date),
+// jenis dan bahasa asal. tier t = tarikh kira-kira (12 bulan x t + 100 hari) yang lalu.
+const tierDate = t => home.addDays(TODAY, -(365 * t + 100));
+function installWorldByTier(spec) {
   const { PROVIDER_IDS_BY_APP } = require('../api/_lib/providers');
-  const appOf = Object.fromEntries(Object.entries(PROVIDER_IDS_BY_APP).map(([a, ids]) => [String(ids), a]));
-  const idx = a => APP_ORDER.indexOf(a) + 1;
-  const owner = new Map();
+  const appOf = Object.fromEntries(Object.entries(PROVIDER_IDS_BY_APP).map(([a, v]) => [String(v), a]));
+  const titles = []; // { app, type, id, date, pop, ko }
+  for (const [app, list] of Object.entries(spec)) {
+    list.forEach(([type, tier, n, pop, ko], i) => {
+      for (let k = 0; k < n; k++) titles.push({ app, type, id: (APP_ORDER.indexOf(app) + 1) * 100000 + i * 1000 + k, date: tierDate(tier), pop: pop - k * 0.01, ko: Boolean(ko) });
+    });
+  }
+  const byKey = new Map(titles.map(t => [`${t.type}-${t.id}`, t]));
   const calls = [];
   const json = b => ({ ok: true, status: 200, json: async () => b });
-  const mk = (app, n, date, pop, type = 'tv') => {
-    const id = idx(app) * 10000 + n;
-    owner.set(`${type}-${id}`, app);
-    return { id, [type === 'tv' ? 'name' : 'title']: `${app}-${n}`, poster_path: `/${id}.jpg`, [type === 'tv' ? 'first_air_date' : 'release_date']: date, popularity: pop, vote_average: 7, vote_count: 100 };
-  };
   global.fetch = async url => {
     const u = new URL(url); calls.push(u);
     const p = u.pathname.replace(/^\/3/, '');
     const q = u.searchParams;
     const m = p.match(/^\/(movie|tv)\/(\d+)$/);
     if (m) {
-      const app = owner.get(`${m[1]}-${m[2]}`);
-      const pid = app ? Number(String(PROVIDER_IDS_BY_APP[app]).split('|')[0]) : 0;
-      return json({ id: Number(m[2]), genres: [], translations: { translations: [] }, 'watch/providers': app ? { results: { MY: { flatrate: [P(pid)] } } } : { results: {} } });
+      const t = byKey.get(`${m[1]}-${m[2]}`);
+      const pid = t ? Number(String(PROVIDER_IDS_BY_APP[t.app]).split('|')[0]) : 0;
+      return json({ id: Number(m[2]), genres: [], translations: { translations: [] }, last_air_date: t && t.type === 'tv' ? t.date : undefined,
+        'watch/providers': t ? { results: { MY: { flatrate: [P(pid)] } } } : { results: {} } });
     }
-    if (!/^\/discover\//.test(p)) return json({ results: [] });
+    const d = p.match(/^\/discover\/(movie|tv)$/);
+    if (!d) return json({ results: [] });
+    if (q.get('with_watch_monetization_types') === 'flatrate') return json({ total_results: 50, results: [] }); // rantau Disney+
     const app = appOf[q.get('with_watch_providers')];
-    if (!app) return json({ results: [] });
-    if (q.get('with_watch_monetization_types') === 'flatrate') return json({ total_results: 50, results: [] }); // pilih rantau Disney+
-    const dated = [...q.keys()].some(k => /date/.test(k));
-    if (dated) {
-      if (p !== '/discover/tv' || q.get('with_original_language')) return json({ results: [] });
-      return json({ results: Array.from({ length: recent[app] || 0 }, (_, n) => mk(app, n + 1, PAST, 10 + n)) });
-    }
-    // Peringkat 2: tanpa penapis tarikh. Sehingga 10 tajuk lama setiap halaman tv, 5 filem lama.
-    const page = Number(q.get('page'));
-    const anime = q.get('with_genres') === '16';
-    const total = old[app] || 0;
-    if (p === '/discover/movie') return json({ results: Array.from({ length: Math.min(5, total) }, (_, n) => mk(app, 900 + n, OLD, 40 - n, 'movie')) });
-    const base = (anime ? 500 : 100) + (page - 1) * 10;
-    const list = Array.from({ length: Math.max(0, Math.min(10, total - (page - 1) * 10)) }, (_, n) => mk(app, base + n, OLD, 90 - n - (page - 1) * 10 - (anime ? 1 : 0)));
-    if (page === 1 && recent[app]) list.push(mk(app, 1, PAST, 10)); // pendua tajuk baharu
-    return json({ results: list });
+    const gte = q.get('first_air_date.gte') || q.get('air_date.gte') || q.get('primary_release_date.gte') || '0000-00-00';
+    const lte = q.get('first_air_date.lte') || q.get('air_date.lte') || q.get('primary_release_date.lte') || '9999-99-99';
+    const list = titles.filter(t => t.app === app && t.type === d[1] && t.date >= gte && t.date <= lte && (q.get('with_original_language') !== 'ko' || t.ko))
+      .sort((a, b) => b.pop - a.pop);
+    const page = Number(q.get('page') || 1);
+    return json({ total_results: list.length, results: list.slice((page - 1) * 20, page * 20).map(t => ({
+      id: t.id, [t.type === 'tv' ? 'name' : 'title']: `${t.app}-${t.id}`, poster_path: `/${t.id}.jpg`,
+      [t.type === 'tv' ? 'first_air_date' : 'release_date']: t.date, popularity: t.pop, vote_average: 7, vote_count: 100, original_language: t.ko ? 'ko' : 'en'
+    })) });
   };
-  return { calls, owner };
+  return { calls, titles };
 }
-const runMY = () => home._test.buildTrendingMY({ tmdb: home._test.createTmdb(), dayKey: TODAY, deadline: Date.now() + 60000, now: Date.now });
-const isOld = c => c.releaseDate < home.addDays(TODAY, -365);
-const noDate = u => ![...u.searchParams.keys()].some(k => /date/.test(k));
+const runMY = (o = {}) => home._test.buildTrendingMY({ tmdb: home._test.createTmdb(), dayKey: TODAY, deadline: Date.now() + 60000, now: Date.now, ...o });
+const tierOfC = c => { const days = Math.round((Date.parse(TODAY) - Date.parse(c.recentDate || c.releaseDate)) / 86400000); return days <= 0 ? 0 : Math.floor((days - 1) / 365); };
+const nonDecreasing = xs => xs.every((x, i) => i === 0 || xs[i - 1] <= x);
 
-test('sandaran: platform dengan >= 10 tajuk 12 bulan tidak ditambah tajuk lama', async () => {
-  const { calls } = installStages({ recent: { netflix: 12 }, old: { netflix: 30 } });
-  const r = await runMY();
-  assert.equal(r.counts12.netflix, 12);
-  assert.equal(r.usesAllTime.netflix, false);
-  assert.ok(r.byApp.netflix.all.every(c => !isOld(c)), 'tiada tajuk lama');
-  assert.equal(r.counts.netflix, 12);
-  assert.ok(!r.stats.stage2.apps.includes('netflix'));
-  const s2 = calls.filter(u => u.searchParams.get('with_watch_providers') === '8|175' && noDate(u) && u.searchParams.get('vote_count.gte') === '20');
-  assert.equal(s2.length, 0, 'tiada discover tanpa tarikh untuk Netflix');
-});
-
-test('sandaran: platform < 10 tajuk: tajuk 12 bulan di hadapan, kemudian tajuk lama, maksimum 20, tiada pendua', async () => {
-  const { calls } = installStages({ recent: { zee5: 3 }, old: { zee5: 30 } });
+test('12 bulan terkini > popular: tajuk 12 bulan didahulukan walaupun tajuk lama lebih popular; tetingkap ikut urutan', async () => {
+  // ZEE5: 3 siri baharu (populariti rendah), siri 12-24 bulan, dan siri 36-48 bulan yang PALING popular.
+  installWorldByTier({ zee5: [['tv', 0, 3, 5], ['tv', 1, 6, 50], ['tv', 3, 10, 900]] });
   const r = await runMY();
   const z = r.byApp.zee5;
+  assert.equal(z.series.length, 10);
+  assert.deepEqual(z.series.map(tierOfC), [0, 0, 0, 1, 1, 1, 1, 1, 1, 3]);
+  // Dalam tetingkap yang sama: ikut populariti
+  const t1 = z.series.filter(c => tierOfC(c) === 1).map(c => c.popularity);
+  assert.deepEqual(t1, t1.slice().sort((a, b) => b - a));
+  assert.ok(nonDecreasing(z.all.map(tierOfC)), 'Semua: tetingkap tidak pernah menurun');
   assert.equal(r.counts12.zee5, 3);
-  assert.equal(r.usesAllTime.zee5, true);
-  assert.equal(z.usesAllTime, true);
-  assert.equal(z.all.length, 20);
-  assert.equal(r.counts.zee5, 20);
-  assert.equal(new Set(z.all.map(c => c.key)).size, 20, 'tiada pendua');
-  // 3 tajuk 12 bulan dahulu, ikut populariti (walaupun tajuk lama lebih popular)
-  assert.deepEqual(z.all.slice(0, 3).map(c => c.popularity), [12, 11, 10]);
-  assert.ok(z.all.slice(0, 3).every(c => !isOld(c)));
-  assert.ok(z.all.slice(3).every(isOld), 'diikuti tajuk lama');
-  const oldPops = z.all.slice(3).map(c => c.popularity);
-  assert.deepEqual(oldPops, oldPops.slice().sort((a, b) => b - a), 'tajuk lama ikut populariti');
-  // "New" dan "Semua platform" tanpa tajuk lama
-  assert.ok(z.newReleases.every(c => !isOld(c)));
-  assert.ok(Object.values(r.categories).flat().every(c => !isOld(c)));
-  // Discover peringkat 2: tanpa tarikh, MY, flatrate|free|ads, popularity.desc, vote_count >= 20; tv 1-2 + filem 1
-  const s2 = calls.filter(u => u.searchParams.get('with_watch_providers') === '232' && u.searchParams.get('vote_count.gte') === '20');
-  assert.deepEqual(s2.map(u => `${u.pathname} ${u.searchParams.get('page')}`).sort(), ['/3/discover/movie 1', '/3/discover/tv 1', '/3/discover/tv 2']);
-  for (const u of s2) {
-    assert.ok(noDate(u), u.search);
-    assert.equal(u.searchParams.get('watch_region'), 'MY');
-    assert.equal(u.searchParams.get('with_watch_monetization_types'), 'flatrate|free|ads');
-    assert.equal(u.searchParams.get('sort_by'), 'popularity.desc');
+});
+
+test('isi sehingga 10: tetingkap dilanjutkan 12 bulan demi 12 bulan, kemudian tanpa had; berhenti apabila cukup', async () => {
+  const { calls } = installWorldByTier({ lionsgateplay: [['movie', 0, 2, 30], ['movie', 2, 3, 20], ['movie', 7, 9, 10]] });
+  const r = await runMY();
+  assert.deepEqual(r.byApp.lionsgateplay.movies.map(tierOfC), [0, 0, 2, 2, 2, 7, 7, 7, 7, 7]);
+  const mv = calls.filter(u => u.pathname === '/3/discover/movie' && u.searchParams.get('with_watch_providers') === String(require('../api/_lib/providers').PROVIDER_IDS_BY_APP.lionsgateplay) && u.searchParams.get('vote_count.gte') === '1');
+  const windows = [...new Set(mv.map(u => `${u.searchParams.get('primary_release_date.gte') || '-'}..${u.searchParams.get('primary_release_date.lte')}`))];
+  assert.deepEqual(windows, [
+    `${home.addDays(TODAY, -365)}..${TODAY}`,
+    `${home.addDays(TODAY, -730)}..${home.addDays(TODAY, -366)}`,
+    `${home.addDays(TODAY, -1095)}..${home.addDays(TODAY, -731)}`,
+    `${home.addDays(TODAY, -1460)}..${home.addDays(TODAY, -1096)}`,
+    `${home.addDays(TODAY, -1825)}..${home.addDays(TODAY, -1461)}`,
+    `-..${home.addDays(TODAY, -1826)}`
+  ]);
+});
+
+test('platform yang sudah cukup 10 dalam 12 bulan tidak ditambah tajuk lama', async () => {
+  const { calls } = installWorldByTier({ netflix: [['tv', 0, 12, 50], ['movie', 0, 12, 40], ['tv', 0, 12, 30, true], ['tv', 2, 20, 999], ['movie', 2, 20, 999]] });
+  const r = await runMY();
+  const n = r.byApp.netflix;
+  for (const l of ['series', 'movies', 'kdrama', 'newReleases', 'popcorn']) {
+    assert.equal(n[l].length, 10, l);
+    assert.ok(n[l].every(c => tierOfC(c) === 0), `${l}: tiada tajuk lama`);
   }
+  const old = calls.filter(u => u.searchParams.get('with_watch_providers') === '8|175' && /^\/3\/discover/.test(u.pathname) &&
+    [...u.searchParams.entries()].some(([k, v]) => /date\.lte$/.test(k) && v < home.addDays(TODAY, -365)));
+  assert.equal(old.length, 0, 'tiada discover tetingkap lama untuk Netflix');
 });
 
-test('Crunchyroll: tajuk lama mesti ada walaupun ada >= 10 tajuk baharu; "New" tanpa tajuk lama', async () => {
-  const { calls } = installStages({ recent: { crunchyroll: 12 }, old: { crunchyroll: 8 } });
+test('senarai < 10 selepas semua tetingkap disembunyikan (kosong); tab perlukan >= 10 tajuk', async () => {
+  installWorldByTier({ mubi: [['movie', 0, 4, 20], ['movie', 3, 8, 10], ['tv', 1, 3, 5]], hoichoi: [['tv', 0, 4, 9]] });
   const r = await runMY();
-  const cr = r.byApp.crunchyroll;
-  assert.equal(r.counts12.crunchyroll, 12);
-  assert.equal(r.usesAllTime.crunchyroll, true);
-  assert.ok(cr.all.some(isOld), 'tajuk lama (lebih 12 bulan) dalam senarai popular');
-  const pops = cr.all.map(c => c.popularity);
-  assert.deepEqual(pops, pops.slice().sort((a, b) => b - a), 'ikut populariti tanpa mengira tarikh');
-  assert.equal(new Set(cr.all.map(c => c.key)).size, cr.all.length);
-  assert.ok(cr.newReleases.length > 0 && cr.newReleases.every(c => !isOld(c)), '"New" hanya tajuk baharu');
-  // Senarai anime Jepun tambahan, halaman 1-2, vote_count >= 20
-  const anime = calls.filter(u => u.searchParams.get('with_watch_providers') === '283' && u.searchParams.get('with_genres') === '16');
-  assert.deepEqual(anime.map(u => u.searchParams.get('page')).sort(), ['1', '2']);
-  assert.ok(anime.every(u => u.searchParams.get('with_original_language') === 'ja' && u.searchParams.get('vote_count.gte') === '20' && noDate(u)));
-  // Platform tambahan (Viu) peringkat 1: siri ikut air_date 12 bulan, vote_count >= 2
-  const viuTv = calls.find(u => u.searchParams.get('with_watch_providers') === '158' && u.pathname === '/3/discover/tv' && u.searchParams.get('air_date.gte'));
-  assert.equal(viuTv.searchParams.get('air_date.lte'), TODAY);
-  assert.equal(viuTv.searchParams.get('vote_count.gte'), '2');
-});
-
-test('peringkat 2: bajet berasingan, maksimum 20 calon setiap platform dan 120 semua; ambang tab dikira selepasnya', async () => {
-  const old = Object.fromEntries(APP_ORDER.map(a => [a, 30]));
-  installStages({ recent: { netflix: 12, disney: 12, hbomax: 12, primevideo: 12 }, old });
-  const r = await runMY();
-  const s2 = r.stats.stage2;
-  assert.ok(s2.apps.includes('crunchyroll') && !s2.apps.includes('netflix'));
-  assert.equal(s2.candidates, 120, `jumlah ${s2.candidates}`);
-  for (const a of s2.apps) assert.ok(r.byApp[a].all.length <= 20, a);
-  assert.equal(r.counts.crunchyroll, 20);
-  // Ambang tab (6) dikira selepas peringkat 2
-  assert.equal(r.counts12.crunchyroll, 0);
+  assert.equal(r.byApp.mubi.movies.length, 10);
+  assert.deepEqual(r.byApp.mubi.series, [], 'siri MUBI hanya 3: disembunyikan');
+  assert.deepEqual(r.byApp.mubi.kdrama, []);
+  assert.equal(r.byApp.mubi.all.length, 15);
+  assert.equal(r.counts.hoichoi, 4);
+  assert.deepEqual(r.byApp.hoichoi.series, []);
   const tabs = home.platformTabs(r.counts);
-  assert.ok(tabs.includes('crunchyroll'));
-  for (const a of APP_ORDER) assert.equal(tabs.includes(a), r.counts[a] >= 6, a);
-  // Bajet peringkat 1 berasingan
+  assert.ok(tabs.includes('mubi') && !tabs.includes('hoichoi'));
+  for (const list of Object.values(r.categories)) assert.ok(list.length === 0 || list.length === 10);
+});
+
+test('"Baharu" ikut tarikh tayangan pertama (12 bulan dahulu); "Semua platform" juga tetingkap dahulu', async () => {
+  installWorldByTier({ zee5: [['tv', 0, 4, 1], ['movie', 1, 8, 80]], plex: [['movie', 0, 6, 2], ['tv', 2, 10, 500]] });
+  const r = await runMY();
+  const nr = r.byApp.zee5.newReleases;
+  assert.equal(nr.length, 10);
+  assert.ok(nonDecreasing(nr.map(c => tierOfC({ releaseDate: c.releaseDate }))));
+  assert.ok(nr.slice(0, 4).every(c => c.mediaType === 'SERIES'));
+  for (const [name, list] of Object.entries(r.categories)) {
+    if (name === 'new_in' || name === 'popcorn') continue;
+    assert.ok(nonDecreasing(list.map(tierOfC)), name);
+  }
+  assert.ok(nonDecreasing(r.categories.popcorn.map(tierOfC)));
+});
+
+test('peringkat 2: bajet pengesahan berasingan dipatuhi', async () => {
+  const spec = Object.fromEntries(APP_ORDER.map(a => [a, [['tv', 2, 30, 10], ['movie', 2, 30, 10], ['tv', 3, 30, 10, true]]]));
+  installWorldByTier(spec);
+  const r = await runMY({ fillBudget: 100 });
+  assert.ok(r.stats.fill.candidates <= 100, String(r.stats.fill.candidates));
   assert.ok(r.stats.candidates <= home._test.MAX_VALIDATIONS);
 });
 
-test('snapshot menyimpan bendera usesAllTime bagi setiap platform', async () => {
-  installStages({ recent: { netflix: 12, zee5: 3 }, old: { zee5: 30, crunchyroll: 10 } });
+test('snapshot: tiada bendera usesAllTime; count12 = tajuk 12 bulan terkini', async () => {
+  installWorldByTier({ netflix: [['tv', 0, 12, 50]], zee5: [['tv', 0, 3, 5], ['tv', 1, 10, 50]] });
   const snap = await home.buildSnapshot();
-  assert.equal(snap.my.byApp.zee5.usesAllTime, true);
-  assert.equal(snap.my.byApp.crunchyroll.usesAllTime, true);
-  assert.equal(snap.my.byApp.netflix.usesAllTime, false);
+  assert.equal(snap.v, home.SNAPSHOT_VERSION);
+  assert.ok(!('usesAllTime' in snap.my.byApp.zee5));
   const z = snap.platforms.find(p => p.id === 'zee5');
-  assert.equal(z.usesAllTime, true);
+  assert.ok(!('usesAllTime' in z));
   assert.equal(z.count12, 3);
-  assert.equal(home.expandTrending(snap).byApp.zee5.usesAllTime, true);
+  assert.equal(z.count, 13);
+  assert.ok(snap.stats.fill && snap.stats.fill.rounds >= 1);
 });
 
 test('giliran adil peringkat 1: setiap platform tambahan dijamin 12 slot pengesahan', async () => {
@@ -387,6 +382,27 @@ test('Di Pawagam: region=MY; Akan Datang: hanya tarikh selepas hari ini (filem &
   assert.deepEqual(dtv.searchParams.get('without_genres').split('|').map(Number).sort(), [10763, 10764, 10766, 10767]);
   // Treler: YouTube type Trailer sahaja
   assert.equal(snap.items['movie-41'].trailer, 'trailer1234');
+});
+
+test('Akan Datang (Filem): minimum 10; sumber tambahan hanya jika kurang; tarikh selepas hari ini sahaja', async () => {
+  const json = b => ({ ok: true, status: 200, json: async () => b });
+  const mk = (id, date, pop) => ({ id, title: `F${id}`, poster_path: `/${id}.jpg`, release_date: date, popularity: pop });
+  const seen = [];
+  global.fetch = async url => {
+    const u = new URL(url); const p = u.pathname.replace(/^\/3/, ''); seen.push(p + (u.searchParams.get('with_release_type') ? ':MY' : u.searchParams.get('primary_release_date.gte') ? ':global' : ''));
+    if (p === '/movie/upcoming') return json({ results: u.searchParams.get('page') === '1' ? [1, 2, 3, 4].map(i => mk(i, FUTURE, 50 - i)).concat([mk(5, PAST, 99)]) : [] });
+    if (p === '/discover/movie' && u.searchParams.get('with_release_type')) return json({ results: u.searchParams.get('page') === '1' ? [11, 12, 13].map(i => mk(i, FUTURE, 30 - i)) : [] });
+    if (p === '/discover/movie') return json({ results: u.searchParams.get('page') === '1' ? [21, 22, 23, 24, 25].map(i => mk(i, FUTURE, 30 - i)) : [] });
+    if (/^\/movie\/\d+$/.test(p)) return json({ id: 1, release_dates: { results: [] }, translations: { translations: [] } });
+    return json({ results: [] });
+  };
+  const list = await home._test.buildUpcomingMovies({ tmdb: home._test.createTmdb(), dayKey: TODAY });
+  assert.ok(list.length >= home._test.UPCOMING_MIN, String(list.length));
+  assert.ok(list.every(it => it.releaseMY > TODAY), 'tiada tajuk yang sudah ditayangkan');
+  assert.ok(!list.some(it => it.key === 'movie-5'));
+  const pops = list.map(it => it.popularity);
+  assert.deepEqual(pops, pops.slice().sort((a, b) => b - a));
+  assert.ok(seen.includes('/discover/movie:MY') && seen.includes('/discover/movie:global'));
 });
 
 test('had konkurensi TMDB maksimum 8; jumlah panggilan dan masa dilaporkan', async () => {

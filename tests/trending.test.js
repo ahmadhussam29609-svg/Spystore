@@ -74,7 +74,8 @@ function installFetch() {
 const home = require('../api/_lib/home');
 async function buildTrending({ dayKey }) {
   const tmdb = home.createTmdb({ key: 'test-key' });
-  const r = await home._test.buildTrendingMY({ tmdb, dayKey, deadline: Infinity, now: Date.now });
+  // listMin 1: dunia tiruan kecil (3 tajuk); peraturan minimum 10 diuji dalam tests/home.test.js.
+  const r = await home._test.buildTrendingMY({ tmdb, dayKey, deadline: Infinity, now: Date.now, listMin: 1 });
   const { view } = home._test;
   const byApp = {};
   for (const [app, lists] of Object.entries(r.byApp)) {
@@ -83,7 +84,7 @@ async function buildTrending({ dayKey }) {
   }
   const categories = {};
   for (const [n, list] of Object.entries(r.categories)) categories[n] = list.map(c => view(c, c.availableApps[0].id));
-  return { byApp, categories, counts: r.counts, stats: tmdb.stats, stage2: r.stats.stage2 };
+  return { byApp, categories, counts: r.counts, stats: tmdb.stats, fill: r.stats.fill };
 }
 const keysOf = list => list.map(x => x.id);
 
@@ -152,19 +153,15 @@ test('calon yang watch/providers gagal tidak dipaparkan', async () => {
   assert.ok(!keysOf(categories.new_in).includes(500));
 });
 
-test('bilangan panggilan TMDB terkawal: peringkat 1 (5 discover utama, 2 tambahan) + peringkat 2 (3 setiap platform < 10 tajuk, +2 anime Crunchyroll), 1 butiran setiap tajuk', async () => {
+test('bilangan panggilan TMDB terkawal: peringkat 1 + peringkat 2 (isi tetingkap) hanya untuk senarai yang kurang, 1 butiran setiap tajuk', async () => {
   installFetch();
   let total = 0;
   const base = global.fetch;
   global.fetch = async url => { total++; return base(url); };
   const r = await buildTrending({ dayKey: TODAY, startKey: START });
-  const apps = Object.keys(PROVIDER_IDS_BY_APP).length;
-  const extras = apps - 4;
-  // Dunia tiruan ini: setiap platform < 10 tajuk, jadi peringkat 2 berjalan untuk semua platform.
-  assert.equal(r.stage2.apps.length, apps);
-  // Peringkat 1: 4 x 5 + extras x 2 + 1 (pilih rantau Disney+). Peringkat 2: tv 1-2 + filem 1 setiap platform, + anime 1-2 Crunchyroll.
-  assert.equal(calls.discover, 4 * 5 + extras * 2 + 1 + apps * 3 + 2);
-  // Butiran: 3 tajuk; calon peringkat 2 yang sudah disahkan di peringkat 1 tidak disahkan semula
+  // Peringkat 2 berhenti selepas langkah terakhir (12 bulan, 4 tetingkap 12 bulan, kemudian lebih lama).
+  assert.ok(r.fill.rounds <= home._test.FILL_STEPS + 2);
+  // Calon peringkat 2 yang sudah disahkan di peringkat 1 tidak disahkan semula: hanya 3 butiran.
   assert.equal(Object.values(calls.watch).reduce((a, b) => a + b, 0), 3);
   assert.equal(total, calls.discover + 3);
 });
@@ -194,7 +191,7 @@ test('indeks Viu ("high" sahaja) menambah calon Viu dalam tetingkap 12 bulan; K-
     manual: new Map([['tv-700', [{ action: 'remove', platformId: 'netflix' }]]])
   };
   const tmdb = home.createTmdb({ key: 'test-key' });
-  const r = await home._test.buildTrendingMY({ tmdb, dayKey: TODAY, deadline: Infinity, now: Date.now, sources });
+  const r = await home._test.buildTrendingMY({ tmdb, dayKey: TODAY, deadline: Infinity, now: Date.now, sources, listMin: 1 });
   const viuAll = r.byApp.viu ? r.byApp.viu.all.map(c => c.key) : [];
   assert.deepEqual(viuAll, ['tv-800']);
   assert.deepEqual(r.byApp.viu.kdrama.map(c => c.key), ['tv-800']);
