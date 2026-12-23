@@ -39,24 +39,9 @@
         {
           "type": "host",
           "value": "spystore.vercel.app"
-        },
-        {
-          "type": "query",
-          "key": "q"
         }
       ],
       "destination": "https://sw2w.vercel.app/",
-      "permanent": true
-    },
-    {
-      "source": "/",
-      "has": [
-        {
-          "type": "host",
-          "value": "spystore.vercel.app"
-        }
-      ],
-      "destination": "https://sw2w.vercel.app/#catalog",
       "permanent": true
     },
     {

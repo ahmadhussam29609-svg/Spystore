@@ -34,37 +34,61 @@ test('tiada "—" dalam HTML yang dilihat pengguna (index.html, admin.html, mani
   }
 });
 
-test('tiada "—" dalam templat mesej & teks UI (app.js, admin.js, orders.js, ralat katalog)', () => {
-  for (const f of ['assets/js/app.js', 'assets/js/admin.js', 'api/orders.js', 'api/_lib/catalog.js', 'api/catalog.js', 'api/search-title.js', 'api/home.js']) {
+test('tiada "—" dalam teks UI (app.js, admin.js, API carian & muka depan)', () => {
+  for (const f of ['assets/js/app.js', 'assets/js/admin.js', 'api/search-title.js', 'api/home.js', 'api/report.js', 'api/availability.js']) {
     assert.deepEqual(linesWith(stripJsComments(read(f)), EM), [], f);
   }
 });
 
-test('mesej WhatsApp & Telegram: pengepala "NEW ORDER | SPYSTORE", tiada "—" dalam baris pesanan', () => {
+test('tiada kedai: tiada troli, katalog, produk, harga, WhatsApp atau pesanan dalam laman', () => {
+  const fs2 = require('fs');
+  for (const f of ['api/orders.js', 'api/catalog.js', 'api/_lib/catalog.js', 'data/catalog.json', 'assets/img/spystore-wordmark.webp']) {
+    assert.ok(!fs2.existsSync(path.join(root, f)), `${f} sepatutnya dibuang`);
+  }
+  const html = stripHtmlComments(read('index.html'));
+  for (const re of [/id="catalog"/, /cartDrawer/, /productModal/, /data-open-cart/, /data-wa/, /wa-float/, /wa\.me/, /#catalog/, /SPYSTORE shop/]) {
+    assert.ok(!re.test(html), `index.html: ${re}`);
+  }
+  const js = stripJsComments(read('assets/js/app.js'));
+  for (const re of [/\/api\/orders/, /\/api\/catalog/, /wa\.me/, /openCart|renderCart|addToCart|submitCheckout|openProduct/, /data-product/, /watch\.subscribe/, /RM'/]) {
+    assert.ok(!re.test(js), `app.js: ${re}`);
+  }
+  const admin = read('admin.html') + read('assets/js/admin.js');
+  for (const re of [/ordersView|catalogView|\/api\/orders|\/api\/catalog/]) assert.ok(!re.test(admin), `admin: ${re}`);
   const d = i18n();
-  assert.equal(d.en['wa.header'], 'NEW ORDER | SPYSTORE');
-  assert.equal(d.ms['wa.header'], 'TEMPAHAN BAHARU | SPYSTORE');
-  const orders = require('../api/orders');
-  const txt = orders.telegramText({
-    ref: 'SPY-261223-A1B2C3', createdAt: Date.now(), lang: 'en', total: 30,
-    lines: [{ name: 'Netflix', optionLabel: 'Private', months: 1, qty: 2, subtotal: 30 }],
-    name: 'Ali', phone: '60123456789', details: { device: 'TV' }
-  });
-  assert.ok(!txt.includes(EM), txt);
+  for (const lang of ['en', 'ms']) {
+    const bad = Object.keys(d[lang]).filter(k => /^(cart|catalog|price|promo|stock|product|qty|form|err|done|wa)\./.test(k) || k === 'nav.catalog' || k === 'watch.subscribe');
+    assert.deepEqual(bad, [], lang);
+  }
+  // Kunci localStorage spystore_* dan pembersihannya tidak diubah.
+  assert.match(read('assets/js/app.js'), /const KEYS = \{ cart: 'spystore_cart_v2', customer: 'spystore_customer_v2', lang: 'spystore_lang', theme: 'spystore_theme', trendScope: 'spystore_trend_scope' \};/);
+  assert.match(js, /function cleanupOldStorage\(\)/);
 });
 
-test('tajuk laman, og:title, twitter:title dan aria-label jenama tanpa "—"', () => {
+test('spystore.vercel.app redirect ke laman utama SW2W (bukan #catalog); /api tidak diredirect', () => {
+  const v = JSON.parse(read('vercel.json'));
+  const r = v.redirects.filter(x => x.has.some(h => h.type === 'host' && h.value === 'spystore.vercel.app'));
+  assert.ok(r.length >= 2);
+  assert.ok(r.every(x => !x.destination.includes('#catalog')));
+  assert.ok(r.some(x => x.source === '/' && x.destination === 'https://sw2w.vercel.app/'));
+  assert.ok(r.some(x => x.source.includes('(?!api')));
+});
+
+test('tajuk laman, og:title, twitter:title dan aria-label jenama tanpa "—"; tiada kedai dalam meta', () => {
   const d = i18n();
-  assert.equal(d.en['meta.title'], 'SW2W | Where to Watch in Malaysia · SPYSTORE shop');
-  assert.equal(d.ms['meta.title'], 'SW2W | Where to Watch di Malaysia · Kedai SPYSTORE');
+  assert.equal(d.en['meta.title'], 'SW2W | Where to Watch in Malaysia');
+  assert.equal(d.ms['meta.title'], 'SW2W | Where to Watch di Malaysia');
   const html = read('index.html');
-  assert.match(html, /<title>SW2W \| Where to Watch in Malaysia · SPYSTORE shop<\/title>/);
-  assert.match(html, /property="og:title" content="SW2W \| Where to Watch in Malaysia · SPYSTORE shop"/);
-  assert.match(html, /name="twitter:title" content="SW2W \| Where to Watch in Malaysia · SPYSTORE shop"/);
+  assert.match(html, /<title>SW2W \| Where to Watch in Malaysia<\/title>/);
+  assert.match(html, /property="og:title" content="SW2W \| Where to Watch in Malaysia"/);
+  assert.match(html, /name="twitter:title" content="SW2W \| Where to Watch in Malaysia"/);
   assert.match(html, /class="brand" aria-label="SW2W \| Where to Watch"/);
+  const head = html.slice(0, html.indexOf('</head>'));
+  assert.ok(!/SPYSTORE|subscribe|shop/i.test(head), 'meta/JSON-LD masih menyebut kedai');
+  assert.match(html, /name="google-site-verification"/);
 });
 
-test('julat masa guna "-" (5-15 minit, 3-20 aksara), bukan "–"', () => {
+test('julat nombor guna "-", bukan "–"', () => {
   const d = i18n();
   const range = new RegExp(`\\d\\s*${EN}\\s*\\d`);
   for (const lang of ['en', 'ms']) {
@@ -73,12 +97,9 @@ test('julat masa guna "-" (5-15 minit, 3-20 aksara), bukan "–"', () => {
   }
   for (const f of ['index.html', 'admin.html']) assert.ok(!range.test(stripHtmlComments(read(f))), f);
   assert.ok(!range.test(stripJsComments(read('assets/js/admin.js'))));
-  assert.match(d.en['how.s3d'], /5-15 minutes/);
-  assert.match(d.ms['feat.2d'], /5-15 minit/);
-  assert.match(d.en['err.roblox'], /3-20/);
 });
 
-test('teks luar (sinopsis TMDB, deskripsi katalog) dinormalkan semasa dipaparkan', () => {
+test('teks luar (sinopsis TMDB) dinormalkan semasa dipaparkan', () => {
   const src = read('assets/js/app.js');
   const m = src.match(/const cleanText = (v => [^\n]+);/);
   assert.ok(m, 'cleanText tidak dijumpai dalam app.js');
@@ -88,7 +109,6 @@ test('teks luar (sinopsis TMDB, deskripsi katalog) dinormalkan semasa dipaparkan
   assert.equal(cleanText(`Episodes 1${EN}8, 2024${EN}2025`), 'Episodes 1-8, 2024-2025');
   assert.equal(cleanText(`Rock ${EN} roll`), `Rock ${EN} roll`); // "–" bukan di antara nombor kekal
   assert.match(src, /const overviewFor = it => cleanText\(/);
-  assert.match(src, /const descOf = p => cleanText\(/);
 });
 
 test('hero: poster statik apabila prefers-reduced-motion; tiada logo lockup; poster hiasan sahaja', () => {

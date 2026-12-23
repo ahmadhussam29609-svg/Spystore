@@ -1,5 +1,5 @@
 // Penghantar Telegram ringkas (TELEGRAM_BOT_TOKEN / TELEGRAM_CHAT_ID sedia ada) untuk laporan pengguna.
-// Terpisah daripada api/orders.js supaya aliran pesanan tidak berubah.
+// Penghantar Telegram untuk laporan ketersediaan (api/report.js).
 const escHtml = s => String(s ?? '').replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
 
 async function sendTelegram(text, { fetchImpl = fetch } = {}) {

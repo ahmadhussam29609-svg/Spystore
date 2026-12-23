@@ -67,6 +67,10 @@
       if (split.words[0] && h.contains(split.words[0])) return; // perubahan oleh SplitText sendiri
       mo.disconnect();
       st.kill();
+      // SplitText memulihkan teks LAMA yang disimpannya semasa revert/pecah semula, jadi simpan teks baharu dahulu.
+      var text = h.textContent;
+      split.revert();
+      h.textContent = text;
       h.removeAttribute('aria-label');
       if (!h.dataset.animPlayed) setupHeading(h);
     });
@@ -76,8 +80,8 @@
 
   // ---------- 3. Kad: Motion ----------
   var animate = Motion.animate, inView = Motion.inView, hover = Motion.hover;
-  var CARD_SEL = '.product, .result, .poster-card, .steps > li, .feature';
-  var HOVER_SEL = '.product, .result, .steps > li, .feature, .poster-card';
+  var CARD_SEL = '.result, .poster-card, .steps > li, .feature';
+  var HOVER_SEL = '.result, .steps > li, .feature, .poster-card';
   var seen = new WeakSet();
 
   var isSkeleton = function (el) {
@@ -85,8 +89,8 @@
   };
   var cssVar = function (name) { return getComputedStyle(root).getPropertyValue(name).trim(); };
 
-  // Selepas animasi tamat, buang gaya inline supaya CSS kembali mengawal (cth. .product.disabled
-  // { opacity: .6 }). Satu bingkai kemudian, kerana Motion menulis nilai akhirnya pada bingkai terakhir.
+  // Selepas animasi tamat, buang gaya inline supaya CSS kembali mengawal (cth. hover kad).
+  // Satu bingkai kemudian, kerana Motion menulis nilai akhirnya pada bingkai terakhir.
   function settle(card) {
     requestAnimationFrame(function () {
       if (card.dataset.animHover) return;           // masih dihover: biar Motion kawal
