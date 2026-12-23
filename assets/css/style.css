@@ -189,6 +189,18 @@ button { font: inherit; color: inherit; }
 .provider-text { display: flex; flex-direction: column; line-height: 1.2; flex: 1 1 auto; }
 .provider-sub { white-space: nowrap; font-size: .72rem; font-weight: 600; color: var(--likely-text); cursor: help; }
 .provider-sub::before { content: ""; display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: currentColor; margin-right: 5px; vertical-align: middle; }
+.provider-sub.verified { color: var(--success, #1d7f4e); cursor: default; }
+.provider-badge { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 26px; height: 26px; border-radius: 7px; color: #fff; font-size: .66rem; font-weight: 800; letter-spacing: .02em; }
+.check-sites { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin-top: 12px; font-size: .82rem; }
+.check-label { color: var(--muted); width: 100%; }
+.check-link { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px 3px 3px; border: 1px solid var(--border); border-radius: 999px; font-weight: 600; text-decoration: none; color: inherit; background: var(--surface); }
+.check-link .provider-badge { width: 20px; height: 20px; border-radius: 50%; font-size: .56rem; }
+.report-box { margin-top: 10px; font-size: .82rem; }
+.report-box summary { cursor: pointer; color: var(--muted); text-decoration: underline; text-underline-offset: 2px; width: fit-content; }
+.report-form { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; align-items: flex-start; }
+.report-form textarea { flex: 1 1 220px; min-width: 0; font: inherit; padding: 8px 10px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); color: inherit; resize: vertical; }
+.report-status { width: 100%; margin: 0; color: var(--muted); }
+.report-status:empty { display: none; }
 .badge-soon { font-size: .74rem; font-weight: 700; background: var(--primary-soft); color: var(--primary-on-soft); padding: 1px 8px; border-radius: 999px; }
 .estimate-note { font-size: .8rem; color: var(--muted); margin: 8px 0 0; }
 #trendNote { margin: -6px 0 14px; }

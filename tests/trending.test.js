@@ -43,6 +43,7 @@ const { PROVIDER_IDS_BY_APP } = require('../api/_lib/providers');
 const APP_BY_PROVIDERS = Object.fromEntries(Object.entries(PROVIDER_IDS_BY_APP).map(([app, ids]) => [ids, app]));
 
 let calls;
+const EXTRA_DETAIL = {}; // medan butiran tambahan (calon dari indeks Viu)
 function installFetch() {
   calls = { watch: {}, discover: 0 };
   global.fetch = async (url) => {
@@ -54,7 +55,7 @@ function installFetch() {
       assert.equal(u.searchParams.get('append_to_response'), 'watch/providers,translations');
       const k = `${m[1]}-${m[2]}`;
       calls.watch[k] = (calls.watch[k] || 0) + 1;
-      return json({ id: Number(m[2]), overview: 'English overview', 'watch/providers': WATCH[k] || { results: {} }, translations: TRANSLATIONS[k] || { translations: [] } });
+      return json({ id: Number(m[2]), overview: 'English overview', 'watch/providers': WATCH[k] || { results: {} }, translations: TRANSLATIONS[k] || { translations: [] }, ...(EXTRA_DETAIL[k] || {}) });
     }
     const d = u.pathname.match(/^\/3\/discover\/(movie|tv)$/);
     if (d) {
@@ -177,4 +178,31 @@ test('trending: overview kekal English, overview_ms dari translations (ms-MY diu
   const prime = byApp.primevideo.all.find(x => x.id === 500);
   assert.equal(prime.overview_ms, null);
   assert.ok(Array.isArray(prime.genreIds));
+});
+
+test('indeks Viu ("high" sahaja) menambah calon Viu dalam tetingkap 12 bulan; K-Drama Viu; manual remove dipatuhi', async () => {
+  installFetch();
+  const kd = { name: 'Viu K-Drama', original_language: 'ko', poster_path: '/v.jpg', first_air_date: '2026-10-01', last_air_date: '2026-12-15', popularity: 80, vote_average: 8, vote_count: 30, genres: [{ id: 18, name: 'Drama' }] };
+  Object.assign(EXTRA_DETAIL, {
+    'tv-800': kd,
+    'tv-801': { ...kd, name: 'Old Viu Show', first_air_date: '2019-01-01', last_air_date: '2019-03-01' },
+    'tv-802': { ...kd, name: 'Medium Match' }
+  });
+  const url = id => `https://www.viu.com/ott/my/en/vod/${id}/X`;
+  const sources = {
+    viu: { map: { 'tv-800': { url: url(800), confidence: 'high', p: 80 }, 'tv-801': { url: url(801), confidence: 'high', p: 70 }, 'tv-802': { url: url(802), confidence: 'medium', p: 90 } } },
+    manual: new Map([['tv-700', [{ action: 'remove', platformId: 'netflix' }]]])
+  };
+  const tmdb = home.createTmdb({ key: 'test-key' });
+  const r = await home._test.buildTrendingMY({ tmdb, dayKey: TODAY, deadline: Infinity, now: Date.now, sources });
+  const viuAll = r.byApp.viu ? r.byApp.viu.all.map(c => c.key) : [];
+  assert.deepEqual(viuAll, ['tv-800']);
+  assert.deepEqual(r.byApp.viu.kdrama.map(c => c.key), ['tv-800']);
+  const it = r.byApp.viu.all[0];
+  assert.deepEqual(it.availableApps.map(a => `${a.id}:${a.source}`), ['viu:viu']);
+  assert.equal(it.availableApps[0].url, url(800));
+  assert.equal(calls.watch['tv-802'], undefined); // 'medium' tidak divalidasi untuk trending
+  assert.ok(!r.byApp.netflix.all.some(c => c.key === 'tv-700'), 'manual remove: tv-700 tiada dalam Netflix');
+  assert.deepEqual(r.stats.viuIndex, { candidates: 2, added: 1 });
+  for (const k of Object.keys(EXTRA_DETAIL)) delete EXTRA_DETAIL[k];
 });

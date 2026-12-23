@@ -4,6 +4,7 @@ const TMDB = 'https://api.themoviedb.org/3';
 
 const { providersFor, verifyDisney, cacheDb } = require('./_lib/providers');
 const { overviewMs, genreIdsOf } = require('./_lib/tmdb-i18n');
+const { loadSources, mergeAvailability, motnFallback } = require('./_lib/availability');
 
 const BLOCKED = ['fan film', 'fan-made', 'fanmade', 'parody', 'making of', 'behind the scenes', 'featurette', 'deleted scenes', 'gag reel', 'bloopers'];
 // Entri "sampah" yang meniru tajuk sebenar (cth. "Sinopsis Polis Evo 3"): awalan ini + hampir tiada undian.
@@ -133,6 +134,16 @@ module.exports = async (req, res) => {
     }));
 
     await verifyDisney(items);
+    // Gabung sumber: TMDB (di atas), sitemap Viu ('medium' dipaparkan sebagai "Mungkin"), entri manual.
+    // Movie of the Night hanya untuk tajuk yang masih tiada platform; kemudian entri manual sekali lagi
+    // supaya 'remove' juga menyembunyikan platform dari Movie of the Night.
+    if (region === 'MY') {
+      const db = await cacheDb();
+      const sources = await loadSources(db);
+      for (const it of items) mergeAvailability(it, it.id, { ...sources, minConfidence: 'medium' });
+      await motnFallback(items, { db });
+      for (const it of items) mergeAvailability(it, it.id, { manual: sources.manual });
+    }
     for (const it of items) { delete it._type; delete it._tmdbId; }
 
     return res.status(200).json({ region, items });

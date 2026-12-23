@@ -76,6 +76,11 @@
       "schedule": "7 */3 * * *",
       "path": "/api/warm",
       "requestMethod": "GET"
+    },
+    "viu-sync": {
+      "schedule": "23 19 * * *",
+      "path": "/api/viu-sync",
+      "requestMethod": "GET"
     }
   }
 }
