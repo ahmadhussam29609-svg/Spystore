@@ -5,6 +5,7 @@
 //   4. Entri manual admin                source 'manual' ('add' menambah, 'remove' menyembunyikan)
 const { APPS, REGISTRY_ORDER, sortApps, SA_KEY, SA_BASE, SA_HEADERS, MOTN_COLLECTION } = require('./providers');
 const { loadViuIndex } = require('./viu');
+const motn = require('./motn-guard');
 
 /* ---------- Entri manual admin ---------- */
 const MANUAL_COLLECTION = 'spystore_manual_availability';
@@ -105,26 +106,6 @@ const MOTN_SERVICES = {
   crunchyroll: 'crunchyroll', mubi: 'mubi', zee5: 'zee5', plex: 'plex', rakutenviki: 'viki', curiosity: 'curiositystream'
 };
 
-const dayKeyUTC = now => new Date(now()).toISOString().slice(0, 10);
-
-// Kaunter harian Firestore. Pulangkan true jika satu panggilan baharu dibenarkan (dan dikira).
-async function takeQuota(db, now) {
-  if (!db) return true;
-  const ref = db.collection(MOTN_COLLECTION).doc(`_quota-${dayKeyUTC(now)}`);
-  try {
-    return await db.runTransaction(async tx => {
-      const s = await tx.get(ref);
-      const n = s.exists ? Number(s.data().n) || 0 : 0;
-      if (n >= MOTN_PER_DAY) return false;
-      tx.set(ref, { n: n + 1, day: dayKeyUTC(now), expireAt: new Date(now() + 3 * 24 * 3600 * 1000) });
-      return true;
-    });
-  } catch (e) {
-    console.error('[motn] quota:', e.message);
-    return false; // ragu-ragu: jangan guna kuota
-  }
-}
-
 // Pilihan tontonan MY ringkas [{ s: serviceId, t: type, l: link }] dari respons Movie of the Night.
 const rawOptions = json => ((json && json.streamingOptions && json.streamingOptions.my) || [])
   .filter(o => o && o.service && o.service.id).map(o => ({ s: String(o.service.id), t: String(o.type || ''), l: typeof o.link === 'string' ? o.link : '' }));
@@ -148,6 +129,7 @@ async function motnFallback(items, { db, fetchImpl = fetch, now = Date.now, key 
   const stats = { cached: 0, calls: 0, stopped: null, limited: false };
   if (!key) return stats;
   const targets = items.filter(it => !it.upcoming && !(it.availableApps || []).length && /^(movie|tv)-\d+$/.test(it.id));
+  let blocked = null; // sekatan selepas 401/403/429 dibaca sekali, hanya jika panggilan baharu diperlukan
   for (const it of targets) {
     const ref = db ? db.collection(MOTN_COLLECTION).doc(it.id) : null;
     let found = null;
@@ -160,7 +142,9 @@ async function motnFallback(items, { db, fetchImpl = fetch, now = Date.now, key 
     }
     if (found === null) {
       if (stats.stopped || stats.calls >= MOTN_PER_SEARCH) { stats.limited = true; continue; }
-      if (!(await takeQuota(db, now))) { stats.limited = true; break; }
+      if (blocked === null) blocked = await motn.isBlocked(db, now);
+      if (blocked) { stats.limited = true; continue; }
+      if (!(await motn.takeQuota(db, now, { max: MOTN_PER_DAY }))) { stats.limited = true; break; }
       const [type, id] = it.id.split('-');
       stats.calls++;
       let r;
@@ -170,7 +154,7 @@ async function motnFallback(items, { db, fetchImpl = fetch, now = Date.now, key 
         console.error('[motn] fetch:', e.message);
         continue;
       }
-      if ([401, 403, 429].includes(r.status)) { stats.stopped = r.status; console.error('[motn] berhenti:', r.status); break; }
+      if (motn.STOP_CODES.includes(r.status)) { await motn.block(db, r.status, now); stats.stopped = r.status; console.error('[motn] berhenti:', r.status); break; }
       let raw;
       if (r.status === 404) raw = [];
       else if (r.ok) raw = rawOptions(await r.json().catch(() => null));

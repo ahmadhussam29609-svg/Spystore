@@ -43,6 +43,8 @@ module.exports = async (req, res) => {
   const rl = await hit(getDb(), 'report', req, { limit: LIMIT, windowSec: WINDOW_SEC });
   if (!rl.ok) return tooMany(res, rl.retryAfter, 'Too many reports. Please try again later.');
   const telegram = await sendTelegram(reportText(r));
+  // Laporan tidak disimpan di tempat lain, jadi pengguna mesti tahu jika penghantaran gagal.
+  if (telegram !== 'sent') return res.status(502).json({ ok: false, error: 'The report could not be delivered. Please try again shortly.' });
   return res.status(200).json({ ok: true, telegram });
 };
 module.exports._test = { reportText, parseReport, LIMIT, WINDOW_SEC };

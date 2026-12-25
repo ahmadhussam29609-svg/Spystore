@@ -2,6 +2,7 @@
 const TMDB_KEY = process.env.TMDB_API_KEY || '';
 const TMDB = 'https://api.themoviedb.org/3';
 
+const { waitUntil } = require('@vercel/functions');
 const { providersFor, verifyDisney, cacheDb } = require('./_lib/providers');
 const { overviewMs, genreIdsOf } = require('./_lib/tmdb-i18n');
 const { loadSources, mergeAvailability, motnFallback } = require('./_lib/availability');
@@ -33,7 +34,7 @@ async function tmdb(path, params = {}) {
   const u = new URL(TMDB + path);
   u.searchParams.set('api_key', TMDB_KEY);
   for (const [k, v] of Object.entries(params)) u.searchParams.set(k, v);
-  const r = await fetch(u.toString());
+  const r = await fetch(u.toString(), { signal: AbortSignal.timeout(5000) });
   if (!r.ok) throw new Error(`TMDB ${r.status}`);
   return r.json();
 }
@@ -56,6 +57,15 @@ function dedupe(list) {
 
 const { hit } = require('./_lib/ratelimit');
 
+// Semakan Movie of the Night (Disney+ dan sandaran) boleh mengambil beberapa saat. Selepas had ini jawapan
+// dihantar dengan pending: true, semakan disiapkan di latar (masuk cache) dan pelayar bertanya sekali lagi.
+const VERIFY_BUDGET_MS = 1500;
+async function within(promise, ms) {
+  let timer;
+  const late = new Promise(resolve => { timer = setTimeout(() => resolve(false), ms); });
+  try { return await Promise.race([promise.then(() => true), late]); } finally { clearTimeout(timer); }
+}
+
 module.exports = async (req, res) => {
   res.setHeader('Cache-Control', 'public, s-maxage=1800, stale-while-revalidate=86400');
   const q = String(req.query.q || '').trim().slice(0, 100);
@@ -63,8 +73,8 @@ module.exports = async (req, res) => {
 
   if (!q) return res.status(200).json({ items: [] });
   if (!TMDB_KEY) return res.status(503).json({ items: [], error: 'TMDB_API_KEY is not configured.' });
-  // Had kadar: 30 carian / 10 minit setiap IP (carian sama sudah di-cache CDN, jadi ini hanya carian baharu)
-  const rl = await hit(await cacheDb(), 'search', req, { limit: 30, windowSec: 600 });
+  // Had kadar: 45 carian / 10 minit setiap IP, termasuk semakan kedua pelayar (carian sama sudah di-cache CDN, jadi ini hanya carian baharu)
+  const rl = await hit(await cacheDb(), 'search', req, { limit: 45, windowSec: 600 });
   if (!rl.ok) {
     res.setHeader('Cache-Control', 'no-store');
     res.setHeader('Retry-After', String(rl.retryAfter));
@@ -72,11 +82,13 @@ module.exports = async (req, res) => {
   }
 
   try {
+    let degraded = false; // sebahagian data TMDB gagal: jawapan tidak boleh di-cache
     const pages = await Promise.all([1, 2].map(page =>
-      tmdb('/search/multi', { query: q, include_adult: 'false', language: 'en-US', page: String(page) }).catch(() => ({ results: [] }))));
+      tmdb('/search/multi', { query: q, include_adult: 'false', language: 'en-US', page: String(page) }).catch(e => { console.error('[search-title] search:', e.message); degraded = true; return null; })));
+    if (!pages.some(Boolean)) throw new Error('TMDB tidak tersedia');
     const maxYear = new Date().getFullYear() + 2;
     const seen = new Set();
-    const candidates = pages.flatMap(p => p.results || []).filter(r => {
+    const candidates = pages.flatMap(p => (p && p.results) || []).filter(r => {
       if (!r || (r.media_type !== 'movie' && r.media_type !== 'tv')) return false;
       const key = `${r.media_type}-${r.id}`;
       if (seen.has(key)) return false;
@@ -106,6 +118,7 @@ module.exports = async (req, res) => {
         d = await tmdb(`/${type}/${item.id}`, { language: 'en-US', append_to_response: 'watch/providers,translations' });
       } catch (e) {
         console.error('[search-title] details:', e.message);
+        degraded = true;
       }
       const { apps, others } = providersFor(d && d['watch/providers'], region);
       const releaseDate = item.release_date || item.first_air_date || '';
@@ -128,27 +141,40 @@ module.exports = async (req, res) => {
         backdrop: item.backdrop_path ? `https://image.tmdb.org/t/p/w780${item.backdrop_path}` : '',
         availableApps: apps,
         otherProviders: others,
+        unverified: !d, // platform tidak dapat disemak: jangan kata "tiada"
         _type: type,
         _tmdbId: item.id
       };
     }));
 
-    await verifyDisney(items);
     // Gabung sumber: TMDB (di atas), sitemap Viu ('medium' dipaparkan sebagai "Mungkin"), entri manual.
     // Movie of the Night hanya untuk tajuk yang masih tiada platform; kemudian entri manual sekali lagi
     // supaya 'remove' juga menyembunyikan platform dari Movie of the Night.
-    if (region === 'MY') {
-      const db = await cacheDb();
-      const sources = await loadSources(db);
-      for (const it of items) mergeAvailability(it, it.id, { ...sources, minConfidence: 'medium' });
-      await motnFallback(items, { db });
-      for (const it of items) mergeAvailability(it, it.id, { manual: sources.manual });
-    }
-    for (const it of items) { delete it._type; delete it._tmdbId; }
+    const db = await cacheDb();
+    const sources = region === 'MY' ? await loadSources(db) : {};
+    const checkable = items.filter(it => !it.unverified);
+    const merge = it => mergeAvailability(it, it.id, { ...sources, minConfidence: 'medium' });
+    const verify = (async () => {
+      await verifyDisney(checkable);
+      if (region !== 'MY') return;
+      checkable.forEach(merge);
+      await motnFallback(checkable, { db });
+    })().catch(e => console.error('[search-title] verify:', e.message));
+    const pending = !(await within(verify, VERIFY_BUDGET_MS));
+    if (pending) waitUntil(verify);
 
-    return res.status(200).json({ region, items });
+    // Salinan: semakan di latar mungkin masih mengubah item asal.
+    const out = items.map(({ _type, _tmdbId, ...it }) => {
+      const copy = { ...it, availableApps: it.availableApps.map(a => ({ ...a })) };
+      if (region === 'MY') merge(copy);
+      if (pending && !copy.availableApps.length && !copy.upcoming) copy.unverified = true;
+      return copy;
+    });
+    if (pending || degraded) res.setHeader('Cache-Control', 'no-store');
+    return res.status(200).json({ region, items: out, ...(pending ? { pending: true } : {}) });
   } catch (err) {
     console.error('[search-title] error:', err.message);
+    res.setHeader('Cache-Control', 'no-store');
     return res.status(502).json({ error: 'Search failed', items: [] });
   }
 };

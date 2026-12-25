@@ -85,7 +85,7 @@ button { font: inherit; color: inherit; }
 .muted { color: var(--muted); }
 .center { text-align: center; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-.skip-link { position: absolute; left: -999px; top: 8px; background: var(--text); color: #fff; padding: 8px 12px; border-radius: 8px; z-index: 100; }
+.skip-link { position: absolute; left: -999px; top: 8px; background: var(--text); color: var(--bg); padding: 8px 12px; border-radius: 8px; z-index: 100; }
 .skip-link:focus { left: 8px; }
 
 /* Butang */
@@ -168,6 +168,9 @@ button { font: inherit; color: inherit; }
 .result .poster { width: 92px; aspect-ratio: 2/3; border-radius: var(--radius-sm); object-fit: cover; background: var(--bg-alt); cursor: pointer; }
 .result-title { font-size: 1.05rem; font-weight: 700; margin: 0 0 2px; cursor: pointer; }
 .result-title:hover { color: var(--primary); }
+.title-btn { background: none; border: 0; padding: 0; margin: 0; font: inherit; color: inherit; letter-spacing: inherit; text-align: left; cursor: pointer; }
+.result .en-only { margin: -4px 0 10px; }
+.title-page-link { font-size: .85rem; font-weight: 600; }
 .meta { color: var(--muted); font-size: .86rem; display: flex; flex-wrap: wrap; gap: 4px 10px; margin-bottom: 10px; }
 .meta .genre { border: 1px solid var(--border); border-radius: 999px; padding: 0 8px; font-size: .78rem; line-height: 1.6; }
 .result-overview { color: var(--muted); font-size: .88rem; margin: 0 0 10px; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
@@ -307,6 +310,7 @@ button { font: inherit; color: inherit; }
 
 /* Modal & laci */
 dialog { border: 0; padding: 0; color: var(--text); background: var(--surface); }
+html:has(dialog[open]) { overflow: hidden; scrollbar-gutter: stable; }
 dialog::backdrop { background: var(--overlay); backdrop-filter: blur(2px); }
 .modal { width: min(560px, 100% - 24px); max-height: min(88vh, 900px); border-radius: 18px; box-shadow: 0 24px 60px rgba(11, 21, 48, .25); }
 .modal-body { padding: 24px; }
@@ -369,7 +373,7 @@ html.lenis.lenis-smooth { scroll-behavior: auto !important; }
 }
 
 /* Elak halaman tertolak ke tepi pada telefon */
-html, body { overflow-x: clip; }
+html:not(:has(dialog[open])), body { overflow-x: clip; }
 @media (max-width: 560px) {
   .result { grid-template-columns: 72px minmax(0, 1fr); gap: 12px; padding: 12px; }
   .result .poster { width: 72px; }
@@ -384,3 +388,15 @@ html, body { overflow-x: clip; }
 }
 
 .tags { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
+
+/* Halaman tajuk (/title/...) dan 404: dua bahasa dalam HTML, dipaparkan mengikut <html lang>. */
+html[lang="en"] [data-lang="ms"], html[lang="ms"] [data-lang="en"] { display: none; }
+.title-page { padding: 40px 0 64px; min-height: 60vh; }
+.title-page h1 { font-size: clamp(1.5rem, 4vw, 2.2rem); }
+.title-page h2 { font-size: 1.05rem; }
+.title-page ul.provider-list { list-style: none; padding: 0; margin: 0 0 16px; }
+.title-page a.btn:hover { text-decoration: none; }
+.title-card { display: grid; grid-template-columns: minmax(0, 260px) minmax(0, 1fr); gap: 32px; align-items: start; }
+.title-poster { width: 100%; height: auto; aspect-ratio: 2/3; object-fit: cover; border-radius: var(--radius); background: var(--bg-alt); }
+.title-overview { color: var(--muted); max-width: 68ch; margin-top: 16px; }
+@media (max-width: 640px) { .title-card { grid-template-columns: 1fr; gap: 20px; } .title-poster { width: 160px; } }

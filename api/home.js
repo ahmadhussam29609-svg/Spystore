@@ -15,7 +15,7 @@ module.exports = async (req, res) => {
     // Snapshot lama: cache CDN pendek supaya versi baharu (dibina di latar) cepat sampai.
     res.setHeader('Cache-Control', stale ? 'public, s-maxage=60, stale-while-revalidate=600' : 'public, s-maxage=900, stale-while-revalidate=86400');
     const { stats, ...pub } = snap;
-    return res.status(200).json({ ...pub, meta: { builtAt: snap.builtAt, calls: stats && stats.calls, ms: stats && stats.ms } });
+    return res.status(200).json({ ...pub, meta: { builtAt: snap.builtAt, calls: stats && stats.calls, failed: stats && stats.failed, ms: stats && stats.ms } });
   } catch (err) {
     console.error('[home] error:', err.message);
     res.setHeader('Cache-Control', 'no-store');

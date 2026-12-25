@@ -36,7 +36,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap">
   <link rel="preconnect" href="https://image.tmdb.org">
-  <link rel="stylesheet" href="/assets/css/style.css?v=20261225a">
+  <link rel="stylesheet" href="/assets/css/style.css?v=20261225b">
 </head>
 <body>
   <a class="skip-link" href="#main" data-i18n="skip">Skip to content</a>
@@ -67,7 +67,7 @@
       <div class="container hero-inner">
         <p class="eyebrow" data-i18n="hero.eyebrow">Where to watch · Malaysia</p>
         <h1 data-i18n="hero.title">What do you want to watch today?</h1>
-        <p class="lead" data-i18n="hero.lead">Type any film or series. We'll show you where it's streaming in Malaysia, and you can subscribe right here.</p>
+        <p class="lead" data-i18n="hero.lead">Type any film or series. We'll show you which streaming platforms have it in Malaysia.</p>
         <form class="search" id="searchForm" role="search">
           <svg class="search-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
           <label for="searchInput" class="sr-only" data-i18n="search.label">Search films or series</label>
@@ -93,7 +93,7 @@
         <div class="section-head">
           <div>
             <h2 id="trendTitle">Trending in Malaysia</h2>
-            <p class="muted" id="trendSub">Popular titles from the last 12 months, updated daily.</p>
+            <p class="muted" id="trendSub">Most popular titles, newest first. Updated daily.</p>
           </div>
           <div class="segmented" role="group" id="trendScope" data-i18n-aria="trending.scope" aria-label="Trending region">
             <button type="button" data-scope="my" aria-pressed="true" data-i18n="trending.scopeMY">Malaysia</button>
@@ -111,7 +111,7 @@
       <div class="container">
         <div class="section-head">
           <div>
-            <h2 data-i18n="cinema.title">In cinemas in Malaysia</h2>
+            <h2 data-i18n="cinema.title">In Cinemas in Malaysia</h2>
             <p class="muted" data-i18n="cinema.sub">Films showing in Malaysian cinemas now.</p>
           </div>
         </div>
@@ -123,7 +123,7 @@
       <div class="container">
         <div class="section-head">
           <div>
-            <h2 data-i18n="upcoming.title">Coming soon</h2>
+            <h2 data-i18n="upcoming.title">Coming Soon</h2>
             <p class="muted" data-i18n="upcoming.sub">New films in Malaysian cinemas and new series in the next 90 days.</p>
           </div>
           <div class="segmented" role="group" id="upcomingType" data-i18n-aria="upcoming.type" aria-label="Type">
@@ -152,10 +152,10 @@
 
         <div class="faq">
           <h2 class="center" data-i18n="faq.title">Frequently asked questions</h2>
-          <details><summary data-i18n="faq.q1">Where does the "where to watch" data come from?</summary><p data-i18n="faq.a1"></p></details>
-          <details><summary data-i18n="faq.q2">Does SW2W sell subscriptions?</summary><p data-i18n="faq.a2"></p></details>
-          <details><summary data-i18n="faq.q3">A title shows the wrong platform. What should I do?</summary><p data-i18n="faq.a3"></p></details>
-          <details><summary data-i18n="faq.q4">Is SW2W free?</summary><p data-i18n="faq.a4"></p></details>
+          <details><summary data-i18n="faq.q1">Where does the "where to watch" data come from?</summary><p data-i18n="faq.a1">Availability comes from TMDB/JustWatch for Malaysia. Viu titles are also matched from Viu Malaysia's official site, and Disney+ titles are checked against the Malaysian Disney+ catalogue via Movie of the Night. Titles marked “Likely” could not be fully confirmed. Catalogues change, so please double-check on the platform.</p></details>
+          <details><summary data-i18n="faq.q2">Does SW2W sell subscriptions?</summary><p data-i18n="faq.a2">No. SW2W does not sell anything. To subscribe, go directly to the official platform.</p></details>
+          <details><summary data-i18n="faq.q3">A title shows the wrong platform. What should I do?</summary><p data-i18n="faq.a3">Open the title and choose “Wrong or missing platform?”. We check every report and correct the listing.</p></details>
+          <details><summary data-i18n="faq.q4">Is SW2W free?</summary><p data-i18n="faq.a4">Yes. SW2W is free to use with no account and no sign-up.</p></details>
         </div>
       </div>
     </section>
@@ -174,21 +174,21 @@
         <a href="#trending" data-i18n="nav.trending">Trending</a>
         <a href="#help" data-i18n="footer.faq">FAQ</a>
       </div>
-      <p class="fine-print" data-i18n-html="footer.legal"></p>
+      <p class="fine-print" data-i18n-html="footer.legal">Film and series data provided by <a href="https://www.themoviedb.org/" target="_blank" rel="noopener">TMDB</a>. Streaming availability data by <a href="https://www.justwatch.com/" target="_blank" rel="noopener">JustWatch</a>; Disney+ Malaysia availability by <a href="https://www.movieofthenight.com/about/api" target="_blank" rel="noopener">Movie of the Night</a>. This product uses the TMDB API but is not endorsed or certified by TMDB. Netflix, Disney+, HBO Max, Prime Video, Viu and other platform names are trademarks of their respective owners; SW2W is not affiliated with them.</p>
       <p class="fine-print">© <span id="year"></span> <span data-i18n="footer.copy">SW2W · Where to Watch</span></p>
     </div>
   </footer>
 
   <dialog class="modal" id="titleModal" aria-labelledby="titleModalName"><div class="modal-body" id="titleModalBody"></div></dialog>
   <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
-  <script src="/assets/js/i18n.js?v=20261225a" defer></script>
+  <script src="/assets/js/i18n.js?v=20261225b" defer></script>
   <script src="/assets/js/row-autoscroll.js?v=20261225a" defer></script>
-  <script src="/assets/js/app.js?v=20261225a" defer></script>
+  <script src="/assets/js/app.js?v=20261225b" defer></script>
   <script src="/assets/vendor/gsap.min.js?v=3.15.1" defer></script>
   <script src="/assets/vendor/ScrollTrigger.min.js?v=3.15.1" defer></script>
   <script src="/assets/vendor/SplitText.min.js?v=3.15.1" defer></script>
   <script src="/assets/vendor/lenis.min.js?v=1.3.32" defer></script>
   <script src="/assets/vendor/motion.min.js?v=15.0.3" defer></script>
-  <script src="/assets/js/anim.js?v=20261225a" defer></script>
+  <script src="/assets/js/anim.js?v=20261225b" defer></script>
 </body>
 </html>

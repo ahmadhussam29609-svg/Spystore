@@ -2,6 +2,8 @@
 // Hanya perkhidmatan LANGGANAN dikira (flatrate/free/ads). Kedai sewa/beli (Amazon Video, Apple TV
 // Store, Google Play Movies) TIDAK dipetakan: tajuk yang hanya boleh disewa di sana bukan "ada di Prime".
 
+const motn = require('./motn-guard');
+
 const LOGO = path => `https://image.tmdb.org/t/p/w92${path}`;
 const APPS = {
   netflix: { id: 'netflix', label: 'Netflix' },
@@ -142,7 +144,7 @@ function providersFor(wp, region = 'MY') {
 // Lalai: API rasmi Movie of the Night (developers.movieofthenight.com).
 // Set STREAMING_AVAILABILITY_PROVIDER=rapidapi hanya jika kunci itu dari RapidAPI.
 const SA_KEY = process.env.STREAMING_AVAILABILITY_KEY || '';
-const MOTN_COLLECTION = 'spystore_motn_my'; // cache Movie of the Night Malaysia (lihat availability.js)
+const MOTN_COLLECTION = motn.COLLECTION; // cache Movie of the Night Malaysia (lihat availability.js)
 const SA_VIA_RAPIDAPI = String(process.env.STREAMING_AVAILABILITY_PROVIDER || '').toLowerCase() === 'rapidapi';
 const SA_RAPID_HOST = 'streaming-availability.p.rapidapi.com';
 const SA_BASE = SA_VIA_RAPIDAPI ? `https://${SA_RAPID_HOST}` : 'https://api.movieofthenight.com/v4';
@@ -150,6 +152,7 @@ const SA_HEADERS = SA_VIA_RAPIDAPI
   ? { 'X-RapidAPI-Key': SA_KEY, 'X-RapidAPI-Host': SA_RAPID_HOST }
   : { 'X-API-Key': SA_KEY };
 const SA_MAX_LOOKUPS = 6;          // had semakan API bagi setiap carian (jimat kuota)
+const DISNEY_QUOTA = { prefix: '_quota-disney', max: 40 }; // panggilan sehari (sandaran carian: 60 sehari)
 const SA_CACHE_MS = 3 * 24 * 3600 * 1000;
 const SA_COLLECTION = 'spystore_disney_my';
 
@@ -177,10 +180,9 @@ async function disneyCached(type, id) {
   return null;
 }
 
-// true = ada di Disney+ Malaysia, false = tiada, null = tidak dapat dipastikan, 'stop' = hentikan semakan
-async function disneyInMalaysia(type, id) {
-  const cached = await disneyCached(type, id);
-  if (cached !== null) return cached;
+// Satu panggilan API (tanpa membaca cache). true = ada di Disney+ Malaysia, false = tiada,
+// null = tidak dapat dipastikan, 'stop' = hentikan semakan.
+async function disneyLookup(type, id) {
   let available = null;
   let raw = null; // semua pilihan tontonan MY dari respons yang sama (untuk sandaran carian, tanpa panggilan kedua)
   try {
@@ -198,8 +200,8 @@ async function disneyInMalaysia(type, id) {
       let msg = '';
       try { msg = String((await r.json()).message || '').slice(0, 160); } catch (e) { /* abaikan */ }
       console.error('[providers] streaming-availability:', r.status, msg);
-      // 401/403/429: kunci/langganan bermasalah atau had kadar — hentikan semakan lain untuk permintaan ini
-      if ([401, 403, 429].includes(r.status)) return 'stop';
+      // 401/403/429: hentikan semua panggilan baharu, termasuk untuk carian lain (lihat motn-guard.js)
+      if (motn.STOP_CODES.includes(r.status)) { await motn.block(await cacheDb(), r.status); return 'stop'; }
     }
   } catch (e) {
     console.error('[providers] streaming-availability:', e.message);
@@ -210,6 +212,14 @@ async function disneyInMalaysia(type, id) {
   }
   if (db && raw) db.collection(MOTN_COLLECTION).doc(`${type}-${id}`).set({ raw, checkedAt: Date.now() }).catch(() => {});
   return available;
+}
+
+async function disneyInMalaysia(type, id) {
+  const cached = await disneyCached(type, id);
+  if (cached !== null) return cached;
+  const db = await cacheDb();
+  if (await motn.isBlocked(db) || !(await motn.takeQuota(db, Date.now, DISNEY_QUOTA))) return 'stop';
+  return disneyLookup(type, id);
 }
 
 function setDisney(item, ok) {
@@ -223,9 +233,15 @@ async function verifyDisney(items) {
   if (!SA_KEY) return;
   const targets = items.filter(it => !it.upcoming && !it.availableApps.some(a => a.id === 'disney' && !a.estimated))
     .slice(0, SA_MAX_LOOKUPS);
-  // Satu demi satu: pelan percuma RapidAPI mengehadkan permintaan sesaat.
-  for (const it of targets) {
-    const ok = await disneyInMalaysia(it._type, it._tmdbId);
+  // Cache dibaca serentak; hanya tajuk yang belum disemak memerlukan panggilan API.
+  const db = await cacheDb();
+  const [blocked, cached] = await Promise.all([motn.isBlocked(db), Promise.all(targets.map(it => disneyCached(it._type, it._tmdbId)))]);
+  targets.forEach((it, i) => { if (cached[i] !== null) setDisney(it, cached[i]); });
+  if (blocked) return;
+  // Satu demi satu: had permintaan sesaat, dan berhenti serta-merta pada 401/403/429.
+  for (const it of targets.filter((_, i) => cached[i] === null)) {
+    if (!(await motn.takeQuota(db, Date.now, DISNEY_QUOTA))) break;
+    const ok = await disneyLookup(it._type, it._tmdbId);
     if (ok === 'stop') break;
     if (ok === null) continue;
     setDisney(it, ok);
