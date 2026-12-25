@@ -445,6 +445,9 @@ function fakeDb() {
   };
 }
 
+// Kandungan minimum supaya binaan tiruan tidak ditolak oleh rejectReason.
+const OK_MY = { byApp: {}, categories: { tv_my: ['tv-1'] } };
+
 test('snapshot lama (> 3 jam) dipulangkan serta-merta; binaan semula di latar belakang', async () => {
   home._test._reset();
   const db = fakeDb();
@@ -452,9 +455,9 @@ test('snapshot lama (> 3 jam) dipulangkan serta-merta; binaan semula di latar be
   const now = () => clock;
   let builds = 0;
   let finish;
-  const build = () => { builds++; return new Promise(r => { finish = () => r({ v: 1, builtAt: clock, stats: {}, marker: 'baharu' }); }); };
+  const build = () => { builds++; return new Promise(r => { finish = () => r({ v: 1, my: OK_MY, builtAt: clock, stats: {}, marker: 'baharu' }); }); };
   // Snapshot lama dalam Firestore
-  await home.rebuild({ db, now, build: async () => ({ v: 1, builtAt: clock, stats: {}, marker: 'lama' }) });
+  await home.rebuild({ db, now, build: async () => ({ v: 1, my: OK_MY, builtAt: clock, stats: {}, marker: 'lama' }) });
   builds = 0;
   home._test._reset();
   clock += home.MAX_AGE_MS + 60 * 1000;
@@ -492,7 +495,7 @@ test('dalam satu instance, permintaan serentak berkongsi satu binaan', async () 
   home._test._reset();
   const db = fakeDb();
   let builds = 0;
-  const build = async () => { builds++; await new Promise(r => setTimeout(r, 20)); return { builtAt: Date.now(), stats: {} }; };
+  const build = async () => { builds++; await new Promise(r => setTimeout(r, 20)); return { my: OK_MY, builtAt: Date.now(), stats: {} }; };
   const [a, b] = await Promise.all([home.rebuild({ db, build }), home.rebuild({ db, build })]);
   assert.equal(builds, 1);
   assert.equal(a, b);
@@ -516,4 +519,28 @@ test('snapshot dari versi kod lain dikira lapuk: dipulangkan serta-merta, dibina
   assert.equal(home.isStale(old, now), true, 'versi lama walaupun baru dibina');
   assert.equal(home.isStale({ ...old, v: home.SNAPSHOT_VERSION }, now), false);
   assert.equal(home.isStale(null, now), true);
+});
+
+test('binaan rosak semasa gangguan TMDB ditolak: snapshot baik kekal dan kunci menghalang binaan berulang', async () => {
+  home._test._reset();
+  const db = fakeDb();
+  const good = { v: home.SNAPSHOT_VERSION, my: OK_MY, builtAt: Date.now() - home.MAX_AGE_MS - 1000, stats: {}, marker: 'baik' };
+  await home.rebuild({ db, build: async () => good });
+  const realFetch = global.fetch;
+  global.fetch = async () => ({ ok: false, status: 500, json: async () => ({}) });
+  try {
+    home._test._reset();
+    assert.equal(await home.rebuild({ db }), null, 'binaan kosong ditolak');
+  } finally { global.fetch = realFetch; }
+  home._test._reset();
+  assert.equal((await home.loadSnapshot(db)).marker, 'baik');
+  assert.ok(db.store.has('spystore_snapshot/lock'), 'kunci kekal sehingga tamat');
+  assert.ok(home.rejectReason({ my: OK_MY, stats: { calls: 100, failed: 31 } }));
+  assert.equal(home.rejectReason({ my: OK_MY, stats: { calls: 100, failed: 30 } }), null);
+});
+
+test('rating hanya dipaparkan dengan >= 5 undian', () => {
+  const b = n => home._test.baseItem({ id: 1, title: 'X', vote_average: 10, vote_count: n }, 'movie', '2026-12-25').rating;
+  assert.equal(b(1), 'N/A');
+  assert.equal(b(5), '10.0');
 });

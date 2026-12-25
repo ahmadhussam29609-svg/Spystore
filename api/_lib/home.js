@@ -16,7 +16,7 @@ const { overviewMs, genreIdsOf } = require('./tmdb-i18n');
 const TMDB = 'https://api.themoviedb.org/3';
 const IMG = 'https://image.tmdb.org/t/p';
 // Naikkan apabila bentuk/peraturan snapshot berubah: versi lain dikira lapuk (dipulangkan, dibina semula di latar).
-const SNAPSHOT_VERSION = 5;
+const SNAPSHOT_VERSION = 6;
 
 const CONCURRENCY = 8;            // had panggilan TMDB serentak bagi satu binaan
 const BUILD_DEADLINE_MS = 60000;  // selepas ini calon yang belum disahkan diabaikan
@@ -41,6 +41,7 @@ const UPCOMING_TV_MIN_POPULARITY = 5;           // buang tajuk yang terlalu kura
 const UPCOMING_TV_EXCLUDED_GENRES = [10763, 10764, 10766, 10767]; // News, Reality, Soap, Talk
 const HERO_MAX = 18;
 const HORROR = 27;
+const MIN_VOTES = 5;              // undian minimum sebelum rating dipaparkan
 
 const REGION_BY_APP = { disney: DISNEY_DISCOVER_REGIONS };
 // Platform tambahan: cukup 2 senarai discover (siri popular, filem popular).
@@ -110,7 +111,8 @@ function baseItem(raw, mType, dayKey) {
     year,
     releaseDate: rel,
     mediaType: mType === 'tv' ? 'SERIES' : 'MOVIE',
-    rating: typeof raw.vote_average === 'number' && raw.vote_average > 0 ? raw.vote_average.toFixed(1) : 'N/A',
+    // Rating dari segelintir undian mengelirukan (cth. 10.0 dari 1 undian): had yang sama seperti carian.
+    rating: typeof raw.vote_average === 'number' && raw.vote_average > 0 && (raw.vote_count || 0) >= MIN_VOTES ? raw.vote_average.toFixed(1) : 'N/A',
     popularity: popScore,
     dailySearchScore: popScore,
     day: dayKey,
@@ -118,7 +120,7 @@ function baseItem(raw, mType, dayKey) {
     isKdrama: mType === 'tv' && String(raw.original_language || '').toLowerCase() === 'ko',
     isRewatched: popScore >= 80,
     adult: Boolean(raw.adult),
-    overview: String(raw.overview || `${title} (${year}).`).trim(),
+    overview: String(raw.overview || '').trim(),
     overview_ms: null,
     genreIds: genreIdsOf(raw.genre_ids, 6), // semua genre (frontend papar 3) supaya penapis Horror tepat
     poster: raw.poster_path ? `${IMG}/w342${raw.poster_path}` : '',
@@ -273,6 +275,7 @@ async function buildTrendingMY({ tmdb, dayKey, deadline, now, maxValidations = M
     if (!d || !d['watch/providers']) return; // tidak dapat disahkan: tidak dipaparkan
     const { apps, others } = providersFor(d['watch/providers'], 'MY');
     it.overview_ms = overviewMs(d.translations);
+    if (!it.overview && d.overview) it.overview = String(d.overview).trim();
     if (Array.isArray(d.genres) && d.genres.length) it.genreIds = genreIdsOf(d.genres, 6);
     it.availableApps = apps;
     it.otherProviders = others;
@@ -589,6 +592,25 @@ async function buildUpcomingTv({ tmdb, dayKey }) {
   return items.filter(it => !(it.genreIds || []).some(g => UPCOMING_TV_EXCLUDED_GENRES.includes(g)));
 }
 
+// Satu tajuk di luar snapshot (halaman /title/:key). Pulangkan { status, item }.
+async function titleItem(key, { db, key: apiKey = process.env.TMDB_API_KEY || '', now = Date.now } = {}) {
+  const [type, id] = key.split('-');
+  const u = new URL(`${TMDB}/${type}/${id}`);
+  u.search = new URLSearchParams({ api_key: apiKey, language: 'en-US', append_to_response: 'watch/providers,translations' });
+  const r = await fetch(u.toString(), { signal: AbortSignal.timeout(5000) });
+  if (!r.ok) return { status: r.status, item: null };
+  const d = await r.json();
+  if (d.adult) return { status: 404, item: null };
+  const dayKey = todayMY(now());
+  const it = baseItem({ ...d, genre_ids: (d.genres || []).map(g => g.id) }, type, dayKey);
+  it.overview_ms = overviewMs(d.translations);
+  it.upcoming = isDay(it.releaseDate) && it.releaseDate > dayKey;
+  it.availableApps = providersFor(d['watch/providers'], 'MY').apps;
+  mergeAvailability(it, key, { ...(await loadSources(db)), minConfidence: 'medium' });
+  await applyDisneyCache([it]);
+  return { status: 200, item: publicItem(it) };
+}
+
 /* ---------- Snapshot ---------- */
 async function buildSnapshot({ now = Date.now, tmdb = createTmdb() } = {}) {
   const t0 = now();
@@ -712,7 +734,19 @@ async function releaseLock(db, owner) {
   });
 }
 
-// Bina semula dengan kunci. Pulangkan snapshot baharu, atau null jika binaan lain sedang berjalan.
+// Semasa TMDB terganggu, binaan masih selesai tetapi kosong atau berlubang. Binaan begitu tidak boleh
+// menggantikan snapshot yang baik. Pulangkan sebab penolakan, atau null jika binaan boleh digunakan.
+const MAX_FAILED_RATIO = 0.3;
+function rejectReason(snap) {
+  const c = snap && snap.my && snap.my.categories;
+  if (!c || !((c.tv_my || []).length || (c.movie_my || []).length)) return 'tiada tajuk trending';
+  const { calls = 0, failed = 0 } = snap.stats || {};
+  if (calls && failed / calls > MAX_FAILED_RATIO) return `${failed}/${calls} panggilan TMDB gagal`;
+  return null;
+}
+
+// Bina semula dengan kunci. Pulangkan snapshot baharu, atau null jika binaan lain sedang berjalan
+// atau binaan ditolak (snapshot lama kekal).
 async function rebuild({ db, build = buildSnapshot, now = Date.now, useLock = true } = {}) {
   if (localBuild) return localBuild;
   const owner = `${process.pid}-${Math.random().toString(36).slice(2)}`;
@@ -725,6 +759,13 @@ async function rebuild({ db, build = buildSnapshot, now = Date.now, useLock = tr
       }
       const snap = await build({ now });
       console.log('[home] build', JSON.stringify(snap.stats));
+      const bad = rejectReason(snap);
+      if (bad) {
+        console.error('[home] binaan ditolak:', bad);
+        // Kunci dibiarkan tamat sendiri (LOCK_MS) supaya TMDB tidak dihujani binaan semula.
+        locked = false;
+        return null;
+      }
       await saveSnapshot(db, snap, now).catch(e => console.error('[home] save snapshot:', e.message));
       return snap;
     } finally {
@@ -753,7 +794,7 @@ function isStale(snap, now = Date.now, maxAge = MAX_AGE_MS) {
 const _reset = () => { memo = null; localBuild = null; };
 
 module.exports = {
-  buildSnapshot, expandTrending, getSnapshot, rebuild, isStale, SNAPSHOT_VERSION, loadSnapshot, platformTabs, heroPosters,
-  createTmdb, todayMY, addDays, trailerOf, releaseDateMY, MAX_AGE_MS, MIN_TAB_TITLES,
+  buildSnapshot, expandTrending, getSnapshot, rebuild, isStale, SNAPSHOT_VERSION, loadSnapshot, titleItem, platformTabs, heroPosters,
+  rejectReason, createTmdb, todayMY, addDays, trailerOf, releaseDateMY, MAX_AGE_MS, MIN_TAB_TITLES,
   _test: { UPCOMING_MIN, MAX_VALIDATIONS, LIST_MIN, FILL_STEPS, FILL_BUDGET, createTmdb, buildTrendingMY, buildWorld, buildCinemas, buildUpcomingMovies, buildUpcomingTv, baseItem, view, acquireLock, _reset }
 };

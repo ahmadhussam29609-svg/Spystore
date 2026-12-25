@@ -29,7 +29,7 @@ test('tiada "—" dalam teks i18n (EN dan BM)', () => {
 });
 
 test('tiada "—" dalam HTML yang dilihat pengguna (index.html, admin.html, manifest)', () => {
-  for (const f of ['index.html', 'admin.html', 'site.webmanifest']) {
+  for (const f of ['index.html', 'admin.html', '404.html', 'site.webmanifest']) {
     assert.deepEqual(linesWith(stripHtmlComments(read(f)), EM), [], f);
   }
 });
@@ -184,7 +184,7 @@ test('pilihan togol trending disimpan dalam localStorage spystore_trend_scope (t
   const app = read('assets/js/app.js');
   assert.match(app, /trendScope: 'spystore_trend_scope'/);
   assert.match(app, /const KEYS = \{[^}]*trendScope: 'spystore_trend_scope'/);
-  assert.match(app, /const keep = new Set\(Object\.values\(KEYS\)\)/);
+  assert.match(app, /const keep = new Set\(\[KEYS\.lang, KEYS\.theme, KEYS\.trendScope\]\)/, 'troli dan data pelanggan lama dipadam');
 });
 
 test('baris poster: lebar kad tetap (tidak melebar walaupun 1 tajuk), sama untuk trending, pawagam dan akan datang', () => {
@@ -282,4 +282,18 @@ test('tajuk dianimasikan: ruang antara perkataan dipelihara; pencetus hanya bila
   assert.match(a, /keepSpaces\(split\.words\)/);
   assert.match(a, /if \(!h\.getClientRects\(\)\.length\)/);
   assert.doesNotMatch(a, /gsap\.set\(split\.words/);
+});
+
+test('teks statik index.html sama dengan i18n EN (yang dilihat enjin carian sebelum JavaScript)', () => {
+  const en = i18n().en;
+  const un = x => x.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
+  const found = [...read('index.html').matchAll(/<(\w+)[^>]*\bdata-i18n="([^"]+)"[^>]*>([^<]*)<\/\1>/g)];
+  assert.ok(found.length > 30);
+  for (const [, , key, text] of found) assert.equal(un(text), en[key], key);
+});
+
+test('hasil carian boleh dibuka dengan papan kekunci; dokumen dalaman tidak dihantar ke Vercel', () => {
+  assert.match(read('assets/js/app.js'), /<button type="button" class="title-btn" data-result=/);
+  const ignore = read('.vercelignore').split('\n');
+  for (const p of ['CLAUDE.md', 'assets/brand/', '.github/']) assert.ok(ignore.includes(p), p);
 });

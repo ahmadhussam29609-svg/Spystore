@@ -28,11 +28,13 @@ window.SPY_I18N = {
     'search.popular': 'Popular:',
     'search.resultsFor': 'Results for “{q}”',
     'search.none': 'No titles found. Check the spelling or try the English title.',
+    'search.tooMany': 'Too many searches. Please wait a few minutes and try again.',
     'search.failed': 'Search isn\'t available right now. Please try again shortly.',
 
     'watch.on': 'Watch on',
     'watch.also': 'Also on',
-    'watch.notAvailable': 'Not on the platforms we offer in Malaysia yet.',
+    'watch.notAvailable': 'Not on the platforms we track in Malaysia yet.',
+    'watch.unverified': 'We could not check the platforms just now. Please search again shortly.',
     'watch.likely': 'Likely',
     'watch.likelyHint': 'Not yet confirmed for Malaysia, estimated from Disney+ in nearby countries.',
     'watch.official': 'Official site',
@@ -53,6 +55,7 @@ window.SPY_I18N = {
     'watch.upcoming': 'Coming soon',
 
     'title.noOverview': 'No synopsis available.',
+    'title.page': 'Title page (shareable link)',
     'title.seasons': '{n} season(s)',
     'title.minutes': '{n} min',
 
@@ -158,7 +161,7 @@ window.SPY_I18N = {
     'faq.q2': 'Does SW2W sell subscriptions?',
     'faq.a2': 'No. SW2W does not sell anything. To subscribe, go directly to the official platform.',
     'faq.q3': 'A title shows the wrong platform. What should I do?',
-    'faq.a3': 'Open the title and use “Report”. We check every report and correct the listing.',
+    'faq.a3': 'Open the title and choose “Wrong or missing platform?”. We check every report and correct the listing.',
     'faq.q4': 'Is SW2W free?',
     'faq.a4': 'Yes. SW2W is free to use with no account and no sign-up.'
   },
@@ -190,11 +193,13 @@ window.SPY_I18N = {
     'search.popular': 'Popular:',
     'search.resultsFor': 'Hasil untuk “{q}”',
     'search.none': 'Tiada tajuk dijumpai. Semak ejaan atau cuba tajuk dalam Bahasa Inggeris.',
+    'search.tooMany': 'Terlalu banyak carian. Sila tunggu beberapa minit dan cuba lagi.',
     'search.failed': 'Carian tidak tersedia buat masa ini. Sila cuba sebentar lagi.',
 
     'watch.on': 'Tonton di',
     'watch.also': 'Juga di',
-    'watch.notAvailable': 'Belum tersedia di platform yang kami tawarkan di Malaysia.',
+    'watch.notAvailable': 'Belum tersedia di platform yang kami jejak di Malaysia.',
+    'watch.unverified': 'Platform tidak dapat disemak buat masa ini. Sila cari semula sebentar lagi.',
     'watch.likely': 'Mungkin',
     'watch.likelyHint': 'Belum disahkan untuk Malaysia, dianggar dari Disney+ negara berdekatan.',
     'watch.official': 'Laman rasmi',
@@ -215,6 +220,8 @@ window.SPY_I18N = {
     'watch.upcoming': 'Akan datang',
 
     'title.noOverview': 'Tiada sinopsis.',
+    'title.enOnly': 'Sinopsis hanya ada dalam Bahasa Inggeris.',
+    'title.page': 'Halaman tajuk (pautan untuk dikongsi)',
     'title.seasons': '{n} musim',
     'title.minutes': '{n} minit',
 
@@ -320,7 +327,7 @@ window.SPY_I18N = {
     'faq.q2': 'Adakah SW2W menjual langganan?',
     'faq.a2': 'Tidak. SW2W tidak menjual apa-apa. Untuk melanggan, pergi terus ke platform rasmi.',
     'faq.q3': 'Tajuk menunjukkan platform yang salah. Apa perlu saya buat?',
-    'faq.a3': 'Buka tajuk itu dan tekan “Laporkan”. Kami semak setiap laporan dan betulkan senarai.',
+    'faq.a3': 'Buka tajuk itu dan tekan “Platform salah atau tiada?”. Kami semak setiap laporan dan betulkan senarai.',
     'faq.q4': 'Adakah SW2W percuma?',
     'faq.a4': 'Ya. SW2W percuma tanpa akaun dan tanpa pendaftaran.'
   }

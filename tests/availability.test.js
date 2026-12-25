@@ -227,12 +227,16 @@ test('/api/availability: tanpa kunci admin => 401; dengan kunci: POST/GET/DELETE
 });
 
 /* ---------- /api/report ---------- */
-test('/api/report: tanpa tajuk => 400; had 5 setiap 10 minit setiap IP; pautan admin dengan key', async () => {
+test('/api/report: tanpa tajuk => 400; had 5 setiap 10 minit setiap IP; pautan admin dengan key', async tc => {
   state.db = fresh();
   const handler = require('../api/report');
   let res = mockRes();
   await handler(req({ method: 'POST', body: { tmdbKey: 'tv-1' } }), res);
   assert.strictEqual(res.statusCode, 400);
+  process.env.TELEGRAM_BOT_TOKEN = 't'; process.env.TELEGRAM_CHAT_ID = 'c';
+  const realFetch = global.fetch;
+  global.fetch = async () => okJson({ ok: true });
+  tc.after(() => { global.fetch = realFetch; delete process.env.TELEGRAM_BOT_TOKEN; delete process.env.TELEGRAM_CHAT_ID; });
   const codes = [];
   for (let i = 0; i < 6; i++) {
     res = mockRes();
@@ -265,6 +269,82 @@ test('/api/report: mesej dihantar ke Telegram dengan TELEGRAM_* sedia ada', asyn
     assert.match(sent[0].url, /^https:\/\/api\.telegram\.org\/bott\/sendMessage$/);
     assert.match(sent[0].body.text, /LAPORAN PLATFORM/);
   } finally { global.fetch = realFetch; delete process.env.TELEGRAM_BOT_TOKEN; delete process.env.TELEGRAM_CHAT_ID; }
+});
+
+test('/api/report: Telegram gagal atau tidak ditetapkan => 502, bukan "terima kasih"', async () => {
+  state.db = fresh();
+  const res = mockRes();
+  await require('../api/report')(req({ method: 'POST', ip: '198.51.100.4', body: { title: 'X' } }), res);
+  assert.strictEqual(res.statusCode, 502);
+  assert.strictEqual(res.body.ok, false);
+});
+
+/* ---------- Sekatan Movie of the Night dan kegagalan carian ---------- */
+test('MOTN: selepas 429, carian lain dan semakan Disney+ juga tidak memanggil API sehingga sekatan tamat', async () => {
+  state.db = fresh();
+  let t = Date.now();
+  const now = () => t;
+  const f = motnFetch(() => ({ ok: false, status: 429, json: async () => ({}) }));
+  const one = id => [{ id, availableApps: [], _type: 'tv', _tmdbId: 5 }];
+  await av.motnFallback(one('tv-1'), { db: state.db, fetchImpl: f, now });
+  await av.motnFallback(one('tv-2'), { db: state.db, fetchImpl: f, now });
+  assert.strictEqual(f.calls.length, 1);
+  const realFetch = global.fetch;
+  global.fetch = f;
+  try { await require('../api/_lib/providers').verifyDisney(one('tv-5')); } finally { global.fetch = realFetch; }
+  assert.strictEqual(f.calls.length, 1);
+  t += 7 * 3600 * 1000;
+  await av.motnFallback(one('tv-3'), { db: state.db, fetchImpl: f, now });
+  assert.strictEqual(f.calls.length, 2);
+});
+
+test('Disney+: had 40 panggilan sehari', async () => {
+  state.db = fresh();
+  await state.db.collection(av.MOTN_COLLECTION).doc(`_quota-disney-${new Date().toISOString().slice(0, 10)}`).set({ n: 39 });
+  const f = motnFetch(() => okJson(motnBody([])));
+  const realFetch = global.fetch;
+  global.fetch = f;
+  try { await require('../api/_lib/providers').verifyDisney([1, 2, 3].map(n => ({ availableApps: [], _type: 'tv', _tmdbId: n }))); } finally { global.fetch = realFetch; }
+  assert.strictEqual(f.calls.length, 1);
+});
+
+async function search(q, fetchImpl) {
+  const realFetch = global.fetch;
+  global.fetch = fetchImpl;
+  try {
+    const res = mockRes();
+    await require('../api/search-title')(req({ query: { q }, ip: '198.51.100.250' }), res);
+    return res;
+  } finally { global.fetch = realFetch; }
+}
+
+test('carian: TMDB gagal => 502 tanpa cache; butiran gagal => unverified tanpa cache', async () => {
+  state.db = fresh(); av._reset(); viu._reset();
+  let res = await search('a', async () => ({ ok: false, status: 500, json: async () => ({}) }));
+  assert.strictEqual(res.statusCode, 502);
+  assert.strictEqual(res.headers['cache-control'], 'no-store');
+  const base = khunsaFetch({ motn: () => ({ ok: false, status: 404, json: async () => ({}) }) });
+  res = await search('b', async url => (String(url).includes('/tv/249110?') ? { ok: false, status: 429, json: async () => ({}) } : base(url)));
+  assert.strictEqual(res.statusCode, 200);
+  assert.strictEqual(res.headers['cache-control'], 'no-store');
+  assert.strictEqual(res.body.items[0].unverified, true);
+  assert.strictEqual(base.calls.motn, 0, 'tiada kuota digunakan untuk tajuk yang gagal');
+});
+
+test('carian: Movie of the Night perlahan => jawapan pending dalam had masa, kemudian lengkap', async () => {
+  state.db = fresh(); av._reset(); viu._reset();
+  const slow = khunsaFetch({ motn: async () => { await new Promise(r => setTimeout(r, 1800)); return okJson(motnBody([['netflix', 'subscription']])); } });
+  const t0 = Date.now();
+  let res = await search('c', slow);
+  assert.ok(Date.now() - t0 < 1750);
+  assert.strictEqual(res.body.pending, true);
+  assert.strictEqual(res.headers['cache-control'], 'no-store');
+  assert.strictEqual(res.body.items[0].unverified, true);
+  await new Promise(r => setTimeout(r, 500)); // semakan di latar selesai dan masuk cache
+  res = await search('c', slow);
+  assert.strictEqual(res.body.pending, undefined);
+  assert.deepStrictEqual(ids(res.body.items[0]), ['netflix:motn']);
+  assert.strictEqual(slow.calls.motn, 1);
 });
 
 /* ---------- Tiada "—" dalam teks baharu ---------- */

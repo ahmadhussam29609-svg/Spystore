@@ -27,7 +27,8 @@ Nama ini kekal dari zaman SPYSTORE dan masih digunakan oleh data sedia ada:
   - `warm.js`: bina semula snapshot. Cron `7 */3 * * *`.
   - `viu-sync.js`: segerak indeks Viu. Cron `23 19 * * *` (03:23 waktu Malaysia).
   - `search-title.js`, `availability.js`, `trending.js`, `report.js`.
-  - `_lib/`: TMDB, penyedia platform, Viu, Firebase, had kadar.
+  - `title.js` (halaman `/title/movie-123`) dan `sitemap.js` (`/sitemap.xml`), melalui rewrite dalam `vercel.json`.
+  - `_lib/`: TMDB, penyedia platform, Viu, Firebase, had kadar, sekatan Movie of the Night (`motn-guard.js`).
 - `admin.html`: halaman admin (dilindungi `ADMIN_API_KEY`).
 - `tests/`: ujian `node --test`.
 

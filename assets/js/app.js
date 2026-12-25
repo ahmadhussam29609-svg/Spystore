@@ -1,6 +1,6 @@
 /* SW2W (Where to Watch): carian & trending "di mana nak tonton" di Malaysia. Tiada jualan.
-   Kunci localStorage spystore_* dikekalkan dengan sengaja (bahasa, tema; KEYS tidak diubah supaya
-   cleanupOldStorage kekal sama). */
+   Nama kunci localStorage spystore_* dikekalkan dengan sengaja. Data troli dan pelanggan kedai lama
+   dipadam oleh cleanupOldStorage. */
 (() => {
   'use strict';
 
@@ -23,7 +23,8 @@
     upType: 'movie',
     trendCat: 'series',
     results: null,
-    lastQuery: ''
+    lastQuery: '',
+    searchSeq: 0
   };
 
   /* ---------- Utiliti ---------- */
@@ -50,7 +51,7 @@
 
   async function getJSON(url) {
     const r = await fetch(url, { headers: { Accept: 'application/json' } });
-    if (!r.ok) throw new Error(`HTTP ${r.status}`);
+    if (!r.ok) throw Object.assign(new Error(`HTTP ${r.status}`), { status: r.status });
     return r.json();
   }
 
@@ -148,10 +149,11 @@
     // Sumber yang sama untuk hasil carian dan trending: availableApps dari pelayan.
     const apps = Array.isArray(item.availableApps) ? item.availableApps : [];
     const others = item.otherProviders || [];
+    if (!apps.length && item.upcoming) return `<p class="notice">${esc(t('title.notYet'))}</p>`;
     let html = `<div class="watch-label">${esc(t('watch.on'))}</div>`;
     html += apps.length
       ? `<div class="provider-list">${apps.map(appChip).join('')}</div>`
-      : `<div class="not-available">${esc(t('watch.notAvailable'))}</div>`;
+      : `<div class="not-available">${esc(t(item.unverified ? 'watch.unverified' : 'watch.notAvailable'))}</div>`;
     if (apps.some(a => a.estimated)) html += `<p class="estimate-note">${esc(t('watch.likelyHint'))}</p>`;
     else if (apps.some(a => a.maybe)) html += `<p class="estimate-note">${esc(t('watch.viuMaybeHint'))}</p>`;
     if (others.length) {
@@ -163,6 +165,7 @@
 
   // Sinopsis & genre ikut bahasa: kedua-dua bahasa sudah ada dalam data API (tiada fetch semasa togol).
   const overviewFor = it => cleanText((state.lang === 'ms' && it.overview_ms) || it.overview || '');
+  const enOnlyNote = it => (state.lang === 'ms' && !it.overview_ms && it.overview ? `<p class="estimate-note en-only">${esc(t('title.enOnly'))}</p>` : '');
   function genresFor(it, max = 3) {
     const ids = Array.isArray(it.genreIds) ? it.genreIds : [];
     const names = ids.length
@@ -183,10 +186,25 @@
       + (it.inCinemas ? `<span class="badge-soon">${esc(t('badge.cinema'))}</span>` : '');
   }
 
-  async function runSearch(q) {
+  // URL carian (?q=) supaya hasil boleh dikongsi dan butang Kembali berfungsi.
+  const searchUrl = q => (q ? `/?q=${encodeURIComponent(q)}` : '/');
+  const urlQuery = () => (new URLSearchParams(location.search).get('q') || '').trim().slice(0, 100);
+
+  function hideSearch() {
+    state.lastQuery = '';
+    state.results = null;
+    $('#searchResults').hidden = true;
+    $('#searchInput').value = '';
+  }
+
+  const RECHECK_MS = 3500;
+  async function runSearch(q, { push = true } = {}) {
     q = q.trim();
     if (!q) return;
+    if (push && urlQuery() !== q) history.pushState(null, '', searchUrl(q));
     state.lastQuery = q;
+    const seq = ++state.searchSeq;
+    const url = `/api/search-title?q=${encodeURIComponent(q)}&region=MY`;
     const sec = $('#searchResults');
     sec.hidden = false;
     $('#searchTitle').textContent = t('search.resultsFor', { q });
@@ -194,29 +212,45 @@
       '<div class="result result-skeleton"><div class="poster skeleton"></div><div><div class="skeleton" style="height:18px;width:60%;border-radius:6px"></div></div></div>').join('');
     sec.scrollIntoView({ behavior: 'smooth', block: 'start' });
     try {
-      const d = await getJSON(`/api/search-title?q=${encodeURIComponent(q)}&region=MY`);
-      if (q !== state.lastQuery) return;
+      const d = await getJSON(url);
+      if (seq !== state.searchSeq || q !== state.lastQuery) return;
       state.results = d.items || [];
-    } catch {
-      state.results = 'error';
+      // Semakan platform masih berjalan di pelayan: ambil jawapan lengkap sekali lagi.
+      if (d.pending) setTimeout(() => recheck(url, seq, q), RECHECK_MS);
+    } catch (e) {
+      if (seq !== state.searchSeq || q !== state.lastQuery) return; // carian baharu sudah bermula
+      state.results = e.status === 429 ? 'tooMany' : 'error';
     }
     renderResults();
+  }
+
+  async function recheck(url, seq, q) {
+    const current = () => seq === state.searchSeq && q === state.lastQuery;
+    if (!current()) return;
+    try {
+      const d = await getJSON(url);
+      const box = $('#resultsList');
+      // Jangan lukis semula jika pengguna sedang menulis laporan atau fokus berada dalam senarai.
+      if (!current() || box.querySelector('details[open]') || box.contains(document.activeElement) || $('#titleModal').open) return;
+      state.results = d.items || [];
+      renderResults();
+    } catch { /* hasil pertama kekal */ }
   }
 
   function renderResults() {
     const box = $('#resultsList');
     $('#searchTitle').textContent = t('search.resultsFor', { q: state.lastQuery });
-    if (state.results === 'error') { box.innerHTML = `<div class="state">${esc(t('search.failed'))}</div>`; return; }
+    if (!Array.isArray(state.results)) { box.innerHTML = `<div class="state">${esc(t(state.results === 'tooMany' ? 'search.tooMany' : 'search.failed'))}</div>`; return; }
     if (!state.results.length) { box.innerHTML = `<div class="state">${esc(t('search.none'))}</div>`; return; }
     box.innerHTML = state.results.map((it, i) => `
       <article class="result">
-        ${it.poster ? `<img class="poster" src="${esc(it.poster)}" alt="${esc(it.title)}" loading="lazy" data-result="${i}">` : `<div class="poster" data-result="${i}"></div>`}
+        ${it.poster ? `<img class="poster" src="${esc(it.poster)}" alt="" loading="lazy" data-result="${i}">` : `<div class="poster" data-result="${i}"></div>`}
         <div>
-          <h3 class="result-title" data-result="${i}">${esc(it.title)}</h3>
+          <h3 class="result-title"><button type="button" class="title-btn" data-result="${i}" aria-haspopup="dialog">${esc(it.title)}</button></h3>
           <div class="meta">${metaLine(it)}${genresFor(it).map(g => `<span class="genre">${esc(g)}</span>`).join('')}</div>
-          ${overviewFor(it) ? `<p class="result-overview">${esc(overviewFor(it))}</p>` : ''}
+          ${overviewFor(it) ? `<p class="result-overview">${esc(overviewFor(it))}</p>${enOnlyNote(it)}` : ''}
           ${providersBlock(it)}
-          ${reportBlock(it)}
+          ${reportBlock(it, 'r')}
         </div>
       </article>`).join('');
   }
@@ -241,12 +275,14 @@
         <div><h2 id="titleModalName" class="modal-title">${esc(it.title)}</h2><div class="meta" style="margin:4px 0 0">${metaLine(it)}${genresFor(it).map(g => `<span class="genre">${esc(g)}</span>`).join('')}</div></div>
       </div>
       <p class="overview">${esc(overviewFor(it) || t('title.noOverview'))}</p>
+      ${enOnlyNote(it)}
       ${it.trailer ? `<p><a class="btn btn-ghost btn-sm trailer-link" href="https://www.youtube.com/watch?v=${encodeURIComponent(it.trailer)}" target="_blank" rel="noopener">▶ ${esc(t('title.trailer'))}</a></p>` : ''}
       ${it.releaseMY ? `<p class="muted">${esc(t(it.upcoming ? 'upcoming.date' : 'cinema.date', { date: fmtDate(it.releaseMY) }))}</p>` : ''}
       ${it.upcoming ? `<p class="notice">${esc(t('title.notYet'))}</p>`
         : it.inCinemas && !(it.availableApps || []).length ? `<p class="notice">${esc(t('title.inCinemas'))}</p>`
         : providersBlock(it) + checkBlock(it)}
-      ${reportBlock(it)}`;
+      ${/^(movie|tv)-\d+$/.test(keyOf(it)) ? `<p><a class="title-page-link" href="/title/${esc(keyOf(it))}">${esc(t('title.page'))}</a></p>` : ''}
+      ${reportBlock(it, 'm')}`;
   }
 
   // "Semak di": platform tempatan yang tidak dijejak automatik (yang sudah dalam "Tonton di" disembunyikan).
@@ -259,13 +295,14 @@
   }
 
   // "Platform salah atau tiada?": laporan ringkas ke admin (tiada data peribadi).
-  function reportBlock(it) {
+  // place: 'r' (hasil carian) atau 'm' (butiran), supaya id medan unik apabila kedua-duanya dipaparkan.
+  function reportBlock(it, place) {
     if (!it || !it.title) return '';
     return `<details class="report-box">
       <summary>${esc(t('report.toggle'))}</summary>
       <form class="report-form" data-report-key="${esc(keyOf(it))}" data-report-title="${esc(it.title)}">
-        <label class="sr-only" for="rn-${esc(keyOf(it))}">${esc(t('report.noteLabel'))}</label>
-        <textarea id="rn-${esc(keyOf(it))}" name="note" rows="2" maxlength="500" placeholder="${esc(t('report.note'))}"></textarea>
+        <label class="sr-only" for="rn-${place}-${esc(keyOf(it))}">${esc(t('report.noteLabel'))}</label>
+        <textarea id="rn-${place}-${esc(keyOf(it))}" name="note" rows="2" maxlength="500" placeholder="${esc(t('report.note'))}"></textarea>
         <button type="submit" class="btn btn-ghost btn-sm">${esc(t('report.send'))}</button>
         <p class="report-status" role="status" aria-live="polite"></p>
       </form>
@@ -484,7 +521,18 @@
   /* ---------- Acara ---------- */
   function bindEvents() {
     $('#searchForm').addEventListener('submit', e => { e.preventDefault(); runSearch($('#searchInput').value); });
-    $('#clearSearch').addEventListener('click', () => { $('#searchResults').hidden = true; state.results = null; $('#searchInput').value = ''; $('#searchInput').focus(); });
+    $('#clearSearch').addEventListener('click', () => {
+      hideSearch();
+      if (urlQuery()) history.pushState(null, '', searchUrl(''));
+      $('#searchInput').focus();
+    });
+    window.addEventListener('popstate', () => {
+      const q = urlQuery();
+      if (q === state.lastQuery) return; // hanya #seksyen berubah
+      if (!q) { hideSearch(); return; }
+      $('#searchInput').value = q;
+      runSearch(q, { push: false });
+    });
     $('#langToggle').addEventListener('click', () => setLang(state.lang === 'en' ? 'ms' : 'en'));
     $('#themeToggle').addEventListener('click', toggleTheme);
 
@@ -527,10 +575,10 @@
     });
   }
 
-  // Laman lama menyimpan akaun, kata laluan & pesanan dalam pelayar — padam semuanya.
+  // Laman lama menyimpan akaun, kata laluan, pesanan, troli dan data pelanggan dalam pelayar: padam semuanya.
   function cleanupOldStorage() {
     try {
-      const keep = new Set(Object.values(KEYS));
+      const keep = new Set([KEYS.lang, KEYS.theme, KEYS.trendScope]);
       Object.keys(localStorage).forEach(k => { if (/^spystore_/i.test(k) && !keep.has(k)) localStorage.removeItem(k); });
     } catch { /* abaikan */ }
   }
@@ -568,9 +616,8 @@
     renderTrendTabs();
     bindEvents();
     setupRowScroll();
-    const q = new URLSearchParams(location.search).get('q');
-    if (q) $('#searchInput').value = q;
-    if (q) runSearch(q);
+    const q = urlQuery();
+    if (q) { $('#searchInput').value = q; runSearch(q, { push: false }); }
     loadHome();
   }
 

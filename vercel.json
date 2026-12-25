@@ -32,6 +32,10 @@
       ]
     }
   ],
+  "rewrites": [
+    { "source": "/sitemap.xml", "destination": "/api/sitemap" },
+    { "source": "/title/:key", "destination": "/api/title?key=:key" }
+  ],
   "redirects": [
     {
       "source": "/",

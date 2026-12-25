@@ -37,6 +37,11 @@
   gsap.ticker.add(function (time) { lenis.raf(time * 1000); });
   gsap.ticker.lagSmoothing(0);
 
+  // Butiran tajuk dibuka: halaman di belakang tidak menatal (CSS html:has(dialog[open]) mengunci tatalan asli).
+  document.querySelectorAll('dialog').forEach(function (d) {
+    new MutationObserver(function () { if (d.open) lenis.stop(); else lenis.start(); }).observe(d, { attributes: true, attributeFilter: ['open'] });
+  });
+
   // Kandungan dimuatkan kemudian (katalog, trending) mengubah ketinggian halaman → kira semula pencetus.
   var refreshTimer;
   if (window.ResizeObserver) {
