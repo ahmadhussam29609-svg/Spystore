@@ -130,8 +130,15 @@ async function motnFallback(items, { db, fetchImpl = fetch, now = Date.now, key 
   if (!key) return stats;
   const targets = items.filter(it => !it.upcoming && !(it.availableApps || []).length && /^(movie|tv)-\d+$/.test(it.id));
   let blocked = null; // sekatan selepas 401/403/429 dibaca sekali, hanya jika panggilan baharu diperlukan
-  for (const it of targets) {
-    const ref = db ? db.collection(MOTN_COLLECTION).doc(it.id) : null;
+  const writes = [];
+  const show = (it, found) => {
+    if (found.length) it.availableApps = sortApps(found.map(f => platformEntry(f.id, { source: 'motn', url: f.url || '' })));
+    it._checked = true;
+  };
+  // Cache dibaca serentak: satu demi satu terlalu perlahan untuk had masa carian.
+  const refs = targets.map(it => (db ? db.collection(MOTN_COLLECTION).doc(it.id) : null));
+  const cached = await Promise.all(targets.map(async (it, i) => {
+    const ref = refs[i];
     let found = null;
     if (ref) {
       try {
@@ -144,32 +151,35 @@ async function motnFallback(items, { db, fetchImpl = fetch, now = Date.now, key 
         }
       } catch (e) { console.error('[motn] cache read:', e.message); }
     }
-    if (found === null) {
-      if (stats.stopped || stats.calls >= MOTN_PER_SEARCH) { stats.limited = true; continue; }
-      if (blocked === null) blocked = await motn.isBlocked(db, now);
-      if (blocked) { stats.limited = true; continue; }
-      if (!(await motn.takeQuota(db, now, { max: MOTN_PER_DAY }))) { stats.limited = true; break; }
-      const [type, id] = it.id.split('-');
-      stats.calls++;
-      let r;
-      try {
-        r = await fetchImpl(`${SA_BASE}/shows/${type}/${id}?country=my`, { headers: SA_HEADERS, signal: AbortSignal.timeout(3000) });
-      } catch (e) {
-        console.error('[motn] fetch:', e.message);
-        continue;
-      }
-      if (motn.STOP_CODES.includes(r.status)) { await motn.block(db, r.status, now); stats.stopped = r.status; console.error('[motn] berhenti:', r.status); break; }
-      let raw;
-      if (r.status === 404) raw = [];
-      else if (r.ok) raw = rawOptions(await r.json().catch(() => null));
-      else continue;
-      found = motnApps(raw);
-      if (ref) ref.set({ raw: raw.slice(0, 40), checkedAt: now() }).catch(() => {});
+    if (found) show(it, found);
+    return found;
+  }));
+  const missing = targets.map((it, i) => ({ it, ref: refs[i] })).filter((_, i) => cached[i] === null);
+  // Di luar had setiap carian: tiada semakan lanjut sekarang, jadi jangan kata "sedang disemak".
+  missing.slice(MOTN_PER_SEARCH).forEach(({ it }) => { it._checked = true; });
+  for (const { it, ref } of missing) {
+    if (stats.calls >= MOTN_PER_SEARCH) { stats.limited = true; continue; }
+    if (blocked === null) blocked = await motn.isBlocked(db, now);
+    if (blocked) { stats.limited = true; continue; }
+    if (!(await motn.takeQuota(db, now, { max: MOTN_PER_DAY }))) { stats.limited = true; break; }
+    const [type, id] = it.id.split('-');
+    stats.calls++;
+    let r;
+    try {
+      r = await fetchImpl(`${SA_BASE}/shows/${type}/${id}?country=my`, { headers: SA_HEADERS, signal: AbortSignal.timeout(3000) });
+    } catch (e) {
+      console.error('[motn] fetch:', e.message);
+      continue;
     }
-    if (found && found.length) {
-      it.availableApps = sortApps(found.map(f => platformEntry(f.id, { source: 'motn', url: f.url || '' })));
-    }
+    if (motn.STOP_CODES.includes(r.status)) { await motn.block(db, r.status, now); stats.stopped = r.status; console.error('[motn] berhenti:', r.status); break; }
+    let raw;
+    if (r.status === 404) raw = [];
+    else if (r.ok) raw = rawOptions(await r.json().catch(() => null));
+    else continue;
+    show(it, motnApps(raw));
+    if (ref) writes.push(ref.set({ raw: raw.slice(0, 40), checkedAt: now() }).catch(() => {}));
   }
+  await Promise.all(writes); // tanpa ini, tulisan boleh hilang apabila fungsi dibekukan selepas jawapan
   return stats;
 }
 

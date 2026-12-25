@@ -347,6 +347,28 @@ test('carian: Movie of the Night perlahan => jawapan pending dalam had masa, kem
   assert.strictEqual(slow.calls.motn, 1);
 });
 
+test('MOTN: cache dibaca serentak dan tulisan ditunggu (Firestore perlahan)', async () => {
+  state.db = fresh();
+  const wait = ms => new Promise(r => setTimeout(r, ms));
+  let saved = 0;
+  const slow = { collection: c => ({ doc: id => {
+    const real = state.db.collection(c).doc(id);
+    return { get: async () => { await wait(60); return real.get(); }, set: async v => { await wait(60); saved++; return real.set(v); } };
+  } }), runTransaction: fn => state.db.runTransaction(fn) };
+  for (let i = 1; i <= 10; i++) await state.db.collection(av.MOTN_COLLECTION).doc(`tv-${i}`).set({ raw: [], checkedAt: Date.now() });
+  const items = Array.from({ length: 14 }, (_, i) => ({ id: `tv-${i + 1}`, availableApps: [] }));
+  const t0 = Date.now();
+  const st = await av.motnFallback(items.slice(0, 10), { db: slow, fetchImpl: motnFetch(() => okJson(motnBody([]))) });
+  assert.strictEqual(st.cached, 10);
+  assert.ok(Date.now() - t0 < 300, 'serentak, bukan 10 x 60 ms');
+  assert.ok(items.slice(0, 10).every(i => i._checked));
+  const real = slow.runTransaction;
+  slow.runTransaction = () => real(async () => true);
+  await av.motnFallback(items.slice(10), { db: slow, fetchImpl: motnFetch(() => okJson(motnBody([]))) });
+  assert.strictEqual(saved, 3, 'tulisan selesai sebelum fungsi tamat');
+  assert.ok(items[13]._checked, 'di luar had setiap carian');
+});
+
 /* ---------- Tajuk baru keluar ---------- */
 const providers = require('../api/_lib/providers');
 const isoDay = ms => new Date(ms).toISOString().slice(0, 10);
