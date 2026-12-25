@@ -8,7 +8,7 @@
 const zlib = require('zlib');
 const {
   APPS, APP_ORDER, MAIN_APPS, PROVIDER_IDS_BY_APP, DISNEY_DISCOVER_REGIONS,
-  providersFor, applyDisneyCache, cacheDb
+  providersFor, applyDisneyCache, cacheDb, isRecent, officialApp
 } = require('./providers');
 const { loadSources, mergeAvailability } = require('./availability');
 const { overviewMs, genreIdsOf } = require('./tmdb-i18n');
@@ -592,6 +592,15 @@ async function buildUpcomingTv({ tmdb, dayKey }) {
   return items.filter(it => !(it.genreIds || []).some(g => UPCOMING_TV_EXCLUDED_GENRES.includes(g)));
 }
 
+// Tajuk baru keluar tanpa platform: cadangkan platform asalnya ("Mungkin"), kemudian gabung semula
+// supaya entri manual 'remove' tetap menang. justReleased: UI menerangkan bahawa data mungkin belum dikemas kini.
+function addOfficial(it, details, merge, now = Date.now()) {
+  if (it.availableApps.length || it.upcoming || !isRecent(it.releaseDate, now)) return;
+  const app = officialApp(details);
+  if (app) { it.availableApps = [app]; merge(); }
+  if (!it.availableApps.length) it.justReleased = true;
+}
+
 // Satu tajuk di luar snapshot (halaman /title/:key). Pulangkan { status, item }.
 async function titleItem(key, { db, key: apiKey = process.env.TMDB_API_KEY || '', now = Date.now } = {}) {
   const [type, id] = key.split('-');
@@ -606,8 +615,10 @@ async function titleItem(key, { db, key: apiKey = process.env.TMDB_API_KEY || ''
   it.overview_ms = overviewMs(d.translations);
   it.upcoming = isDay(it.releaseDate) && it.releaseDate > dayKey;
   it.availableApps = providersFor(d['watch/providers'], 'MY').apps;
-  mergeAvailability(it, key, { ...(await loadSources(db)), minConfidence: 'medium' });
+  const sources = await loadSources(db);
+  mergeAvailability(it, key, { ...sources, minConfidence: 'medium' });
   await applyDisneyCache([it]);
+  addOfficial(it, d, () => mergeAvailability(it, key, sources), now());
   return { status: 200, item: publicItem(it) };
 }
 
@@ -794,7 +805,7 @@ function isStale(snap, now = Date.now, maxAge = MAX_AGE_MS) {
 const _reset = () => { memo = null; localBuild = null; };
 
 module.exports = {
-  buildSnapshot, expandTrending, getSnapshot, rebuild, isStale, SNAPSHOT_VERSION, loadSnapshot, titleItem, platformTabs, heroPosters,
+  buildSnapshot, expandTrending, getSnapshot, rebuild, isStale, SNAPSHOT_VERSION, loadSnapshot, titleItem, addOfficial, platformTabs, heroPosters,
   rejectReason, createTmdb, todayMY, addDays, trailerOf, releaseDateMY, MAX_AGE_MS, MIN_TAB_TITLES,
   _test: { UPCOMING_MIN, MAX_VALIDATIONS, LIST_MIN, FILL_STEPS, FILL_BUDGET, createTmdb, buildTrendingMY, buildWorld, buildCinemas, buildUpcomingMovies, buildUpcomingTv, baseItem, view, acquireLock, _reset }
 };

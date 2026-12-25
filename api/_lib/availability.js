@@ -3,7 +3,7 @@
 //   2. Sitemap rasmi Viu Malaysia        source 'viu'    (api/_lib/viu.js)
 //   3. Movie of the Night (kuota percuma, semasa carian sahaja, sandaran terakhir)  source 'motn'
 //   4. Entri manual admin                source 'manual' ('add' menambah, 'remove' menyembunyikan)
-const { APPS, REGISTRY_ORDER, sortApps, SA_KEY, SA_BASE, SA_HEADERS, MOTN_COLLECTION } = require('./providers');
+const { APPS, REGISTRY_ORDER, sortApps, SA_KEY, SA_BASE, SA_HEADERS, MOTN_COLLECTION, emptyCacheMs } = require('./providers');
 const { loadViuIndex } = require('./viu');
 const motn = require('./motn-guard');
 
@@ -96,7 +96,7 @@ async function loadSources(db) {
 }
 
 /* ---------- Movie of the Night (kuota percuma) ---------- */
-const MOTN_CACHE_MS = 7 * 24 * 3600 * 1000;
+const MOTN_CACHE_MS = 7 * 24 * 3600 * 1000; // "tiada" untuk tajuk baharu disimpan lebih singkat (emptyCacheMs)
 const MOTN_PER_SEARCH = 3;
 const MOTN_PER_DAY = 60; // selebihnya kuota dikhaskan untuk semakan Disney+ sedia ada
 const MOTN_TYPES = ['subscription', 'free'];
@@ -137,7 +137,11 @@ async function motnFallback(items, { db, fetchImpl = fetch, now = Date.now, key 
       try {
         const s = await ref.get();
         // Cache dari sandaran ini atau dari semakan Disney+ sedia ada (respons yang sama, tiada panggilan kedua).
-        if (s.exists && now() - (s.data().checkedAt || 0) < MOTN_CACHE_MS) { found = motnApps(s.data().raw); stats.cached++; }
+        if (s.exists) {
+          const apps = motnApps(s.data().raw);
+          const ttl = apps.length ? MOTN_CACHE_MS : emptyCacheMs(it.releaseDate, MOTN_CACHE_MS, now());
+          if (now() - (s.data().checkedAt || 0) < ttl) { found = apps; stats.cached++; }
+        }
       } catch (e) { console.error('[motn] cache read:', e.message); }
     }
     if (found === null) {

@@ -139,6 +139,36 @@ function providersFor(wp, region = 'MY') {
   return { apps: sortApps(apps), others };
 }
 
+// ---------- Tajuk baru keluar ----------
+// Sumber data lambat mengemas kini tajuk pada hari pertama, jadi jawapan "tiada" untuk tajuk baharu
+// cepat lapuk dan mesti disemak semula lebih kerap daripada tajuk lama.
+const DAY_MS = 24 * 3600 * 1000;
+const RECENT_DAYS = 30;
+function daysSinceRelease(date, now = Date.now()) {
+  const t = /^\d{4}-\d{2}-\d{2}$/.test(date || '') ? Date.parse(date) : NaN;
+  return Number.isNaN(t) ? Infinity : (now - t) / DAY_MS;
+}
+const isRecent = (date, now) => daysSinceRelease(date, now) <= RECENT_DAYS;
+// Tempoh simpan jawapan "tiada platform": 6 jam (baru keluar), 24 jam (dalam setahun), kemudian seperti biasa.
+function emptyCacheMs(date, normal, now) {
+  const d = daysSinceRelease(date, now);
+  return d <= RECENT_DAYS ? 6 * 3600 * 1000 : d <= 365 ? DAY_MS : normal;
+}
+
+// Platform asal tajuk mengikut TMDB (networks bagi siri, homepage bagi filem), cth. Netflix Original.
+// Digunakan hanya untuk tajuk baru keluar tanpa sebarang platform, dan dipaparkan sebagai "Mungkin".
+const NETWORK_APPS = [[/^netflix$/i, 'netflix'], [/^disney\+$/i, 'disney'], [/^(hbo|hbo max|max)$/i, 'hbomax'], [/^(amazon )?prime video$/i, 'primevideo'], [/^apple tv\+?$/i, 'appletv']];
+const HOST_APPS = { 'netflix.com': 'netflix', 'disneyplus.com': 'disney', 'hbomax.com': 'hbomax', 'max.com': 'hbomax', 'primevideo.com': 'primevideo', 'tv.apple.com': 'appletv' };
+function officialApp(d) {
+  if (!d) return null;
+  let host = '';
+  try { const u = new URL(d.homepage); if (u.protocol === 'https:') host = u.hostname.replace(/^www\./, ''); } catch (e) { /* tiada homepage */ }
+  const byHost = HOST_APPS[host];
+  const byNetwork = (d.networks || []).map(n => (NETWORK_APPS.find(([re]) => re.test((n && n.name) || '')) || [])[1]).find(Boolean);
+  const id = byNetwork || byHost;
+  return id ? { ...APPS[id], estimated: false, maybe: true, source: 'official', url: byHost === id ? d.homepage : '' } : null;
+}
+
 // ---------- Pengesahan Disney+ Malaysia (Streaming Availability API, Movie of the Night) ----------
 // Aktif hanya jika STREAMING_AVAILABILITY_KEY ditetapkan; jika tidak, anggaran kekal.
 // Lalai: API rasmi Movie of the Night (developers.movieofthenight.com).
@@ -167,14 +197,14 @@ function cacheDb() {
 }
 
 // Baca keputusan Disney+ Malaysia dari cache Firestore. true/false, atau null jika tiada/lapuk.
-async function disneyCached(type, id) {
+async function disneyCached(type, id, falseMs = SA_CACHE_MS) {
   const db = await cacheDb();
   if (!db) return null;
   try {
     const snap = await db.collection(SA_COLLECTION).doc(`${type}-${id}`).get();
     if (snap.exists) {
       const c = snap.data();
-      if (typeof c.available === 'boolean' && Date.now() - (c.checkedAt || 0) < SA_CACHE_MS) return c.available;
+      if (typeof c.available === 'boolean' && Date.now() - (c.checkedAt || 0) < (c.available ? SA_CACHE_MS : falseMs)) return c.available;
     }
   } catch (e) { console.error('[providers] disney cache read:', e.message); }
   return null;
@@ -235,7 +265,8 @@ async function verifyDisney(items) {
     .slice(0, SA_MAX_LOOKUPS);
   // Cache dibaca serentak; hanya tajuk yang belum disemak memerlukan panggilan API.
   const db = await cacheDb();
-  const [blocked, cached] = await Promise.all([motn.isBlocked(db), Promise.all(targets.map(it => disneyCached(it._type, it._tmdbId)))]);
+  const [blocked, cached] = await Promise.all([motn.isBlocked(db), Promise.all(targets.map(it =>
+    disneyCached(it._type, it._tmdbId, it.availableApps.length ? SA_CACHE_MS : Math.min(SA_CACHE_MS, emptyCacheMs(it.releaseDate, SA_CACHE_MS)))))]);
   targets.forEach((it, i) => { if (cached[i] !== null) setDisney(it, cached[i]); });
   if (blocked) return;
   // Satu demi satu: had permintaan sesaat, dan berhenti serta-merta pada 401/403/429.
@@ -276,5 +307,5 @@ async function mapLimit(list, limit, fn) {
 module.exports = {
   SA_KEY, SA_BASE, SA_HEADERS, MOTN_COLLECTION, HOMEPAGES, LOCAL_APPS, LOCAL_ORDER, REGISTRY_ORDER,
   APPS, APP_ORDER, MAIN_APPS, PROVIDER_MAP, EXCLUDED_PROVIDERS, PROVIDER_IDS_BY_APP, DISNEY_DISCOVER_REGIONS,
-  providersFor, sortApps, verifyDisney, applyDisneyCache, disneyInMalaysia, cacheDb, mapLimit
+  isRecent, emptyCacheMs, officialApp, providersFor, sortApps, verifyDisney, applyDisneyCache, disneyInMalaysia, cacheDb, mapLimit
 };

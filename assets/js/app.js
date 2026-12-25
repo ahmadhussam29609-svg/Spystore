@@ -132,7 +132,7 @@
     const label = app.label || app.id;
     // Label kecil: "Mungkin" (anggaran Disney+ atau padanan Viu 'medium'), "Disahkan admin" (entri manual).
     const likely = app.estimated ? `<span class="provider-sub" title="${esc(t('watch.likelyHint'))}">${esc(t('watch.likely'))}</span>`
-      : app.maybe ? `<span class="provider-sub" title="${esc(t('watch.viuMaybeHint'))}">${esc(t('watch.likely'))}</span>`
+      : app.maybe ? `<span class="provider-sub" title="${esc(t(maybeHint(app)))}">${esc(t('watch.likely'))}</span>`
       : app.source === 'manual' ? `<span class="provider-sub verified">${esc(t('watch.adminVerified'))}</span>` : '';
     // Pautan terus ke tajuk (sitemap Viu, entri manual, Movie of the Night), jika tidak laman rasmi.
     const direct = /^https:\/\//.test(app.url || '') ? app.url : '';
@@ -153,9 +153,9 @@
     let html = `<div class="watch-label">${esc(t('watch.on'))}</div>`;
     html += apps.length
       ? `<div class="provider-list">${apps.map(appChip).join('')}</div>`
-      : `<div class="not-available">${esc(t(item.unverified ? 'watch.unverified' : 'watch.notAvailable'))}</div>`;
+      : `<div class="not-available">${esc(t(item.unverified ? 'watch.unverified' : item.justReleased ? 'watch.justReleased' : 'watch.notAvailable'))}</div>`;
     if (apps.some(a => a.estimated)) html += `<p class="estimate-note">${esc(t('watch.likelyHint'))}</p>`;
-    else if (apps.some(a => a.maybe)) html += `<p class="estimate-note">${esc(t('watch.viuMaybeHint'))}</p>`;
+    else if (apps.some(a => a.maybe)) html += `<p class="estimate-note">${esc(t(maybeHint(apps.find(a => a.maybe))))}</p>`;
     if (others.length) {
       html += `<div class="watch-label" style="margin-top:12px">${esc(t('watch.also'))}</div><div class="provider-list">${others.map(o =>
         `<span class="provider other">${o.logo ? `<img src="${esc(o.logo)}" alt="" width="26" height="26" loading="lazy">` : ''}<span class="provider-name">${esc(o.name)}</span></span>`).join('')}</div>`;
@@ -165,6 +165,7 @@
 
   // Sinopsis & genre ikut bahasa: kedua-dua bahasa sudah ada dalam data API (tiada fetch semasa togol).
   const overviewFor = it => cleanText((state.lang === 'ms' && it.overview_ms) || it.overview || '');
+  const maybeHint = app => (app.source === 'official' ? 'watch.officialHint' : 'watch.viuMaybeHint');
   const enOnlyNote = it => (state.lang === 'ms' && !it.overview_ms && it.overview ? `<p class="estimate-note en-only">${esc(t('title.enOnly'))}</p>` : '');
   function genresFor(it, max = 3) {
     const ids = Array.isArray(it.genreIds) ? it.genreIds : [];

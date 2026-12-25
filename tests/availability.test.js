@@ -347,6 +347,65 @@ test('carian: Movie of the Night perlahan => jawapan pending dalam had masa, kem
   assert.strictEqual(slow.calls.motn, 1);
 });
 
+/* ---------- Tajuk baru keluar ---------- */
+const providers = require('../api/_lib/providers');
+const isoDay = ms => new Date(ms).toISOString().slice(0, 10);
+
+test('MOTN: "tiada" untuk tajuk baru keluar disemak semula selepas 6 jam, bukan 7 hari', async () => {
+  state.db = fresh();
+  let t = Date.parse('2026-12-26T00:00:00Z');
+  const now = () => t;
+  let body = motnBody([]);
+  const f = motnFetch(() => okJson(body));
+  const run = async (id, releaseDate) => { const it = { id, availableApps: [], releaseDate }; await av.motnFallback([it], { db: state.db, fetchImpl: f, now }); return ids(it); };
+  assert.deepStrictEqual(await run('tv-1', '2026-12-25'), []);
+  assert.deepStrictEqual(await run('tv-2', '2015-01-01'), []);
+  body = motnBody([['hbo', 'subscription']]);
+  t += 5 * 3600 * 1000;
+  assert.deepStrictEqual(await run('tv-1', '2026-12-25'), []);
+  t += 2 * 3600 * 1000;
+  assert.deepStrictEqual(await run('tv-1', '2026-12-25'), ['hbomax:motn']);
+  assert.deepStrictEqual(await run('tv-2', '2015-01-01'), [], 'tajuk lama: cache 7 hari kekal');
+});
+
+test('platform asal: dari networks atau homepage; pautan hanya jika https dan sepadan', () => {
+  const o = d => { const a = providers.officialApp(d); return a && [a.id, a.url, a.maybe]; };
+  assert.deepStrictEqual(o({ networks: [{ name: 'HBO' }], homepage: 'https://www.hbo.com/harry-potter' }), ['hbomax', '', true]);
+  assert.deepStrictEqual(o({ homepage: 'https://www.netflix.com/title/1' }), ['netflix', 'https://www.netflix.com/title/1', true]);
+  assert.strictEqual(o({ homepage: 'https://netflix.com.evil.test/' }), null);
+  assert.strictEqual(o({ networks: [{ name: 'BBC One' }] }), null);
+});
+
+test('carian: siri HBO baru keluar => "Mungkin" HBO Max; tanpa platform asal => justReleased; entri remove menang', async () => {
+  const run = async networks => {
+    av._reset(); viu._reset();
+    const base = khunsaFetch({ motn: () => ({ ok: false, status: 404, json: async () => ({}) }) });
+    const day = isoDay(Date.now() - 24 * 3600 * 1000);
+    return search('baru', async url => {
+      const r = await base(url);
+      const j = await r.json();
+      if (j.results && j.results[0]) j.results[0].first_air_date = day;
+      if (j.id) j.networks = networks;
+      return { ...r, json: async () => j };
+    });
+  };
+  state.db = fresh();
+  let res = await run([{ name: 'HBO' }]);
+  assert.deepStrictEqual(ids(res.body.items[0]), ['hbomax:official']);
+  assert.strictEqual(res.headers['cache-control'], 'public, s-maxage=600');
+  res = await run([{ name: 'BBC One' }]);
+  assert.strictEqual(res.body.items[0].justReleased, true);
+  await state.db.collection(av.MANUAL_COLLECTION).add({ type: 'tv', tmdbId: 249110, platformId: 'hbomax', action: 'remove', expiresAt: Date.now() + 1e9 });
+  res = await run([{ name: 'HBO' }]);
+  assert.deepStrictEqual(ids(res.body.items[0]), []);
+});
+
+test('carian: tarikh "akan datang" ikut waktu Malaysia, bukan UTC', () => {
+  const { todayMY } = require('../api/_lib/home');
+  assert.strictEqual(todayMY(Date.parse('2026-12-25T17:00:00Z')), '2026-12-26');
+  assert.match(require('fs').readFileSync(path.join(__dirname, '../api/search-title.js'), 'utf8'), /const today = todayMY\(\);/);
+});
+
 /* ---------- Tiada "—" dalam teks baharu ---------- */
 test('tiada simbol "—" dalam teks baharu yang dilihat pengguna', () => {
   const fs = require('fs');
