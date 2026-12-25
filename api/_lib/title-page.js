@@ -72,6 +72,7 @@ function status(it) {
   }
   if (it.upcoming) return `<p class="notice">${both('Not available to watch yet.', 'Belum tersedia untuk ditonton.')}</p>`;
   if (it.inCinemas) return `<p class="notice">${both('Showing in Malaysian cinemas.', 'Sedang ditayangkan di pawagam Malaysia.')}</p>`;
+  if (it.justReleased) return `<p class="notice">${both('Just released, so platform data may not be updated yet. Please check again tomorrow.', 'Baru keluar, jadi data platform mungkin belum dikemas kini. Sila semak semula esok.')}</p>`;
   return `<p class="notice">${both('Not on the platforms we track in Malaysia yet.', 'Belum tersedia di platform yang kami jejak di Malaysia.')}</p>`;
 }
 

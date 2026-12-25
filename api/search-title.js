@@ -56,6 +56,7 @@ function dedupe(list) {
 }
 
 const { hit } = require('./_lib/ratelimit');
+const { todayMY, addOfficial } = require('./_lib/home');
 
 // Semakan Movie of the Night (Disney+ dan sandaran) boleh mengambil beberapa saat. Selepas had ini jawapan
 // dihantar dengan pending: true, semakan disiapkan di latar (masuk cache) dan pelayar bertanya sekali lagi.
@@ -67,7 +68,7 @@ async function within(promise, ms) {
 }
 
 module.exports = async (req, res) => {
-  res.setHeader('Cache-Control', 'public, s-maxage=1800, stale-while-revalidate=86400');
+  res.setHeader('Cache-Control', 'public, s-maxage=1800, stale-while-revalidate=3600');
   const q = String(req.query.q || '').trim().slice(0, 100);
   const region = /^[A-Z]{2}$/i.test(String(req.query.region || '')) ? String(req.query.region).toUpperCase() : 'MY';
 
@@ -110,7 +111,8 @@ module.exports = async (req, res) => {
       .slice(0, 12)
       .map(x => x.r);
 
-    const today = new Date().toISOString().slice(0, 10);
+    const today = todayMY();
+    const details = new Map(); // butiran TMDB bagi platform asal tajuk baharu
     const items = await Promise.all(top.map(async item => {
       const type = item.media_type;
       let d = null;
@@ -120,6 +122,7 @@ module.exports = async (req, res) => {
         console.error('[search-title] details:', e.message);
         degraded = true;
       }
+      details.set(`${type}-${item.id}`, d);
       const { apps, others } = providersFor(d && d['watch/providers'], region);
       const releaseDate = item.release_date || item.first_air_date || '';
       return {
@@ -155,6 +158,7 @@ module.exports = async (req, res) => {
     const checkable = items.filter(it => !it.unverified);
     const merge = it => mergeAvailability(it, it.id, { ...sources, minConfidence: 'medium' });
     const verify = (async () => {
+      if (region === 'MY') checkable.forEach(merge);
       await verifyDisney(checkable);
       if (region !== 'MY') return;
       checkable.forEach(merge);
@@ -166,11 +170,13 @@ module.exports = async (req, res) => {
     // Salinan: semakan di latar mungkin masih mengubah item asal.
     const out = items.map(({ _type, _tmdbId, ...it }) => {
       const copy = { ...it, availableApps: it.availableApps.map(a => ({ ...a })) };
-      if (region === 'MY') merge(copy);
+      if (region === 'MY') { merge(copy); addOfficial(copy, details.get(copy.id), () => merge(copy)); }
       if (pending && !copy.availableApps.length && !copy.upcoming) copy.unverified = true;
       return copy;
     });
     if (pending || degraded) res.setHeader('Cache-Control', 'no-store');
+    // Tajuk baru keluar yang belum disahkan: jangan simpan jawapan lama di CDN.
+    else if (out.some(it => it.justReleased || it.availableApps.some(a => a.source === 'official'))) res.setHeader('Cache-Control', 'public, s-maxage=600');
     return res.status(200).json({ region, items: out, ...(pending ? { pending: true } : {}) });
   } catch (err) {
     console.error('[search-title] error:', err.message);
