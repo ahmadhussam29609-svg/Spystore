@@ -211,8 +211,8 @@ async function disneyCached(type, id, falseMs = SA_CACHE_MS) {
 }
 
 // Satu panggilan API (tanpa membaca cache). true = ada di Disney+ Malaysia, false = tiada,
-// null = tidak dapat dipastikan, 'stop' = hentikan semakan.
-async function disneyLookup(type, id) {
+// null = tidak dapat dipastikan, 'stop' = hentikan semakan. Tulisan cache ditambah ke writes; pemanggil mesti menunggunya.
+async function disneyLookup(type, id, writes) {
   let available = null;
   let raw = null; // semua pilihan tontonan MY dari respons yang sama (untuk sandaran carian, tanpa panggilan kedua)
   try {
@@ -238,18 +238,10 @@ async function disneyLookup(type, id) {
   }
   const db = await cacheDb();
   if (db && available !== null) {
-    db.collection(SA_COLLECTION).doc(`${type}-${id}`).set({ available, checkedAt: Date.now() }).catch(() => {});
+    writes.push(db.collection(SA_COLLECTION).doc(`${type}-${id}`).set({ available, checkedAt: Date.now() }).catch(() => {}));
   }
-  if (db && raw) db.collection(MOTN_COLLECTION).doc(`${type}-${id}`).set({ raw, checkedAt: Date.now() }).catch(() => {});
+  if (db && raw) writes.push(db.collection(MOTN_COLLECTION).doc(`${type}-${id}`).set({ raw, checkedAt: Date.now() }).catch(() => {}));
   return available;
-}
-
-async function disneyInMalaysia(type, id) {
-  const cached = await disneyCached(type, id);
-  if (cached !== null) return cached;
-  const db = await cacheDb();
-  if (await motn.isBlocked(db) || !(await motn.takeQuota(db, Date.now, DISNEY_QUOTA))) return 'stop';
-  return disneyLookup(type, id);
 }
 
 function setDisney(item, ok) {
@@ -270,13 +262,15 @@ async function verifyDisney(items) {
   targets.forEach((it, i) => { if (cached[i] !== null) setDisney(it, cached[i]); });
   if (blocked) return;
   // Satu demi satu: had permintaan sesaat, dan berhenti serta-merta pada 401/403/429.
+  const writes = [];
   for (const it of targets.filter((_, i) => cached[i] === null)) {
     if (!(await motn.takeQuota(db, Date.now, DISNEY_QUOTA))) break;
-    const ok = await disneyLookup(it._type, it._tmdbId);
+    const ok = await disneyLookup(it._type, it._tmdbId, writes);
     if (ok === 'stop') break;
     if (ok === null) continue;
     setDisney(it, ok);
   }
+  await Promise.all(writes);
 }
 
 // Trending: guna keputusan yang SUDAH ada dalam cache sahaja (tiada panggilan API, jimat kuota),
@@ -307,5 +301,5 @@ async function mapLimit(list, limit, fn) {
 module.exports = {
   SA_KEY, SA_BASE, SA_HEADERS, MOTN_COLLECTION, HOMEPAGES, LOCAL_APPS, LOCAL_ORDER, REGISTRY_ORDER,
   APPS, APP_ORDER, MAIN_APPS, PROVIDER_MAP, EXCLUDED_PROVIDERS, PROVIDER_IDS_BY_APP, DISNEY_DISCOVER_REGIONS,
-  isRecent, emptyCacheMs, officialApp, providersFor, sortApps, verifyDisney, applyDisneyCache, disneyInMalaysia, cacheDb, mapLimit
+  isRecent, emptyCacheMs, officialApp, providersFor, sortApps, verifyDisney, applyDisneyCache, cacheDb, mapLimit
 };

@@ -168,10 +168,10 @@ module.exports = async (req, res) => {
     if (pending) waitUntil(verify);
 
     // Salinan: semakan di latar mungkin masih mengubah item asal.
-    const out = items.map(({ _type, _tmdbId, ...it }) => {
+    const out = items.map(({ _type, _tmdbId, _checked, ...it }) => {
       const copy = { ...it, availableApps: it.availableApps.map(a => ({ ...a })) };
       if (region === 'MY') { merge(copy); addOfficial(copy, details.get(copy.id), () => merge(copy)); }
-      if (pending && !copy.availableApps.length && !copy.upcoming) copy.unverified = true;
+      if (pending && !_checked && !copy.availableApps.length && !copy.upcoming) copy.unverified = true;
       return copy;
     });
     if (pending || degraded) res.setHeader('Cache-Control', 'no-store');
