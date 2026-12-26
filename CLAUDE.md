@@ -1,5 +1,7 @@
 # SW2W (Where to Watch)
 
+Repo GitHub: `ahmadhussam29609-svg/Sw2w` (nama lama: `Spystore`). Jangan cipta repo baharu bernama `Spystore`; pengalihan pautan lama akan terhenti.
+
 Laman web yang memberitahu di platform mana sesuatu filem atau siri boleh ditonton di Malaysia.
 Production: https://sw2w.vercel.app (projek Vercel `prj_wdiDDregk5H3z5eAjeR4zde1APs5`, pasukan `team_xXjOJK6m3IxUOQJDTxOP4uvt`).
 
