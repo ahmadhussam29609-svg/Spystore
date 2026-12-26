@@ -124,7 +124,7 @@ test('MOTN: cache 7 hari digunakan (termasuk "tiada"); maksimum 3 panggilan baha
   assert.strictEqual(f.calls.length, 6);
 });
 
-test('MOTN: had harian 60 (kaunter Firestore) dipatuhi tanpa ralat', async () => {
+test('MOTN: had harian (kaunter Firestore) dipatuhi tanpa ralat', async () => {
   state.db = fresh();
   const now = () => Date.parse('2026-12-23T10:00:00Z');
   await state.db.collection(av.MOTN_COLLECTION).doc('_quota-2026-12-23').set({ n: av.MOTN_PER_DAY });
@@ -132,7 +132,7 @@ test('MOTN: had harian 60 (kaunter Firestore) dipatuhi tanpa ralat', async () =>
   const st = await av.motnFallback([{ id: 'tv-99', availableApps: [] }], { db: state.db, fetchImpl: f, now });
   assert.strictEqual(f.calls.length, 0);
   assert.ok(st.limited);
-  assert.strictEqual(av.MOTN_PER_DAY, 60);
+  assert.strictEqual(av.MOTN_PER_DAY, 20);
   assert.strictEqual(av.MOTN_PER_SEARCH, 3);
 });
 
@@ -298,9 +298,13 @@ test('MOTN: selepas 429, carian lain dan semakan Disney+ juga tidak memanggil AP
   assert.strictEqual(f.calls.length, 2);
 });
 
-test('Disney+: had 40 panggilan sehari', async () => {
+test('MOTN: jumlah had harian muat pelan percuma (1,000 sebulan) walaupun bulan 31 hari', () => {
+  assert.ok((av.MOTN_PER_DAY + require('../api/_lib/providers').DISNEY_QUOTA.max) * 31 <= 1000);
+});
+
+test('Disney+: had harian dipatuhi', async () => {
   state.db = fresh();
-  await state.db.collection(av.MOTN_COLLECTION).doc(`_quota-disney-${new Date().toISOString().slice(0, 10)}`).set({ n: 39 });
+  await state.db.collection(av.MOTN_COLLECTION).doc(`_quota-disney-${new Date().toISOString().slice(0, 10)}`).set({ n: require('../api/_lib/providers').DISNEY_QUOTA.max - 1 });
   const f = motnFetch(() => okJson(motnBody([])));
   const realFetch = global.fetch;
   global.fetch = f;

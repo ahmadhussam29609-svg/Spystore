@@ -11,6 +11,7 @@ Production: https://sw2w.vercel.app (projek Vercel `prj_wdiDDregk5H3z5eAjeR4zde1
 - Jangan force-push.
 - Jangan minta, cetak atau tampal rahsia (kunci API, token) dalam chat. Kunci disimpan di Vercel atau sebagai network secret environment.
 - JANGAN guna sebarang perkhidmatan berbayar. JANGAN naik taraf pelan Movie of the Night. Untuk Movie of the Night, berhenti serta-merta jika dapat 401, 403 atau 429.
+- Pelan percuma Movie of the Night: 1,000 permintaan sebulan (had keras). Had kod: 20 (carian) + 12 (Disney+) = 32 sehari. Jangan naikkan jumlahnya melebihi 32.
 - Kedai SPYSTORE sudah dibuang. Jangan tambah semula kedai, harga, troli, butang beli, WhatsApp atau Telegram ke halaman awam.
 
 ## Nama dalaman yang TIDAK boleh diubah
