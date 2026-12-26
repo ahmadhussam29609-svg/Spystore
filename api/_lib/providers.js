@@ -182,7 +182,7 @@ const SA_HEADERS = SA_VIA_RAPIDAPI
   ? { 'X-RapidAPI-Key': SA_KEY, 'X-RapidAPI-Host': SA_RAPID_HOST }
   : { 'X-API-Key': SA_KEY };
 const SA_MAX_LOOKUPS = 6;          // had semakan API bagi setiap carian (jimat kuota)
-const DISNEY_QUOTA = { prefix: '_quota-disney', max: 40 }; // panggilan sehari (sandaran carian: 60 sehari)
+const DISNEY_QUOTA = { prefix: '_quota-disney', max: 12 }; // panggilan sehari; dengan MOTN_PER_DAY mesti muat pelan percuma (lihat availability.js)
 const SA_CACHE_MS = 3 * 24 * 3600 * 1000;
 const SA_COLLECTION = 'spystore_disney_my';
 
@@ -299,7 +299,7 @@ async function mapLimit(list, limit, fn) {
 }
 
 module.exports = {
-  SA_KEY, SA_BASE, SA_HEADERS, MOTN_COLLECTION, HOMEPAGES, LOCAL_APPS, LOCAL_ORDER, REGISTRY_ORDER,
+  DISNEY_QUOTA, SA_KEY, SA_BASE, SA_HEADERS, MOTN_COLLECTION, HOMEPAGES, LOCAL_APPS, LOCAL_ORDER, REGISTRY_ORDER,
   APPS, APP_ORDER, MAIN_APPS, PROVIDER_MAP, EXCLUDED_PROVIDERS, PROVIDER_IDS_BY_APP, DISNEY_DISCOVER_REGIONS,
   isRecent, emptyCacheMs, officialApp, providersFor, sortApps, verifyDisney, applyDisneyCache, cacheDb, mapLimit
 };

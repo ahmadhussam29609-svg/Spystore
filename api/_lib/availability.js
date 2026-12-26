@@ -98,7 +98,9 @@ async function loadSources(db) {
 /* ---------- Movie of the Night (kuota percuma) ---------- */
 const MOTN_CACHE_MS = 7 * 24 * 3600 * 1000; // "tiada" untuk tajuk baharu disimpan lebih singkat (emptyCacheMs)
 const MOTN_PER_SEARCH = 3;
-const MOTN_PER_DAY = 60; // selebihnya kuota dikhaskan untuk semakan Disney+ sedia ada
+// Pelan percuma: 1,000 permintaan sebulan, had keras (akses disekat sehingga kitaran bil seterusnya).
+// 20 di sini + 12 semakan Disney+ (DISNEY_QUOTA) = 32 sehari, maksimum 992 dalam bulan 31 hari.
+const MOTN_PER_DAY = 20;
 const MOTN_TYPES = ['subscription', 'free'];
 // ID perkhidmatan Movie of the Night -> platform kita.
 const MOTN_SERVICES = {
@@ -123,7 +125,7 @@ function motnApps(raw) {
 }
 
 // Sandaran carian: hanya item TANPA sebarang platform MY (TMDB, Viu, manual). Maksimum 3 panggilan
-// baharu bagi setiap carian dan 60 sehari. Berhenti serta-merta pada 401/403/429. Tiada ralat dipaparkan.
+// baharu bagi setiap carian dan MOTN_PER_DAY sehari. Berhenti serta-merta pada 401/403/429. Tiada ralat dipaparkan.
 // items: [{ id: 'tv-123', availableApps, upcoming }]. Pulangkan statistik.
 async function motnFallback(items, { db, fetchImpl = fetch, now = Date.now, key = SA_KEY } = {}) {
   const stats = { cached: 0, calls: 0, stopped: null, limited: false };
